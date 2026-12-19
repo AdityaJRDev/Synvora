@@ -1,0 +1,11 @@
+.coBar { background: #202f27; border-bottom: 1px solid #374c3b; color: var(--accent); padding: 8px 14px;
+  display: flex; align-items: center; gap: 10px; font-size: 13px }
+.coBar strong { white-space: nowrap }
+.coBar span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: #c0c7c5; font-size: 12px }
+.coSynced { color: var(--accent) }
+.peerCaret span::before { content: attr(data-name) }
+.sharedCode .cm-scroller { padding-top: 23px }
+.peerCaret { position: relative; border-left: 2px solid; margin-left: -2px; pointer-events: none }
+.peerCaret span { position: absolute; top: -17px; left: -2px; white-space: nowrap; font: 10px/15px var(--mono);
+  padding: 0 4px; border-radius: 4px 4px 4px 0; background: #273040; z-index: 2; max-width: 150px; overflow: hidden; text-overflow: ellipsis }
+.editor footer .coStart { background: #253522; color: var(--accent); border-color: #405939 }

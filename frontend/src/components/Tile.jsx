@@ -5,6 +5,7 @@ import { javascript } from '@codemirror/lang-javascript'
 import { html } from '@codemirror/lang-html'
 import { css } from '@codemirror/lang-css'
 import { Tabs } from './Explorer'
+import SharedEditor from './SharedEditor'
 import { oneDark } from '@codemirror/theme-one-dark'
 
 const languages = { js: [javascript()], html: [html()], css: [css()], json: [javascript()], text: [] }
@@ -30,6 +31,7 @@ export function Editor({ model, reportError, jump }) {
     return () => cancelAnimationFrame(handle)
   }, [jump])
   const extensions = languages[name.split('.').at(-1).toLowerCase()] || languages.text
+  if (model.sessionFile) return <SharedEditor key={model.sessionFile.client} model={model} editor={editor}/>
   async function exportCode() {
     if (window.synvoraDesktop) {
       try {
@@ -52,6 +54,8 @@ export function Editor({ model, reportError, jump }) {
     }
   }}>
     <Tabs model={model}/>
+    {model.authors.length > 0 && <div className="coBar"><strong>{model.authors.length} co-editing</strong>
+      <span>{model.authors.map(person => person.name).join(', ')}</span></div>}
     {stream && <div className="watchBar">
       <span>{stream.sender} · editing {path}</span>
       <button onClick={() => {
@@ -66,11 +70,14 @@ export function Editor({ model, reportError, jump }) {
       basicSetup={{ foldGutter: false, highlightActiveLine: true }}/></div>
     <footer>
       {watching ? <span>Watching unsaved changes · read only</span> : model.viewer ? <span>Viewer · read only</span> : <>
+      {model.canCoedit && !draft && <button className="coStart" disabled={busy} onClick={() => model.startEditing(extensions)}
+        title="Automatically merge and save changes with teammates on this file">Co-edit</button>}
+      {!!draft && !conflict && model.authors.length > 0 && <button onClick={() => ask('copy', file)}>Save a copy</button>}
       {model.live && <button className="typing" aria-pressed={model.broadcast}
         title="Let the team watch unsaved edits in your active file" onClick={() => model.setBroadcast(!model.broadcast)}>
         {model.broadcast ? 'Typing shared' : 'Share typing'}</button>}
       <button onClick={exportCode} title={'Export ' + name} aria-label={runnable ? 'Export JavaScript' : 'Export file'}><Download/></button>
-      {conflict ? <><span>{file.missing ? 'File removed · draft kept' : 'New version saved'}</span>
+      {conflict ? <><span>{file.missing ? 'File removed · draft kept' : draft.recovered ? 'Recovered draft' : 'New version saved'}</span>
         <button onClick={() => ask('copy', file)}>Save a copy</button>
         {!file.missing && <><button onClick={() => discard(file.id)}>Load theirs</button>
           <button onClick={() => save(false, true)}>Replace with mine</button></>}</> :

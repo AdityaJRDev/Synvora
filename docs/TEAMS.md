@@ -1,4 +1,4 @@
-# Synvora 0.5 · Pair two computers for ₹0
+# Synvora 0.6 · Pair two computers for ₹0
 
 Use the same beta on both computers. Each person opens their own Synvora installation. Windows users can choose **Continue on this device**. Browser users [run Synvora locally](../README.md#run-the-browser-version-for-0) on their own computer and open their own loopback URL. You do not need to share a login, database, desktop credentials or the web server address.
 
@@ -41,8 +41,22 @@ A viewer can copy visible text. Shared messages and saves persist in the host li
 
 - **Try it** with Campus events. One person edits main.js while another changes styles/site.css. Each presses Ctrl+S. Changes arrive in the other person's editor. Open **Preview** on each device separately. Review incoming changes before reloading a running site.
 - **Watch live** by enabling **Share typing** on the writer's device. The current unsaved file is visible to participants while sharing is on. A teammate can choose **Watch live** to follow the text read-only. **Stop watching** returns to their own draft. To stop broadcasting click **Typing shared**. Only saved versions persist.
-- **Conflicts** are handled per file. Simultaneous edits to one file do not automatically merge. If a newer save arrives, use **Save a copy**, **Load theirs** or deliberately replace it after review.
+- **Manual saves** still use per-file conflict checks. If a newer save arrives, use **Save a copy**, **Load theirs** or deliberately replace it after review. While someone is co-editing, manual replacement and archiving are blocked for that file.
 - **Recovery** after a brief network drop is automatic while the guest window stays open. The host holds the guest slot for up to 90 seconds. The guest retries up to ten times. Copy or export important drafts before leaving, refreshing, closing or requesting a fresh code. Revocation cannot recall existing copies.
+
+## Co-editing and recovery
+
+Both computers need 0.6. Invitations from 0.5 are incompatible. Upgrade both installations, then start a fresh private session. The same feature works with local accounts and desktop windows. No third-party collaboration service is required.
+
+1. Give your teammate **Editor** access. Open the same file and save or copy any outstanding private drafts. Each writer selects **Co-edit** in the editor footer. This starts automatic saving to the host and shares your cursor on that file.
+2. Type on the same line. Names and colored cursors identify other writers. Synvora merges concurrent insertions and deletions. Check the combined code before running it. A successful merge can still contain a programming mistake.
+3. Use **Undo my edit** or Ctrl+Z to undo your own typing. **Redo my edit** reapplies it. The undo history lasts for the current co-editing session in that tab. Watch for **Synced** before running a saved script, switching tabs or leaving.
+4. Preview stays local. Select **Load changes** to review and run the updated site. Viewers can read synced text and use their own preview. They cannot co-edit or run the host's scripts.
+5. Choose **Leave co-edit** to return to manual editing. Switching files also ends co-editing for the current file. Other writers can continue.
+
+**If the network drops**, keep the window open. Edits made offline wait in memory. When the same session reconnects, the editor requests missing changes and merges pending work. The host retains up to 512 recent edits or 2 MiB of change records per open workspace, whichever limit comes first. Normal file saves, archiving, closing the last workspace connection and restarting the host can invalidate this history.
+
+**If recovery fails**, choose **Keep as draft**. Export the file to your computer before reloading, or use **Save a copy** when connected. Compare the result with the latest saved text. An in-flight edit may already have reached the host. Private drafts are lost when the window closes. There is no permanent version history.
 
 ## If it won't connect
 
@@ -61,5 +75,6 @@ The automated tests pair independent local services over encrypted loopback and 
 - Record app versions, OS, route, setup time and any cost. Keep invites and network identifiers out of public reports.
 - Confirm the numbers match. Decline one request, then admit a viewer and an editor with new codes.
 - Save different files, test a conflicting save, watch live typing, chat, run a script and preview the site independently.
+- Co-edit the same line, confirm both editors converge, undo one writer's edit and verify the other edit remains. Repeat after a brief connection interruption.
 - Interrupt the guest connection briefly, save a change on the host and verify recovery. Remove a guest and check that they receive no further updates.
 - Stop sharing. Confirm the host can reopen its saved project and an old invite fails. Record blocked routes and recovery steps.

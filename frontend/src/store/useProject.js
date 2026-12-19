@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 
-export function useProject({ project, send, setError, guest, edits, sharing, connection, status }) {
+export function useProject({ project, send, setError, guest, edits, sharing, connection, status, settings, coauthors }, userId) {
   const viewer = guest?.role === 'viewer'
+  const [sessionFile, setSessionFile] = useState(null)
+  const [pending, setPending] = useState(null)
   const [broadcastSession, setBroadcastSession] = useState(null)
   const session = guest?.user?.id || sharing?.session
   const broadcast = Boolean(session && broadcastSession === session)
@@ -14,19 +16,44 @@ export function useProject({ project, send, setError, guest, edits, sharing, con
   const entries = project?.entries ?? []
   const files = entries.filter(e => !e.folder && !e.archive)
   const lookup = id => files.find(f => f.id === id) || (drafts[id] && { ...drafts[id], id, missing: true })
+    || (sessionFile && sessionFile.file.id === id && { ...sessionFile.file, missing: true })
   const draftIds = Object.keys(drafts).filter(id => drafts[id])
   const tabs = [...new Set([...opened, ...draftIds])].map(lookup).filter(Boolean)
   const file = lookup(selected) || tabs[0] || files[0]
   if (!tabs.length && file) tabs.push(file)
   const draft = drafts[file?.id]
-  const dirty = draftIds.length > 0
-  const conflict = draft && (file.missing || (draft.revision !== file.revision && draft.code !== file.code))
+  const dirty = draftIds.length > 0 || pending !== null
+  const conflict = draft && (file.missing || draft.recovered || (draft.revision !== file.revision && draft.code !== file.code))
   const runnable = file && !file.missing && /\.js$/i.test(file.path)
   const live = status === 'Live' && Boolean(guest || sharing)
   const streams = Object.values(edits).filter(edit =>
     files.some(f => f.id === edit.fileId && f.revision === edit.revision))
   const liveDraft = broadcast && live && !viewer && !conflict ? draft : null
   const activeId = file?.id
+  const authors = coauthors.filter(author => author.fileId === activeId)
+  function startEditing(language) {
+    if (viewer || draft || busy || !file || file.missing || status !== 'Live') return
+    const client = crypto.randomUUID()
+    setBroadcast(false)
+    setSessionFile({ file, client, clientID: userId + ':' + client, language })
+    select(file.id)
+  }
+  function stopEditing() {
+    if (pending !== null) {
+      setDrafts(old => ({ ...old, [file.id]: { code: pending, path: file.path, revision: file.revision, recovered: true } }))
+    }
+    setPending(null)
+    setSessionFile(null)
+  }
+  function canSwitch() {
+    if (!sessionFile) return true
+    if (pending !== null) {
+      setError('Wait for sync or keep your edits as a draft before switching files.')
+      return false
+    }
+    setSessionFile(null)
+    return true
+  }
   const latest = useRef(null)
   useEffect(() => { latest.current = liveDraft }, [liveDraft])
   const streaming = Boolean(liveDraft)
@@ -55,6 +82,7 @@ export function useProject({ project, send, setError, guest, edits, sharing, con
   }, [dirty])
 
   function open(id) {
+    if (id !== file.id && !canSwitch()) return
     setOpened([...new Set([...tabs.map(t => t.id), id])])
     select(id)
   }
@@ -63,6 +91,7 @@ export function useProject({ project, send, setError, guest, edits, sharing, con
   }
   function close(id) {
     if (busy || (drafts[id] && !confirm('Discard unsaved edits in this tab?'))) return
+    if (id === file.id && !canSwitch()) return
     discard(id)
     const rest = tabs.filter(t => t.id !== id).map(t => t.id)
     setOpened(rest)
@@ -71,9 +100,10 @@ export function useProject({ project, send, setError, guest, edits, sharing, con
   function change(code) {
     if (viewer) return
     setDrafts(old => ({ ...old, [file.id]: code === file.code && !file.missing ? undefined :
-      { code, path: file.path, revision: old[file.id]?.revision ?? file.revision } }))
+      { code, path: file.path, revision: old[file.id]?.revision ?? file.revision, recovered: old[file.id]?.recovered } }))
   }
   async function save(run = false, replace = false) {
+    if (sessionFile && pending !== null) return setError('Wait for your changes to sync before running.')
     if (viewer || !file || busy || (conflict && !replace) || file.missing) return
     if (run && !runnable) return setError('Select a standalone JavaScript file to run in the console.')
     setBusy(true)
@@ -92,6 +122,7 @@ export function useProject({ project, send, setError, guest, edits, sharing, con
   }
 
   function ask(action, item) {
+    if (sessionFile && action !== 'export' && !canSwitch()) return
     setDialog({ action, item, seq: project.seq })
   }
   async function commit(path, report) {
@@ -112,6 +143,8 @@ export function useProject({ project, send, setError, guest, edits, sharing, con
   }
 
   return { entries, tabs, file, drafts, draft, dirty, busy, conflict, runnable, viewer, guest,
+    canCoedit: Boolean(settings.coedit && !viewer && status === 'Live' && !file?.missing),
+    sessionFile, pending, setPending, startEditing, stopEditing, authors, connection, status,
     live, broadcast, setBroadcast, streams,
     change, save, discard, open, close, ask, commit, dialog, dismiss: () => setDialog(null) }
 }

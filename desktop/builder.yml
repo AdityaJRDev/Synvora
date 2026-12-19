@@ -25,6 +25,7 @@ extraResources:
       - backend/runner.js
       - backend/workspace.js
       - backend/team.js
+      - backend/coedit.js
       - backend/project.js
       - backend/preview.js
       - backend/preview-runtime.js

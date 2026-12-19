@@ -20,6 +20,8 @@ The preview installer is unsigned. Verify its source and checksum, follow Window
 
 ## Running a website
 
+**Co-edit** publishes changes to the workspace and saves them on the host automatically. The host keeps a bounded in-memory log for synchronization. Treat all participants with editor access as trusted writers. Co-editing broadcasts display names, file identifiers and cursor positions. Avoid entering secrets even briefly. Shared commits pause preview refresh until you explicitly load changes.
+
 Only open **Preview** for trusted code. Each user opts in locally. An authenticated workspace socket can request a short-lived, single-use frame URL. That endpoint serves the preview runtime and parser only. The editor checks the opaque frame's source and one-time proof before sending active project text over a dedicated message port. Drafts stay in that window unless the author enables Share typing. The preview has a different loopback hostname, a sandbox without same-origin privileges, a restrictive content policy and no desktop bridge. Incoming diagnostic messages are treated as text.
 
 The preview supports ordinary development mistakes, including a busy loop. The watchdog discards an unresponsive frame. It depends on browser process isolation and foreground timers. There is no hard per-frame memory quota or general containment guarantee for hostile code. Preview code can read the source files in its snapshot. Keep credentials out of projects and inspect changes before loading another session's version. Closing the preview removes its frame. Exported files run under the policies of the application that opens them.

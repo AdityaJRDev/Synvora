@@ -1,6 +1,7 @@
 const { docker, javascript } = require('./runner');
 const { readProject, editProject, checkCode, ProjectError } = require('./project');
 const { hostControls, joinTeam } = require('./team');
+const { coediting } = require('./coedit');
 
 function script(project, id) {
   return project.entries.find(item => !item.folder && !item.archive &&
@@ -67,8 +68,17 @@ function registerWorkspace({ io, auth, db, newId, useDocker, model, issuePreview
 
   function attach(socket) {
     const { user, id, role } = socket.data;
-    const clients = rooms.get(id) || new Set();
-    rooms.set(id, clients);
+    if (!rooms.has(id)) {
+      const clients = new Set();
+      rooms.set(id, { clients, editing: coediting(db, id, clients), queue: Promise.resolve() });
+    }
+    const shared = rooms.get(id);
+    const { clients, editing } = shared;
+    function write(fn) {
+      const result = shared.queue.then(() => socket.connected ? fn() : {});
+      shared.queue = result.catch(() => {});
+      return result;
+    }
     clients.add(socket);
     function visible(data, guest) {
       if (!guest || !data?.project) return data;
@@ -83,8 +93,10 @@ function registerWorkspace({ io, auth, db, newId, useDocker, model, issuePreview
       room.emit('presence', [...new Set([...clients].map(peer => peer.data.user.email))]);
     }
     presence();
+    editing.presence();
     socket.on('disconnect', () => {
       clients.delete(socket);
+      editing.leave(socket);
       room.emit('live-edit', { peer: socket.id });
       if (!clients.size) rooms.delete(id);
       presence();
@@ -108,6 +120,7 @@ function registerWorkspace({ io, auth, db, newId, useDocker, model, issuePreview
       });
     }
     if (!role) on('preview-session', issuePreview);
+    on('co-edit', payload => write(() => editing.sync(socket, payload)));
     on('live-edit', ({ fileId, revision, code }) => {
       const edit = { peer: socket.id, sender: user.email };
       if (fileId !== undefined) {
@@ -121,7 +134,7 @@ function registerWorkspace({ io, auth, db, newId, useDocker, model, issuePreview
       const workspace = await db.workspace(id);
       const project = readProject(workspace);
       const main = script(project);
-      return { project, code: main?.code, revision: main?.revision, layout: workspace.layout,
+      return { project, code: main?.code, revision: main?.revision, layout: workspace.layout, coedit: true,
         messages: await db.messages(id), model: !role && Boolean(model), useDocker: !role && useDocker };
     });
     on('tile-moved', async ({ tile, x, y }) => {
@@ -143,10 +156,17 @@ function registerWorkspace({ io, auth, db, newId, useDocker, model, issuePreview
             return { conflict: true, project: current, code: file?.code, revision: file?.revision };
           }
           op.id = file.id;
+          if (editing.active(op.id)) return { error: 'This file is being co-edited. Save a copy or join Co-edit.' };
         }
         try {
           const result = editProject(current, op, w.tenantId === user.id);
+          if (op.action === 'archive' && result.project.entries.some(e => e.archive && editing.active(e.id)))
+            return { error: 'End co-editing before archiving this file.' };
           if (!await db.saveProject(id, w.project, result.project)) continue;
+          if (op.action === 'save') editing.forget(op.id);
+          if (op.action === 'archive') {
+            for (const entry of result.project.entries) if (entry.archive) editing.forget(entry.id);
+          }
           const file = script(result.project, op.id);
           room.emit('saved', { project: result.project }, socket);
           return { ...result, revision: file?.revision };
@@ -157,8 +177,8 @@ function registerWorkspace({ io, auth, db, newId, useDocker, model, issuePreview
       }
       return { error: 'The project is busy. Save again.' };
     }
-    on('save', ({ code, revision, fileId }) => change({ action: 'save', code, revision, id: fileId }));
-    on('project', change);
+    on('save', ({ code, revision, fileId }) => write(() => change({ action: 'save', code, revision, id: fileId })));
+    on('project', op => write(() => change(op)));
     async function post(sender, message) {
       const doc = { _id: newId(), workspaceId: id, sender, message, timestamp: new Date().toISOString() };
       await db.insertMessage(doc);

@@ -25,7 +25,9 @@ If preview fails to start, use the current desktop build or restart the matching
 
 ## Recover work
 
-Saving checks the selected file's revision. If a teammate saves the same file first, use **Save a copy** to keep your draft in another file, **Load theirs** to discard your changes, or **Replace with mine** to save over their latest version. There is no saved revision history yet. Drafts stay in the current window only. Save each tab before leaving.
+For simultaneous editing, open a saved file and choose **Co-edit** on each device. The host merges edits and saves batches automatically. Wait for **Synced** before leaving. See [co-editing and recovery](TEAMS.md#co-editing-and-recovery).
+
+Manual saving checks the selected file's revision. If a teammate saves the same file first, use **Save a copy** to keep your draft in another file, **Load theirs** to discard your changes, or **Replace with mine** to save over their latest version after co-editing ends. There is no saved revision history yet. Drafts stay in the current window only. Save each tab before leaving.
 
 Use the archive icon beside a file or folder and confirm. Open **Archive** to restore a group together. Restore its parent folder first and move aside any item using the same path. Only the owner can permanently delete an archived group. Keep at least one active file. If a teammate archives a file while you edit it, the tab keeps your draft so you can save a copy.
 

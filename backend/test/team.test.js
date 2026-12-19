@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { once } = require('node:events');
 const { io } = require('socket.io-client');
-const { randomBytes } = require('node:crypto');
+const { randomBytes, randomUUID } = require('node:crypto');
 const { createHub } = require('../server');
 const { sqliteStore } = require('../config/db');
 const { privateIP, parseInvite } = require('../team');
@@ -95,7 +95,7 @@ test('two independent hubs share one workspace only after approval, with revocab
   await ask(guest, 'live-edit', edit);
   assert.equal((await watching).code, edit.code);
   assert.equal((await ask(owner, 'snapshot')).code, 'console.log(1)');
-  for (const event of ['save', 'execute', 'project', 'live-edit']) assert.match((await ask(viewer, event, edit)).error, /read-only/);
+  for (const event of ['save', 'execute', 'project', 'live-edit', 'co-edit']) assert.match((await ask(viewer, event, edit)).error, /read-only/);
   const saved = wait(owner, 'saved');
   assert.equal((await ask(guest, 'save', edit)).revision, 1);
   assert.equal((await saved).project.entries[0].code, edit.code);
@@ -127,12 +127,12 @@ test('two independent hubs share one workspace only after approval, with revocab
 
 test('an interrupted connection resumes with its own secret until the owner signs out', { timeout: 20000 }, async t => {
   const host = await device(t);
-  const room = await host.post('workspaces', { name: 'Reconnect' });
+  const room = await host.post('workspaces', { name: 'Reconnect', code: '//' });
   const owner = host.open({ workspace: room._id });
   await wait(owner, 'connect');
   const control = (action, data) => ask(owner, 'share-control', { action, ...data });
   await control('start', { address: '127.0.0.1' });
-  const { invitation } = await control('invite', { role: 'viewer' });
+  const { invitation } = await control('invite', { role: 'editor' });
   const { host: address, port, cert, token } = parseInvite(invitation, true);
   const resume = randomBytes(32).toString('base64url');
   const pending = wait(owner, 'share-state');
@@ -144,13 +144,20 @@ test('an interrupted connection resumes with its own secret until the owner sign
   const first = wait(peer, 'team-ready');
   await control('approve', { id: guests[0].id });
   const { user } = await first;
+  const edit = { fileId: 'main', version: 0, client: randomUUID() };
+  assert.equal((await ask(peer, 'co-edit', edit)).revision, 0);
+  assert.match((await ask(owner, 'save', { code: 'overwrite', revision: 0 })).error, /co-edited/);
   const offline = wait(owner, 'share-state');
   const resumed = wait(peer, 'team-ready');
   peer.io.engine.close();
   assert.equal((await offline).guests[0].status, 'offline');
-  await ask(owner, 'save', { code: 'changed during interruption', revision: 0 });
+  await ask(owner, 'co-edit', { ...edit, client: randomUUID(), changes: [[2, [0, ' host']]] });
   assert.deepEqual((await resumed).user, user);
-  assert.equal((await ask(peer, 'snapshot')).code, 'changed during interruption');
+  const offlineEdit = { ...edit, changes: [[2, [0, ' guest']]] };
+  assert.equal((await ask(peer, 'co-edit', offlineEdit)).revision, 2);
+  assert.equal((await ask(peer, 'co-edit', offlineEdit)).revision, 2);
+  assert.equal((await ask(peer, 'snapshot')).code, '// host guest');
+  assert.equal((await ask(owner, 'snapshot')).code, '// host guest');
   const ended = wait(peer, 'team-ended');
   await host.post('logout', {});
   assert.match(await ended, /stopped/);

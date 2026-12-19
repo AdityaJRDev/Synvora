@@ -4,7 +4,7 @@
 
 A workspace for students and small teams. Edit a website across multiple files, run standalone JavaScript and collaborate with trusted teammates across computers.
 
-**0.5.0-beta.1 · Private team sessions for Windows and local browser installations · ISC**
+**0.6.0-beta.1 · Simultaneous editing for Windows and local browser installations · ISC**
 
 ![Editing the Campus events website beside its live preview in Synvora](docs/preview.png)
 
@@ -13,9 +13,15 @@ A workspace for students and small teams. Edit a website across multiple files, 
 1. Run this version on both devices. Connect to the same Wi-Fi with peer access, or use an approved private VPN between homes.
 2. The owner opens a project and chooses **Share → Network → Start sharing**. Choose **Editor** or **Viewer**, create a one-time invite and send it privately.
 3. The teammate selects **Join team** on their own dashboard and pastes the code. Compare the six digits before the owner selects **Approve**.
-4. Chat, run saved JavaScript, or choose **Share typing** and **Watch live**. Save to sync files. Select **Sharing → Stop sharing** when finished.
+4. To type together, both editors open the same file and select **Co-edit**. Changes merge as you type and save automatically on the host. Wait for **Synced** before leaving. Select **Sharing → Stop sharing** when finished.
 
 Read the [₹0 network setup, permissions and troubleshooting guide](docs/TEAMS.md). The beta has been exercised with separate services on one computer. Physical campus and cross-home trials remain open.
+
+## Edit one file together
+
+![Two editors making changes on the same line with a named cursor](docs/coedit.png)
+
+Choose **Editor** when inviting a coding partner. Both computers need Synvora 0.6. Save private drafts first. In **Co-edit**, colored cursors show where teammates are typing. Undo and redo apply to your changes. A brief network interruption can be reconciled while the window stays open. If sync cannot resume, use **Keep as draft** and export the file before leaving. See [co-editing and recovery](docs/TEAMS.md#co-editing-and-recovery).
 
 ## Try a website
 
@@ -52,7 +58,7 @@ If Synvora is already running, a second start prints the existing URL and exits.
 2. Open the same URL in a private browser window and register a second account. The server listens on loopback. Both windows must reach the same server.
 3. In the owner's window, click **Invite** and add the second email. In the other window, refresh the workspace list and open the project. This adds an existing account directly. There is no email service.
 4. On wider screens, switch both windows to **Canvas**. Drag a panel by its header and release. The other person sees the new position. Pan by dragging the background. Scroll on the background to zoom. Use the fit button to find all tiles. Choose **Editor** to return to the file tree. Phone layouts stack the panels.
-5. Edit `main.js` and use Ctrl+S or Ctrl+Enter. Saved revisions sync. If both people edit, the second person chooses which version to keep. Copy any draft you need before replacing it.
+5. Edit `main.js` in both windows with **Co-edit**, or work privately and use Ctrl+S or Ctrl+Enter. In manual mode, simultaneous saves can conflict. Copy any draft you need before replacing it.
 6. Send `@agent check` in chat to check saved `main.js` syntax locally or `@agent help` for tips. Commands in chat never run in the shell.
 
 ## What persists

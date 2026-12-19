@@ -74,6 +74,7 @@ async function run() {
   await other.getByText('Request access').click();
   await page.getByText('Approve', { exact: true }).click();
   await expect(other.getByText('Viewer · read only')).toBeVisible();
+  await expect(other.getByText('Co-edit', { exact: true })).toHaveCount(0);
   await expect(other.getByText('Run', { exact: true })).toHaveCount(0);
   await expect(other.locator('.cm-content')).toContainText('7 * 8');
   await page.getByText('Stop sharing').click();
@@ -84,6 +85,17 @@ async function run() {
   await other.getByLabel('Console command').fill('3 * 9');
   await other.getByLabel('Console command').press('Enter');
   await expect(page.getByText('27', { exact: true })).toBeVisible();
+  for (const client of [page, other]) {
+    await client.getByText('Co-edit', { exact: true }).click();
+    await expect(client.getByText('Synced', { exact: true })).toBeVisible();
+    await client.locator('.cm-content').focus();
+    await client.keyboard.press('Control+End');
+  }
+  await other.keyboard.insertText(' // shared');
+  await expect(page.locator('.cm-content')).toContainText('// shared');
+  await other.getByTitle('Undo my edit').click();
+  await expect(page.locator('.cm-content')).toHaveText('console.log(7 * 8)');
+  for (const client of [other, page]) await client.getByText('Leave co-edit', { exact: true }).click();
   await other.close();
   await page.getByTitle('New file', { exact: true }).click();
   await page.getByLabel('Project path').fill('index.html');

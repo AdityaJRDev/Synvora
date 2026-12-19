@@ -60,7 +60,7 @@ export default function Canvas({ room, user, leave }) {
   const pending = state.sharing?.guests.filter(g => g.status === 'pending').length
   const name = state.guest?.name || room.name
   const { status, error, setError, people, layout, setLayout, send } = state
-  const model = useProject(state)
+  const model = useProject(state, state.guest?.user.id || user.id)
   const { file, dirty, save } = model
   const [canvas, setCanvas] = useState(false)
   const [preview, setPreview] = useState(false)

@@ -12,8 +12,8 @@ const secret = () => randomBytes(32).toString('base64url');
 const verifier = value => createHash('sha256').update(value).digest('hex');
 const tokenPattern = /^[\w-]{43}$/;
 const capacity = 4;
-const actions = ['snapshot', 'save', 'project', 'chat-message', 'execute', 'live-edit'];
-const updates = ['presence', 'saved', 'thinking', 'chat-message', 'command', 'output', 'tile-moved', 'live-edit'];
+const actions = ['snapshot', 'save', 'project', 'chat-message', 'execute', 'live-edit', 'co-edit'];
+const updates = ['presence', 'saved', 'thinking', 'chat-message', 'command', 'output', 'tile-moved', 'live-edit', 'co-update', 'co-presence'];
 
 function privateIP(ip) {
   if (typeof ip !== 'string' || !isIPv4(ip)) return false;
@@ -32,7 +32,7 @@ function parseInvite(value, loopback) {
   if (typeof value !== 'string' || value.length > 2500) throw Error();
   const [version, host, number, encoded, token, ...extra] = value.split('~');
   const port = Number(number);
-  if (version !== 'synvora5' || extra.length || !tokenPattern.test(token) ||
+  if (version !== 'synvora6' || extra.length || !tokenPattern.test(token) ||
       !(loopback ? host === '127.0.0.1' : privateIP(host)) ||
       !Number.isInteger(port) || port < 1024 || port > 65535) throw Error();
   const cert = new X509Certificate(Buffer.from(encoded, 'base64url'));
@@ -182,7 +182,7 @@ function hostControls(owner, attach, loopback, sharing) {
       invite = { role, token: verifier(token), expires: Date.now() + 600000,
         timer: setTimeout(() => { invalidate(); state(); }, 600000).unref() };
       state();
-      return ack({ invitation: ['synvora5', address, port, server.publicCert, token].join('~') });
+      return ack({ invitation: ['synvora6', address, port, server.publicCert, token].join('~') });
     } else if (action === 'cancel') invalidate();
     else {
       const guest = guests.get(id);

@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { ChangeSet, Text } from '@codemirror/state'
 import { io } from 'socket.io-client'
 
 export async function api(path, body) {
@@ -19,6 +20,8 @@ export function useWorkspace(workspace) {
   const [sharing, setSharing] = useState(null)
   const [guest, setGuest] = useState(null)
   const [edits, setEdits] = useState({})
+  const [coauthors, setCoauthors] = useState([])
+  const latest = useRef(null)
   const [connection, setConnection] = useState(null)
   const [status, setStatus] = useState('Connecting')
   const [error, setError] = useState('')
@@ -32,12 +35,12 @@ export function useWorkspace(workspace) {
   function append(line) { setLines(prev => [...prev.slice(-99), line]) }
   function updateProject({ project: next }, local = false) {
     if (!next) throw new Error('Restart the Synvora server to enable project files.')
-    setProject(old => {
-      if (old && old.seq >= next.seq) return old
-      // A skipped revision can contain a peer's changes even on our own save acknowledgement.
-      const review = local && old && next.seq === old.seq + 1 ? old.review : next.seq
-      return { ...next, review }
-    })
+    const old = latest.current
+    if (old && old.seq >= next.seq) return
+    // A skipped revision can contain a peer's changes even on our own save acknowledgement.
+    const review = local && old && next.seq === old.seq + 1 ? old.review : next.seq
+    latest.current = { ...next, review }
+    setProject(latest.current)
   }
   useEffect(() => {
     const auth = workspace.invite ? { invite: workspace.invite, name: workspace.displayName } : { workspace: workspace._id }
@@ -50,10 +53,28 @@ export function useWorkspace(workspace) {
       setStatus(message)
       setPeople([])
       setEdits({})
+      setCoauthors([])
       setSharing(null)
       setThinking(false)
     }
     socket.on('team-reconnecting', () => offline('Reconnecting'))
+    socket.on('co-presence', setCoauthors)
+    socket.on('co-update', async ({ fileId, from, updates, seq }) => {
+      const project = latest.current
+      if (project && project.seq >= seq) return
+      const file = project?.entries.find(f => f.id === fileId)
+      try {
+        if (!file || file.revision !== from || seq !== project.seq + 1) throw Error()
+        let doc = Text.of(file.code.replace(/\r\n?/g, '\n').split('\n'))
+        for (const step of updates) doc = ChangeSet.fromJSON(step.changes).apply(doc)
+        const next = { ...file, revision: from + updates.length, code: doc.toString() }
+        // Every shared commit requires review before the local preview can run it.
+        updateProject({ project: { ...project, seq, entries: project.entries.map(f => f === file ? next : f) } })
+      } catch {
+        try { updateProject(await socket.timeout(17000).emitWithAck('snapshot', {})) }
+        catch { setError('Could not refresh the shared project. Check the connection.') }
+      }
+    })
     socket.on('team-ended', reason => { offline('Session ended'); setError(reason) })
     socket.on('live-edit', edit => setEdits(old => {
       const next = { ...old }
@@ -72,7 +93,7 @@ export function useWorkspace(workspace) {
         setMessages(prev => mergeMessages(snapshot.messages, prev.filter(m =>
           m.timestamp > (snapshot.messages.at(-1)?.timestamp || ''))))
         setLayout(snapshot.layout || {})
-        setSettings({ useDocker: snapshot.useDocker, model: snapshot.model })
+        setSettings({ useDocker: snapshot.useDocker, model: snapshot.model, coedit: snapshot.coedit })
         setConnection(socket)
         setStatus('Live')
         setError('')
@@ -105,5 +126,5 @@ export function useWorkspace(workspace) {
     } catch (e) { report(e.message); return null }
   }
   return { status, error, setError, people, project, connection, messages, layout, setLayout, settings, sharing, guest, edits,
-    thinking, lines, clear: () => setLines([]), send }
+    coauthors, thinking, lines, clear: () => setLines([]), send }
 }

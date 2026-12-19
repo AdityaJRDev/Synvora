@@ -1,6 +1,6 @@
-# Synvora Desktop 0.5.0-beta.1
+# Synvora Desktop 0.6.0-beta.1
 
-**Windows x64 · Private team beta · ISC**
+**Windows x64 · Simultaneous editing beta · ISC**
 
 The desktop app packages its own UI, Node runtime, QuickJS worker and SQLite database. It runs on one computer without a paid service, cloud account or internet connection after installation. The browser edition still works independently.
 
@@ -9,7 +9,7 @@ The desktop app packages its own UI, Node runtime, QuickJS worker and SQLite dat
 ## Use the Windows build
 
 1. Obtain the installer and checksum from a trusted maintainer or build them locally. This preview has no code-signing certificate. If Windows or your organization blocks unsigned applications, use the source-based browser version on an approved device. A checksum checks file integrity. It cannot authenticate the publisher on its own.
-2. If upgrading, first save all files and use **Libraries → Save backup**, then close Synvora. Run `Synvora-Setup-0.5.0-beta.1-x64.exe`. Choose your Windows account if asked, then accept the suggested folder or browse to a dedicated folder such as `D:\Apps\Synvora`. Keep the installation separate from your source code and personal files. Click **Install**, leave **Run Synvora** checked and click **Finish**. You do not need Node, npm, Docker, MongoDB, Python or a terminal.
+2. If upgrading, first save all files and use **Libraries → Save backup**, then close Synvora. Run `Synvora-Setup-0.6.0-beta.1-x64.exe`. Choose your Windows account if asked, then accept the suggested folder or browse to a dedicated folder such as `D:\Apps\Synvora`. Keep the installation separate from your source code and personal files. Click **Install**, leave **Run Synvora** checked and click **Finish**. You do not need Node, npm, Docker, MongoDB, Python or a terminal.
 3. Select **Continue on this device** to use a shared, password-free profile on this Windows account. Or choose **Sign in or create a local account** for a named workspace identity. These identities do not prevent someone with access to the Windows account from copying the library.
 4. Open **Campus events → Preview** for a [live website](PROJECTS.md), or **Quiz scorer** for a single script. Ctrl+S saves the active file. Ctrl+Enter saves and runs a standalone script. The console handles synchronous JavaScript and has no Node or browser APIs.
 5. **Import .js** creates a workspace from a UTF-8 JavaScript file up to 64,000 characters. The import does not execute the code or modify the source. Review it before running. **Export JavaScript** saves a copy of the current editor text, including unsaved edits, under a new filename. It excludes chat and accounts.
@@ -52,7 +52,7 @@ npm test
 npm run e2e
 npm run desktop:dist
 npm run desktop:test
-Get-FileHash .\release\Synvora-Setup-0.5.0-beta.1-x64.exe -Algorithm SHA256
+Get-FileHash .\release\Synvora-Setup-0.6.0-beta.1-x64.exe -Algorithm SHA256
 ```
 
 For a quicker build without the installer, use `npm run desktop:pack`. The test launches `release/win-unpacked/Synvora.exe` with a new profile in the ignored `desktop/.test-data` directory. It exercises the real desktop executable, database and IPC. File picker responses and restart confirmation are simulated. The harness launches the second process itself. Keep the unpacked app together with its adjacent runtime and resources.

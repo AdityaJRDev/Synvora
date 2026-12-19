@@ -63,7 +63,7 @@ A free connection route must be tested on **two different home networks** as wel
 
 | Current evidence | Remaining gap |
 | --- | --- |
-| Separate private TLS listener with host approval, per-session roles, opt-in typing, chat, shared output and revision-aware saves | Two services tested on one machine. Physical campus and cross-home pilots remain open. See [team guide](TEAMS.md) |
+| Separate private TLS listener, roles, shared output, co-editing with named cursors, local undo and bounded reconnect recovery | Two services tested on one machine. Physical campus and cross-home pilots, checkpoint restore and shared preview selection remain open. See [team guide](TEAMS.md) |
 | SQLite migration, optional MongoDB, per-file revisions, project tree, tabs, archive, restore, Synvora copies and ZIP export | Durable draft recovery, historical snapshots, binary assets and broader import formats remain open |
 | QuickJS runs standalone scripts. Website preview supports local pages, styles, modules, browser errors, responsive widths and stop/restart | Review preview isolation independently and test resource limits on low-memory devices. The optional Docker shell and editor do not share one project snapshot |
 | Local accounts and temporary remote guests. Guest invites expire and hosts can remove viewers and editors | Local email ownership is unverified. Local registration is open and persistent local members still lack a removal UI |
