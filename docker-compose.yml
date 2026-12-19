@@ -1,14 +1,15 @@
-version: "3.8"
-
 services:
-  sandbox:
-    image: node:20-alpine
-    container_name: campus_sandbox
-    volumes:
-      # This mounts our local shared-sandbox directory inside the container
-      - ./shared-sandbox:/workspace
-    working_dir: /workspace
-    # Keeps the container running indefinitely in the background
-    command: sh -c "apk add --no-cache bash python3 && tail -f /dev/null"
+  mongo:
+    image: mongo:8
     ports:
-      - "8080:8080" # For testing any apps you build inside the sandbox
+      - "127.0.0.1:27017:27017"
+    volumes:
+      - nexus-db:/data/db
+  runner:
+    profiles: ["build-only"]
+    image: nexus-runner:local
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.runner
+volumes:
+  nexus-db:

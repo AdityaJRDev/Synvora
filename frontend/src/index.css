@@ -1,11 +1,86 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import '@fontsource-variable/manrope/index.css';
+@import '@fontsource/ibm-plex-mono/latin-400.css';
+@import './App.css';
 
-@layer base {
-  body {
-    @apply bg-neutral-900 text-neutral-100;
-    margin: 0;
-    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-  }
+:root {
+  font: 15px 'Manrope Variable', sans-serif;
+  color-scheme: dark;
+  background: #101114;
+  color: #f4f5f7;
+  --muted: #a0a4b0;
+  --accent: #c0fc76;
+  --border: #303239;
+  --mono: 'IBM Plex Mono', monospace;
+}
+* { box-sizing: border-box; scrollbar-width: thin; scrollbar-color: #40444d transparent }
+body,h1,h2,h3,p,pre { margin: 0 }
+button,input { font: inherit; color: inherit; outline-offset: 3px }
+button { cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 9px 13px; font-size: 14px; font-weight: 700; background: #202227; border: 1px solid #363940; border-radius: 9px; white-space: nowrap; transition: background .15s }
+button:hover:not(:disabled) { background: #303339 }
+button:disabled { opacity: .5; cursor: default }
+button:focus-visible { outline: 2px solid var(--accent) }
+button.primary { color: #142008; background: var(--accent); border-color: transparent }
+button.primary:hover:not(:disabled) { background: #d8ffa6 }
+button.link,button.link:hover:not(:disabled) { background: none; color: var(--accent); padding: 0; border: 0 }
+input { width: 100%; min-width: 0; padding: 14px 15px; border-radius: 10px; background: #191a1e; border: 1px solid #34363c }
+input:focus { outline: 1px solid var(--accent); border-color: var(--accent) }
+input::placeholder { color: #848995 }
+label { display: grid; gap: 9px; font-size: 14px; font-weight: 650 }
+label input { font-weight: 500 }
+h1,h2 { letter-spacing: -.045em; font-weight: 750; line-height: 1.15 }
+h1 { font-size: clamp(40px,4vw,66px) }
+h2 { font-size: 33px }
+h3 { font-size: 16px }
+p { line-height: 1.65; color: var(--muted) }
+h1+p,h2+p { margin-top: 12px }
+.lucide { width: 18px; height: 18px; flex-shrink: 0 }
+.brand,.row,header,.people,.status,.eyebrow,.handle,footer,footer span { display: flex; align-items: center; gap: 10px }
+.row { justify-content: space-between }
+.stack { display: grid; gap: 23px }
+.spacer { flex: 1 }
+.center { text-align: center; font-size: 14px }
+.brand { font-size: 25px; font-weight: 800; letter-spacing: -.05em }
+.dotted { background-color: #101114; background-image: radial-gradient(#303238 1px,transparent 1px); background-size: 24px 24px }
+.eyebrow { font: 12px var(--mono); letter-spacing: .11em; color: var(--accent) }
+.dot { display: inline-block; width: 7px; height: 7px; background: currentColor; border-radius: 50% }
+[role=alert],.failed { color: #ffa899 }
+[role=status] { color: var(--accent); overflow-wrap: anywhere }
+.loading { display: grid; place-content: center; gap: 18px; min-height: 70vh }
+.auth { display: grid; grid-template-columns: 1fr 1fr; min-height: 100dvh }
+.feature { display: flex; flex-direction: column; justify-content: space-between; padding: 6vh 5vw 9vh; background-color: #15171a; border-right: 1px solid var(--border) }
+.feature h1 span { color: var(--accent) }
+.feature p { font-size: 17px; max-width: 380px }
+.diagram { width: min(100%,65vh); margin: 32px auto; position: relative; background: radial-gradient(ellipse, #b3ff5720,transparent 70%) }
+.diagram svg { width: 100% }
+.node { display: grid; place-items: center; position: absolute; border: 1px solid #51565d; border-radius: 25%; width: 11%; aspect-ratio: 1; background: #272a30; color: var(--accent); box-shadow: 0 8px 18px #0006 }
+.node svg { width: 53%; height: auto }
+.n1 { left: 9%; top: 19% }
+.n2 { right: 8%; bottom: 14% }
+.n3 { left: 23%; bottom: 5% }
+.authRight { display: grid; align-content: center; justify-items: center; padding: 40px 24px; background: #111215 }
+.authRight .brand { display: none }
+.login { width: min(100%,390px) }
+.login .primary,.create button { padding: 14px 20px }
+header { height: 64px; background: #16171b; border-bottom: 1px solid var(--border); padding: 0 24px; gap: 17px; font-size: 14px; color: var(--muted) }
+header strong,header .brand { color: white }
+.dashboard { min-height: 100dvh }
+.dashboard main { max-width: 860px; padding: 11vh 24px; margin: auto }
+.dashboard h1 { margin-top: 15px; font-size: 46px }
+.create { display: flex; gap: 12px; margin: 32px 0 54px }
+.empty,.room { background: #18191e; border: 1px solid var(--border); border-radius: 15px; padding: 32px; margin-top: 16px }
+.empty { display: grid; justify-items: center; gap: 9px }
+.empty svg,.room svg:first-child { width: 30px; height: 30px; color: var(--accent) }
+.rooms { display: grid; grid-template-columns: repeat(2,1fr); gap: 0 14px }
+.room { flex-direction: column; align-items: flex-start; position: relative; padding: 24px; white-space: normal; text-align: left; overflow-wrap: anywhere }
+.room strong { font-size: 20px; margin-top: 15px }
+.room span { color: var(--muted); font-size: 13px }
+.room svg:last-child { position: absolute; right: 20px; top: 20px }
+@media(max-width:800px) {
+  .auth { display: block }
+  .authRight { min-height: 100dvh }
+  .authRight .brand { display: flex; margin-bottom: 40px }
+  .feature,header .email,.dashboard header>svg,.dashboard header>span { display: none }
+  .create { flex-direction: column }
+  .rooms { grid-template-columns: 1fr }
+  header { padding: 0 12px; gap: 9px }
 }

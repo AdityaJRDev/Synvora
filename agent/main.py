@@ -1,67 +1,54 @@
+"""Optional local example bot. Reply to @stats without executing workspace code."""
+from getpass import getpass
+
+import requests
 import socketio
-import time
 
-# Initialize Socket.io Client
-sio = socketio.Client()
+URL = "http://127.0.0.1:5000"
 
-@sio.event
-def connect():
-    print("Python Agent: Connected to Nexus Hub")
-    sio.emit('join-workspace')
 
-@sio.event
-def connect_error(data):
-    print("Python Agent: Connection failed", data)
+def connect(session, workspace):
+    client = socketio.Client(http_session=session, reconnection=False)
 
-@sio.event
-def disconnect():
-    print("Python Agent: Disconnected from Nexus Hub")
+    @client.on("chat-message")
+    def on_chat_message(message):
+        if message["message"].strip().lower() != "@stats":
+            return
+        snapshot = client.call("snapshot", {}, timeout=8)
+        if "code" in snapshot:
+            code = snapshot["code"]
+            text = (f"main.js · v{snapshot['revision']} · "
+                    f"{len(code.splitlines())} lines · {len(code)} characters")
+            client.emit("chat-message", {"text": text})
 
-@sio.on('chat-message')
-def on_chat_message(data):
-    sender = data.get('sender', '')
-    text = data.get('text', '')
-    
-    # Prevent infinite loop if the agent itself sent the message
-    if sender == 'Agent':
-        return
-        
-    # Check if the message mentions the agent
-    if '@agent' in text.lower():
-        print(f"Agent triggered by message: {text}")
-        
-        # Simulate processing time
-        time.sleep(1)
-        
-        # Determine response logic
-        response_text = "I am on it! Processing your request..."
-        
-        # Parse command dynamically
-        lower_text = text.lower()
-        agent_idx = lower_text.find('@agent ')
-        
-        if agent_idx != -1:
-            # Extract everything after '@agent '
-            command_start = agent_idx + len('@agent ')
-            command_to_run = text[command_start:].strip()
-            
-            if command_to_run:
-                print(f"Executing '{command_to_run}' command in terminal...")
-                payload = {
-                    'command': command_to_run + '\n'
-                }
-                sio.emit('terminal-command', payload)
-                response_text = f'Executing: {command_to_run}'
-        # Send acknowledgement back to chat
-        sio.emit('chat-message', {
-            'id': f'agent-{int(time.time())}',
-            'text': response_text,
-            'sender': 'Agent'
-        })
+    client.connect(URL, auth={"workspace": workspace}, transports=["polling"])
+    return client
 
-if __name__ == '__main__':
-    try:
-        sio.connect('http://localhost:5000')
-        sio.wait()
-    except Exception as e:
-        print(f"Agent failed to start: {e}")
+
+def main():
+    with requests.Session() as session:
+        credentials = {"email": input("Bot account email: "), "password": getpass()}
+        response = session.post(URL + "/api/login", json=credentials, timeout=10)
+        response.raise_for_status()
+        try:
+            workspaces = session.get(URL + "/api/workspaces", timeout=10).json()
+            if not workspaces:
+                print("Add this account to a workspace first.")
+                return
+            for index, workspace in enumerate(workspaces, 1):
+                print(index, workspace["name"])
+            choice = int(input("Workspace number: "))
+            if not 1 <= choice <= len(workspaces):
+                raise ValueError("Invalid workspace")
+            client = connect(session, workspaces[choice - 1]["_id"])
+            print("Listening for @stats. Press Ctrl+C to stop.")
+            try:
+                client.wait()
+            except KeyboardInterrupt:
+                client.disconnect()
+        finally:
+            session.post(URL + "/api/logout", json={}, timeout=5)
+
+
+if __name__ == "__main__":
+    main()

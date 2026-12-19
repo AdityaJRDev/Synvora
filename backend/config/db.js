@@ -1,14 +1,90 @@
 const mongoose = require('mongoose');
-require('dotenv').config();
+const User = require('../models/User');
+const Workspace = require('../models/Workspace');
+const ChatLog = require('../models/ChatLog');
 
-const connectDB = async () => {
-  try {
-    const conn = await mongoose.connect(process.env.MONGO_URI);
-    console.log(`MongoDB Connected: ${conn.connection.host}`);
-  } catch (error) {
-    console.error(`Error connecting to MongoDB: ${error.message}`);
-    process.exit(1);
-  }
-};
+async function mongoStore(uri) {
+  if (!uri) throw new Error('Set MONGO_URI for MongoDB mode.');
+  await mongoose.connect(uri, { serverSelectionTimeoutMS: 5000 });
+  await Promise.all([User.init(), Workspace.init(), ChatLog.init()]);
+  // Expose the same JSON shapes as SQLite, including string identifiers.
+  const plain = value => JSON.parse(JSON.stringify(value));
+  return {
+    close: () => mongoose.disconnect(),
+    async byEmail(email) { return plain(await User.findOne({ email })); },
+    async createUser(user) { await User.create(user); },
+    async createWorkspace(doc) { await Workspace.create(doc); },
+    async list(id) {
+      return plain(await Workspace.find({ $or: [{ tenantId: id }, { members: id }] })
+        .select('name tenantId').sort({ createdAt: -1 }));
+    },
+    async workspace(id) { return plain(await Workspace.findById(id)); },
+    async addMember(id, member) {
+      await Workspace.updateOne({ _id: id }, { $addToSet: { members: member } });
+    },
+    async save(id, revision, code) {
+      const result = await Workspace.updateOne(
+        { _id: id, $or: [{ revision }, ...(revision === 0 ? [{ revision: { $exists: false } }] : [])] },
+        { $set: { code }, $inc: { revision: 1 } });
+      return result.modifiedCount === 1;
+    },
+    async move(id, tile, position) {
+      await Workspace.updateOne({ _id: id }, { $set: { ['layout.' + tile]: position } });
+    },
+    async messages(workspaceId) {
+      return plain(await ChatLog.find({ workspaceId }).sort({ timestamp: -1, _id: -1 }).limit(100)).reverse();
+    },
+    async insertMessage(doc) { await ChatLog.create(doc); },
+  };
+}
 
-module.exports = connectDB;
+function sqliteStore(file) {
+  const { DatabaseSync } = require('node:sqlite');
+  const db = new DatabaseSync(file);
+  db.exec(`
+    PRAGMA journal_mode=WAL;
+    CREATE TABLE IF NOT EXISTS users (
+      _id TEXT PRIMARY KEY, email TEXT UNIQUE NOT NULL, passwordHash TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS workspaces (
+      _id TEXT PRIMARY KEY, tenantId TEXT NOT NULL REFERENCES users, name TEXT NOT NULL,
+      layout TEXT DEFAULT '{}', code TEXT NOT NULL, revision INTEGER DEFAULT 0
+    );
+    CREATE TABLE IF NOT EXISTS members (
+      workspaceId TEXT REFERENCES workspaces, userId TEXT REFERENCES users,
+      PRIMARY KEY (workspaceId, userId)
+    );
+    CREATE TABLE IF NOT EXISTS messages (
+      _id TEXT PRIMARY KEY, workspaceId TEXT REFERENCES workspaces,
+      sender TEXT NOT NULL, message TEXT NOT NULL, timestamp TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS chat ON messages (workspaceId, timestamp DESC);
+  `);
+  const query = sql => db.prepare(sql);
+  return {
+    close: () => db.close(),
+    byEmail: email => query('SELECT * FROM users WHERE email=?').get(email),
+    createUser: u => query('INSERT INTO users VALUES (?,?,?)').run(u._id, u.email, u.passwordHash),
+    createWorkspace: w => query('INSERT INTO workspaces (_id,tenantId,name,code) VALUES (?,?,?,?)')
+      .run(w._id, w.tenantId, w.name, w.code),
+    list: id => query(`SELECT _id, name, tenantId FROM workspaces WHERE tenantId=? OR
+      _id IN (SELECT workspaceId FROM members WHERE userId=?) ORDER BY rowid DESC`).all(id, id),
+    workspace(id) {
+      const w = query('SELECT * FROM workspaces WHERE _id=?').get(id);
+      if (!w) return null;
+      const members = query('SELECT userId FROM members WHERE workspaceId=?').all(id).map(m => m.userId);
+      return { ...w, members, layout: JSON.parse(w.layout) };
+    },
+    addMember: (id, member) => query('INSERT OR IGNORE INTO members VALUES (?,?)').run(id, member),
+    save: (id, rev, code) => query('UPDATE workspaces SET code=?, revision=revision+1 WHERE _id=? AND revision=?')
+      .run(code, id, rev).changes === 1,
+    move: (id, tile, pos) => query('UPDATE workspaces SET layout=json_set(layout,?,json(?)) WHERE _id=?')
+      .run('$.' + tile, JSON.stringify(pos), id),
+    messages: id => query('SELECT * FROM messages WHERE workspaceId=? ORDER BY rowid DESC LIMIT 100')
+      .all(id).reverse(),
+    insertMessage: m => query('INSERT INTO messages VALUES (?,?,?,?,?)')
+      .run(m._id, m.workspaceId, m.sender, m.message, m.timestamp),
+  };
+}
+
+module.exports = { sqliteStore, mongoStore };

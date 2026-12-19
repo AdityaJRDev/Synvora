@@ -1,71 +1,174 @@
-const express = require("express");
-const http = require("http");
-const { Server } = require("socket.io");
-const cors = require("cors");
-const { spawn } = require("child_process");
-const connectDB = require("./config/db");
+const path = require('node:path');
+const fs = require('node:fs');
+const http = require('node:http');
+const { once } = require('node:events');
+const express = require('express');
+const { Server } = require('socket.io');
+const { Types } = require('mongoose');
+const { hash, verify, sessions } = require('./auth');
+const { sqliteStore, mongoStore } = require('./config/db');
+const { registerWorkspace } = require('./workspace');
 
-const app = express();
-app.use(cors());
+const newId = () => new Types.ObjectId().toHexString();
+const starter = [
+  '// Edit this file, then press Run.',
+  'const team = ["Ada", "Lin", "Sam"];',
+  '',
+  'function greet(name) {',
+  '  return "Hello, " + name + "!";',
+  '}',
+  '',
+  'team.forEach(name => console.log(greet(name)));',
+].join('\n');
 
-const server = http.createServer(app);
-const io = new Server(server, {
-  cors: {
-    origin: "http://localhost:5173", // Updated for Vite
-    methods: ["GET", "POST"],
-  },
-});
+function emailOf(body) {
+  const email = typeof body?.email === 'string' ? body.email.trim().toLowerCase() : '';
+  return email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email : null;
+}
 
-// Spawn global persistent Docker shell
-const dockerShell = spawn('docker', ['exec', '-i', 'campus_sandbox', 'bash']);
-
-dockerShell.stdout.on('data', (data) => {
-  const output = data.toString();
-  console.log(`[Docker stdout]: ${output}`);
-  io.emit('terminal-output', output);
-});
-
-dockerShell.stderr.on('data', (data) => {
-  const output = data.toString();
-  console.log(`[Docker stderr]: ${output}`);
-  io.emit('terminal-output', output);
-});
-
-dockerShell.on('close', (code) => {
-  console.log(`Docker shell exited with code ${code}`);
-});
-
-io.on("connection", (socket) => {
-  console.log(`Nexus Hub: User connected - ${socket.id}`);
-
-  socket.on("join-workspace", () => {
-    console.log(`User ${socket.id} joined the workspace`);
+function createHub({ db, port = 5000, origin, useDocker = false, model }) {
+  const app = express();
+  const server = http.createServer(app);
+  const origins = origin ? [new URL(origin).origin] :
+    ['localhost', '127.0.0.1'].flatMap(host => ['http://' + host + ':' + port, 'http://' + host + ':5173']);
+  const allowed = req => !req.headers.origin || origins.includes(req.headers.origin);
+  const io = new Server(server, {
+    maxHttpBufferSize: 512 * 1024,
+    allowRequest: (req, done) => done(null, allowed(req)),
   });
-
-  socket.on("tile-moved", (payload) => {
-    socket.broadcast.emit("tile-moved", payload);
+  const auth = sessions(io, origin?.startsWith('https:') || false);
+  const attempts = new Map();
+  const cleanup = setInterval(() => attempts.clear(), 60000).unref();
+  app.disable('x-powered-by');
+  app.use((req, res, next) => {
+    res.set('X-Content-Type-Options', 'nosniff');
+    res.set('X-Frame-Options', 'DENY');
+    if (!allowed(req)) return res.sendStatus(403);
+    next();
   });
-
-  socket.on("chat-message", (payload) => {
-    socket.broadcast.emit("chat-message", payload);
+  app.use('/api', express.json({ limit: '8kb' }), (req, res, next) => {
+    res.set('Cache-Control', 'no-store');
+    req.session = auth.get(req);
+    next();
   });
-
-  socket.on("terminal-command", (data) => {
-    // Pipe keystrokes to global Docker shell
-    if (dockerShell.stdin.writable) {
-      dockerShell.stdin.write(data.command);
+  app.get('/api/health', (_, res) => res.json({ ok: true, service: 'nexus-workspace' }));
+  app.post(['/api/register', '/api/login'], async (req, res) => {
+    const count = (attempts.get(req.ip) || 0) + 1;
+    attempts.set(req.ip, count);
+    if (count > 30) return res.status(429).json({ error: 'Try again in one minute.' });
+    const email = emailOf(req.body);
+    const password = req.body?.password;
+    if (!email || typeof password !== 'string' || password.length < 10 || password.length > 128) {
+      return res.status(400).json({ error: 'Use a valid email and a password of 10–128 characters.' });
     }
+    let user = await db.byEmail(email);
+    if (req.path === '/api/register') {
+      if (user) return res.status(409).json({ error: 'Email already registered. Sign in instead.' });
+      user = { _id: newId(), email, passwordHash: await hash(password) };
+      await db.createUser(user);
+    } else if (!await verify(password, user?.passwordHash)) {
+      return res.status(401).json({ error: 'Incorrect email or password.' });
+    }
+    const profile = { id: user._id, email };
+    auth.revoke(req.session?.key);
+    auth.issue(res, profile);
+    res.json(profile);
   });
-
-  socket.on("disconnect", () => {
-    console.log(`Nexus Hub: User disconnected - ${socket.id}`);
+  app.use('/api', (req, res, next) => {
+    if (!req.session) return res.status(401).json({ error: 'Sign in to continue.' });
+    req.user = req.session.user;
+    next();
   });
-});
-
-const PORT = 5000;
-
-connectDB().then(() => {
-  server.listen(PORT, () => {
-    console.log(`Nexus backend running on port ${PORT}`);
+  app.post('/api/logout', (req, res) => {
+    auth.revoke(req.session.key);
+    res.clearCookie('nexus').json({ ok: true });
   });
-});
+  app.get('/api/me', (req, res) => res.json(req.user));
+  app.get('/api/workspaces', async (req, res) => res.json(await db.list(req.user.id)));
+  app.post('/api/workspaces', async (req, res) => {
+    const name = typeof req.body?.name === 'string' && req.body.name.trim();
+    if (!name || name.length > 60) return res.status(400).json({ error: 'Choose a name up to 60 characters.' });
+    const workspace = { _id: newId(), name, tenantId: req.user.id };
+    await db.createWorkspace({ ...workspace, code: starter });
+    res.status(201).json(workspace);
+  });
+  app.post('/api/workspaces/:id/members', async (req, res) => {
+    const { id } = req.params;
+    const room = /^[a-f0-9]{24}$/.test(id) && await db.workspace(id);
+    if (room?.tenantId !== req.user.id) return res.status(403).json({ error: 'Only the owner can add members.' });
+    const email = emailOf(req.body);
+    const member = email && await db.byEmail(email);
+    if (!member) return res.status(404).json({ error: 'Ask your teammate to create an account here first.' });
+    if (member._id === req.user.id) return res.status(400).json({ error: 'You already own this workspace.' });
+    await db.addMember(id, member._id);
+    res.json({ ok: true });
+  });
+  app.use('/api', (req, res) => res.status(404).json({ error: 'Unknown request.' }));
+  app.use(express.static(path.join(__dirname, '../frontend/dist')));
+  app.use((err, req, res, next) => {
+    if (res.headersSent) return next(err);
+    if (err.code === 11000 || err.errcode === 2067) return res.status(409).json({ error: 'Already exists.' });
+    const status = err.status || 500;
+    if (status >= 500) console.error(err.message);
+    res.status(status).json({ error: status >= 500 ? 'Server error.' : 'Invalid request.' });
+  });
+  registerWorkspace({ io, auth, db, newId, useDocker, model });
+  return {
+    server,
+    async close() {
+      clearInterval(cleanup);
+      auth.close();
+      await io.close();
+      await db.close();
+    },
+  };
+}
+
+async function isNexus(url) {
+  const options = { signal: AbortSignal.timeout(2000), redirect: 'error' };
+  try {
+    const response = await fetch(url + '/api/health', options);
+    if (!response.ok) return false;
+    const health = await response.json();
+    if (health?.ok !== true) return false;
+    if (health.service) return health.service === 'nexus-workspace';
+    // The original alpha returned only { ok: true }. Check its UI before identifying it.
+    const page = await fetch(url, options);
+    return page.ok && (await page.text()).includes('<title>Nexus · Collaborative workspace</title>');
+  } catch {
+    return false;
+  }
+}
+
+async function main() {
+  require('dotenv').config({ path: path.join(__dirname, '.env'), quiet: true });
+  const { NEXUS_DB = 'sqlite', MONGO_URI, SQLITE_FILE, PORT = 5000, APP_ORIGIN, OLLAMA_MODEL, NEXUS_RUNNER = 'quickjs' } = process.env;
+  if (!['sqlite', 'mongo'].includes(NEXUS_DB) || !['quickjs', 'docker'].includes(NEXUS_RUNNER)) {
+    throw new Error('Invalid NEXUS_DB or NEXUS_RUNNER.');
+  }
+  const data = path.join(__dirname, 'data');
+  if (NEXUS_DB === 'sqlite' && !SQLITE_FILE) fs.mkdirSync(data, { recursive: true });
+  const db = NEXUS_DB === 'mongo' ? await mongoStore(MONGO_URI) : sqliteStore(SQLITE_FILE || path.join(data, 'nexus.sqlite'));
+  const hub = createHub({ db, port: PORT, origin: APP_ORIGIN, useDocker: NEXUS_RUNNER === 'docker', model: OLLAMA_MODEL });
+  const url = 'http://127.0.0.1:' + PORT;
+  try {
+    hub.server.listen(Number(PORT), '127.0.0.1');
+    await once(hub.server, 'listening');
+  } catch (err) {
+    await hub.close();
+    if (err.code !== 'EADDRINUSE') throw err;
+    if (await isNexus(url)) {
+      console.log('Nexus is already running at ' + url);
+      console.log('Open that URL. To apply backend changes, restart the original server.');
+      return;
+    }
+    const alternative = Number(PORT) === 5100 ? 5101 : 5100;
+    throw new Error('Port ' + PORT + ' is busy and Nexus could not be verified. ' +
+      'To use another port in PowerShell, run $env:PORT="' + alternative + '"; npm start');
+  }
+  console.log('Nexus http://127.0.0.1:' + hub.server.address().port, NEXUS_DB, NEXUS_RUNNER);
+  for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => hub.close());
+}
+
+if (require.main === module) main().catch(err => { console.error(err.message); process.exit(1); });
+module.exports = { createHub };

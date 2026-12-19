@@ -1,16 +1,5 @@
-# React + Vite
+# Nexus browser client
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Run the [root setup](../README.md) first. For live frontend edits, start the backend with `npm start` in the repository root and run `npm run dev` here. Open http://127.0.0.1:5173. Vite proxies API and Socket.IO traffic to the loopback server on port 5000.
 
-Currently, two official plugins are available:
-
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
-
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+The workspace is lazy loaded. The app holds the account and room selection, the workspace hook handles Socket.IO, Canvas owns draft revisions and gestures, and Tile contains the editor, console and chat views. Production assets include locally bundled fonts and dependency notices.

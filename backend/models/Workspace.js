@@ -1,27 +1,14 @@
 const mongoose = require('mongoose');
+const { ObjectId } = mongoose.Schema.Types;
 
-const workspaceSchema = new mongoose.Schema({
-  tenantId: {
-    type: mongoose.Schema.Types.ObjectId,
-    ref: 'User',
-    required: true,
-  },
-  name: {
-    type: String,
-    required: true,
-  },
-  containerId: {
-    type: String,
-  },
-  status: {
-    type: String,
-    enum: ['active', 'stopped'],
-    default: 'stopped',
-  },
-  createdAt: {
-    type: Date,
-    default: Date.now,
-  },
+const schema = new mongoose.Schema({
+  tenantId: { type: ObjectId, ref: 'User', required: true, index: true },
+  members: [{ type: ObjectId, ref: 'User' }],
+  name: { type: String, required: true },
+  layout: { type: mongoose.Schema.Types.Mixed, default: {} },
+  code: { type: String, default: '' },
+  revision: { type: Number, default: 0 },
+  createdAt: { type: Date, default: Date.now },
 });
-
-module.exports = mongoose.model('Workspace', workspaceSchema);
+schema.index({ members: 1 });
+module.exports = mongoose.model('Workspace', schema);

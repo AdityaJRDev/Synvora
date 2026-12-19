@@ -17,3 +17,7 @@ env/
 
 # Docker & Workspace Data
 shared-sandbox/
+backend/data/
+frontend/playwright-report/
+frontend/test-results/
+*.sqlite*

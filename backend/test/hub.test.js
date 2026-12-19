@@ -1,0 +1,181 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { once } = require('node:events');
+const { io } = require('../../frontend/node_modules/socket.io-client');
+const { createHub } = require('../server');
+const { sqliteStore, mongoStore } = require('../config/db');
+const { javascript, dockerArgs, docker } = require('../runner');
+const { mkdtempSync, unlinkSync, rmdirSync } = require('node:fs');
+const { tmpdir } = require('node:os');
+const { join } = require('node:path');
+const { promisify } = require('node:util');
+const { execFile } = require('node:child_process');
+const http = require('node:http');
+
+function startOn(server) {
+  return promisify(execFile)(process.execPath, [require.resolve('../server')], {
+    env: { ...process.env, PORT: String(server.address().port), NEXUS_DB: 'sqlite', SQLITE_FILE: ':memory:' },
+    timeout: 10000,
+  });
+}
+
+test('a duplicate start reports the live Nexus URL and exits successfully', async t => {
+  const hub = createHub({ db: sqliteStore(':memory:') });
+  t.after(() => hub.close());
+  hub.server.listen(0, '127.0.0.1');
+  await once(hub.server, 'listening');
+  const { stdout } = await startOn(hub.server);
+  assert.ok(stdout.includes('already running at http://127.0.0.1:' + hub.server.address().port));
+  assert.ok(hub.server.listening);
+});
+
+test('an unrelated healthy server gets a port hint and stays running', async t => {
+  const server = http.createServer((req, res) => res.end('{"ok":true}'));
+  t.after(() => server.close());
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  await assert.rejects(startOn(server), err => {
+    assert.equal(err.code, 1);
+    assert.ok(err.stderr.includes('Port ' + server.address().port + ' is busy'));
+    assert.ok(err.stderr.includes('$env:PORT='));
+    assert.doesNotMatch(err.stderr, /Unhandled|EADDRINUSE/);
+    return true;
+  });
+  assert.ok(server.listening);
+});
+
+test('SQLite reopens saved projects after a restart', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'nexus-test-'));
+  const path = join(dir, 'test.sqlite');
+  const first = sqliteStore(path);
+  first.createUser({ _id: 'owner', email: 'test@example.org', passwordHash: 'example' });
+  first.createWorkspace({ _id: 'room', tenantId: 'owner', name: 'Example', code: '' });
+  first.save('room', 0, 'console.log(7)');
+  first.move('room', 'chat', { x: 3, y: 6 });
+  first.close();
+  const second = sqliteStore(path);
+  try {
+    const data = second.workspace('room');
+    assert.equal(data.revision, 1);
+    assert.equal(data.code, 'console.log(7)');
+    assert.deepEqual(data.layout.chat, { x: 3, y: 6 });
+  } finally {
+    second.close();
+    unlinkSync(path);
+    rmdirSync(dir);
+  }
+});
+
+if (process.env.TEST_DOCKER === '1') {
+  test('Docker runs JavaScript and keeps files separate', async () => {
+    const { randomBytes } = require('node:crypto');
+    const { execFileSync } = require('node:child_process');
+    const [a, b] = [1, 2].map(() => randomBytes(12).toString('hex'));
+    try {
+      assert.deepEqual(await docker(a, 'node', 'console.log(6*7)'), { ok: true, output: '42' });
+      assert.equal((await docker(a, 'bash', 'echo hello > note')).ok, true);
+      assert.equal((await docker(a, 'bash', 'cat note')).output, 'hello');
+      assert.equal((await docker(b, 'bash', 'test ! -f note')).ok, true);
+    } finally {
+      execFileSync('docker', ['volume', 'rm', 'nexus-' + a, 'nexus-' + b]);
+    }
+  });
+}
+
+test('JavaScript runner limits execution and does not expose Node', async () => {
+  assert.deepEqual(await javascript('console.log(typeof process, typeof require, typeof fetch)'), {
+    ok: true, output: 'undefined undefined undefined',
+  });
+  assert.equal((await javascript('6*7', true)).output, '42');
+  assert.equal((await javascript('throw Error("must not run")', false, true)).ok, true);
+  assert.equal((await javascript('const = 4', false, true)).ok, false);
+  assert.equal((await javascript('while (true) {}')).ok, false);
+  assert.equal((await javascript('throw Error("stop")')).ok, false);
+  assert.equal((await javascript('console.log("a".repeat(20000))')).output.length, 16000);
+});
+
+test('Docker uses a named volume per workspace, never a host directory', () => {
+  const id = 'a'.repeat(24);
+  const args = dockerArgs(id, 'test', 'bash');
+  assert.ok(args.includes('nexus-' + id + ':/workspace'));
+  assert.ok(args.includes('--network=none'));
+  assert.ok(args.includes('--read-only'));
+  assert.throws(() => dockerArgs('../', 'test', 'bash'));
+});
+
+test('rooms, authentication, revision conflicts, persistence and sign-out', { timeout: 25000 }, async t => {
+  const db = process.env.TEST_MONGO_URI ? await mongoStore(process.env.TEST_MONGO_URI) : sqliteStore(':memory:');
+  const hub = createHub({ db });
+  hub.server.listen(0, '127.0.0.1');
+  await once(hub.server, 'listening');
+  const base = 'http://127.0.0.1:' + hub.server.address().port;
+  const clients = [];
+  t.after(async () => {
+    for (const client of clients) client.disconnect();
+    await hub.close();
+  });
+  async function request(path, cookie = '', body, expected = 200) {
+    const response = await fetch(base + '/api/' + path, {
+      method: body ? 'POST' : 'GET', headers: { cookie, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    const data = await response.json();
+    assert.equal(response.status, expected, JSON.stringify(data));
+    return { cookie: response.headers.get('set-cookie')?.split(';')[0], data };
+  }
+  async function connect(cookie, workspace, denied = false) {
+    const client = io(base, { auth: { workspace }, extraHeaders: { cookie }, forceNew: true, reconnection: false });
+    clients.push(client);
+    await once(client, denied ? 'connect_error' : 'connect');
+    return client;
+  }
+  const send = (socket, event, body = {}) => socket.timeout(5000).emitWithAck(event, body);
+  const suffix = Date.now() + '@example.org';
+  const alice = { email: 'alice' + suffix, password: 'some-long-password' };
+  const bob = { ...alice, email: 'bob' + suffix };
+  await request('workspaces', '', undefined, 401);
+  await request('register', '', { ...bob, password: 'short' }, 400);
+  const a = (await request('register', '', alice)).cookie;
+  const b = (await request('register', '', bob)).cookie;
+  await request('register', '', alice, 409);
+  await request('login', '', { ...alice, password: 'bad-password' }, 401);
+  const id = (await request('workspaces', a, { name: 'Project' }, 201)).data._id;
+  const otherId = (await request('workspaces', b, { name: 'Private' }, 201)).data._id;
+  await connect('', id, true);
+  await connect(b, id, true);
+  const members = 'workspaces/' + id + '/members';
+  await request(members, b, { email: alice.email }, 403);
+  await request(members, a, { email: bob.email });
+  assert.equal((await request('workspaces', b)).data.length, 2);
+  const owner = await connect(a, id);
+  const peer = await connect(b, id);
+  const outsider = await connect(b, otherId);
+  const leaked = [];
+  outsider.onAny(event => leaked.push(event));
+  const received = once(peer, 'chat-message');
+  await send(owner, 'chat-message', { text: 'hello', sender: 'Agent', workspaceId: otherId });
+  assert.equal((await received)[0].sender, alice.email);
+  await send(peer, 'chat-message', { text: '@agent echo hello' });
+  assert.ok((await send(owner, 'tile-moved', { tile: '__proto__', x: 2, y: 3 })).error);
+  await send(owner, 'tile-moved', { tile: 'chat', x: 50, y: -22 });
+  const code = 'console.log(7 * 6)';
+  const changes = await Promise.all([owner, peer].map(client => send(client, 'save', { revision: 0, code })));
+  assert.equal(changes.filter(c => c.conflict).length, 1);
+  assert.ok((await send(owner, 'execute', { command: 'run', revision: 0 })).error);
+  const result = once(peer, 'output');
+  await send(owner, 'execute', { command: 'run', revision: 1 });
+  assert.equal((await result)[0].output, '42');
+  const snapshot = await send(await connect(a, id), 'snapshot');
+  assert.equal(snapshot.code, code);
+  assert.equal(snapshot.messages.length, 3);
+  assert.deepEqual(snapshot.layout.chat, { x: 50, y: -22 });
+  assert.deepEqual((await send(outsider, 'snapshot')).messages, []);
+  assert.deepEqual(leaked.filter(e => e !== 'presence'), []);
+  const closed = once(owner, 'disconnect');
+  await request('logout', a, {});
+  await closed;
+  await request('me', a, undefined, 401);
+  const signedIn = await request('login', '', alice);
+  assert.equal(signedIn.data.email, alice.email);
+  assert.ok(!signedIn.data.passwordHash);
+});

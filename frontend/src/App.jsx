@@ -1,12 +1,132 @@
-import React from 'react';
-import Canvas from './components/Canvas';
+import { lazy, Suspense, useEffect, useState } from 'react'
+import { ArrowRight, ArrowUpRight, Box, ChevronRight, CodeXml, Layers, LogOut, MessageSquare, Plus, RefreshCw, Terminal } from 'lucide-react'
+import { api } from './store/useStore'
 
-function App() {
-  return (
-    <div className="w-screen h-screen">
-      <Canvas />
-    </div>
-  );
+const Canvas = lazy(() => import('./components/Canvas'))
+
+function Brand() {
+  return <div className="brand"><img src="/favicon.svg" width="32" alt="" />Nexus</div>
 }
 
-export default App;
+function Illustration() {
+  return <div className="diagram" aria-hidden="true">
+    <svg viewBox="0 0 480 320" fill="none">
+      <defs>
+        <linearGradient id="plane" x2="0.7" y2="1">
+          <stop stopColor="#353c40"/><stop offset="1" stopColor="#17191f"/>
+        </linearGradient>
+        <linearGradient id="lime" x2=".75" y2="1">
+          <stop stopColor="#e1ffad"/><stop offset="1" stopColor="#9de755"/>
+        </linearGradient>
+        <pattern id="dots" width="12" height="12" patternUnits="userSpaceOnUse"><circle cx="4" cy="4" r=".9" fill="#a4b19b"/></pattern>
+        <path id="slab" d="M96 96 Q84 90 96 84 L228 18 Q240 12 252 18 L384 84 Q396 90 384 96 L252 162 Q240 168 228 162Z"/>
+      </defs>
+      <g stroke="#656c72" strokeDasharray="4 6"><path d="M14 142L240 255 466 142M14 206L240 93 466 206M90 92V226M390 92V226M240 166V306"/></g>
+      {[130,65,0].map(y => <g key={y} transform={'translate(0 '+y+')'}>
+        <use href="#slab" y="8" fill={y ? '#101216' : '#6ead3f'} stroke={y ? '#737881' : '#c5f895'}/>
+        <use href="#slab" fill={y ? 'url(#plane)' : 'url(#lime)'} stroke={y ? '#868b96' : '#efffdc'}/>
+        {y > 0 && <use href="#slab" fill="url(#dots)"/>}
+      </g>)}
+      <path d="M175 92L231 64H254L198 92ZM216 98L272 70V84L216 112ZM251 109L290 89L306 97L267 117Z" fill="#202b17"/>
+    </svg>
+    <span className="node n1"><CodeXml/></span><span className="node n2"><Terminal/></span><span className="node n3"><MessageSquare/></span>
+  </div>
+}
+
+function Auth({ onLogin }) {
+  const [signup, setSignup] = useState(true)
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  async function submit(e) {
+    e.preventDefault()
+    setBusy(true)
+    try { onLogin(await api(signup ? 'register' : 'login', Object.fromEntries(new FormData(e.target)))) }
+    catch (e) { setError(e.message) }
+    finally { setBusy(false) }
+  }
+  return <main className="auth">
+    <section className="feature dotted">
+      <Brand/>
+      <Illustration/>
+      <div><h1>Code together<span>.</span></h1><p>A shared canvas for your editor, console and team chat.</p></div>
+    </section>
+    <section className="authRight">
+      <Brand/>
+      <form className="stack login" onSubmit={submit}>
+        <div className="eyebrow"><span className="dot"/> LOCAL SERVER</div>
+        <div><h2>{signup ? 'Create an account' : 'Welcome back'}</h2>
+          <p>{signup ? 'Set up your profile on this Nexus server.' : 'Sign in to open your workspaces.'}</p></div>
+        <label>Email address<input name="email" autoComplete="email" type="email" placeholder="you@example.com" required /></label>
+        <label>Password<input name="password" minLength="10" maxLength="128" autoComplete={signup ? 'new-password' : 'current-password'} type="password" placeholder="At least 10 characters" required /></label>
+        {error && <p role="alert">{error}</p>}
+        <button className="primary" disabled={busy}>{signup ? 'Create account' : 'Sign in'} <ArrowRight/></button>
+        <p className="center">{signup ? 'Already have an account? ' : 'New to Nexus? '}
+          <button type="button" className="link" onClick={() => { setSignup(!signup); setError('') }}>{signup ? 'Sign in' : 'Create account'}</button></p>
+      </form>
+    </section>
+  </main>
+}
+
+function Dashboard({ user, onOpen, logout }) {
+  const [rooms, setRooms] = useState(null)
+  const [name, setName] = useState('')
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  function load() {
+    api('workspaces').then(data => { setRooms(data); setError('') }).catch(e => setError(e.message))
+  }
+  useEffect(load, [])
+  async function create(e) {
+    e.preventDefault()
+    setBusy(true)
+    try { onOpen(await api('workspaces', { name })) }
+    catch (e) { setError(e.message); setBusy(false) }
+  }
+  return <div className="dotted dashboard">
+    <header><Brand/><ChevronRight/><span>Workspaces</span><div className="spacer"/><span className="email">{user.email}</span>
+      <button onClick={logout} title="Sign out"><LogOut/> Sign out</button></header>
+    <main>
+      <div className="eyebrow"><Layers/> NEXUS HOME</div>
+      <h1>Workspaces</h1>
+      <p>Start a project or open a canvas shared with you.</p>
+      <form className="create" onSubmit={create}>
+        <input aria-label="Workspace name" placeholder="Workspace name" maxLength="60" required value={name} onChange={e => setName(e.target.value)} />
+        <button className="primary" disabled={busy || !name.trim()}><Plus/> Create workspace</button>
+      </form>
+      {error && <p role="alert">{error}</p>}
+      <div className="row"><h3>All workspaces {rooms && ' · ' + rooms.length}</h3><button onClick={load} title="Refresh workspaces"><RefreshCw/></button></div>
+      {rooms?.length === 0 && <div className="empty"><Box/><strong>No workspaces yet</strong><p>Give your first workspace a name above.</p></div>}
+      <div className="rooms">{rooms?.map(w => <button key={w._id} className="room" onClick={() => onOpen(w)}>
+        <Box/><strong>{w.name}</strong><span>{w.tenantId === user.id ? 'Owner' : 'Member'}</span><ArrowUpRight/>
+      </button>)}</div>
+    </main>
+  </div>
+}
+
+export default function App() {
+  const [user, setUser] = useState()
+  const [room, setRoom] = useState(null)
+  const [error, setError] = useState('')
+  useEffect(() => {
+    api('me').then(async profile => {
+      const id = location.hash.slice(1)
+      if (id) setRoom((await api('workspaces')).find(w => w._id === id))
+      setUser(profile)
+    }).catch(e => e.status === 401 ? setUser(null) : setError('Cannot reach Nexus. Check the server and reload.'))
+  }, [])
+  function open(w) {
+    history.replaceState(null, '', w ? '#' + w._id : '/')
+    setRoom(w)
+  }
+  async function logout() {
+    try { await api('logout', {}) }
+    catch (e) { if (e.status !== 401) { setError(e.message); return } }
+    setUser(null)
+    open(null)
+  }
+  const loading = <div className="loading"><Brand/>{error || 'Loading workspace…'}</div>
+  if (user === undefined) return loading
+  if (!user) return <Auth onLogin={setUser}/>
+  if (!room) return <Dashboard user={user} onOpen={open} logout={logout}/>
+  return <Suspense fallback={loading}><Canvas user={user} room={room} leave={() => open(null)} /></Suspense>
+}

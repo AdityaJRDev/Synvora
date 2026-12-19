@@ -1,0 +1,45 @@
+name: Verify Nexus
+on: [push, pull_request]
+permissions:
+  contents: read
+
+jobs:
+  local:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm run setup
+      - run: npm test
+      - run: npx playwright install --with-deps chromium
+        working-directory: frontend
+      - run: npm run e2e
+
+  optional-services:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      mongo:
+        image: mongo:8
+        ports:
+          - 27017:27017
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm run setup
+      - run: docker compose build runner
+      - run: npm test --prefix backend
+        env:
+          TEST_MONGO_URI: mongodb://127.0.0.1:27017/nexus_ci
+          TEST_DOCKER: '1'

@@ -1,75 +1,78 @@
-import { create } from 'zustand';
-import { io } from 'socket.io-client';
+import { useEffect, useState } from 'react'
+import { io } from 'socket.io-client'
 
-export const socket = io('http://localhost:5000');
+export async function api(path, body) {
+  const res = await fetch('/api/' + path, body === undefined ? {} : {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+  })
+  const data = await res.json()
+  if (!res.ok) throw Object.assign(new Error(data.error), { status: res.status })
+  return data
+}
 
-socket.emit('join-workspace');
+function mergeMessages(a, b) {
+  return Array.from(new Map([...a, ...b].map(m => [m._id, m])).values()).slice(-100)
+}
 
-const useStore = create((set, get) => {
-  // Listen for socket events
-  socket.on('tile-moved', (payload) => {
-    get().syncTilePosition(payload.id, payload.x, payload.y);
-  });
+export function useWorkspace(workspace) {
+  const [connection, setConnection] = useState(null)
+  const [status, setStatus] = useState('Connecting')
+  const [error, setError] = useState('')
+  const [file, setFile] = useState(null)
+  const [messages, setMessages] = useState([])
+  const [layout, setLayout] = useState({})
+  const [people, setPeople] = useState([])
+  const [lines, setLines] = useState([])
+  const [thinking, setThinking] = useState(false)
+  const [settings, setSettings] = useState({})
+  function append(line) { setLines(prev => [...prev.slice(-99), line]) }
+  function updateFile(next) {
+    setFile(old => !old || old.revision < next.revision ? { code: next.code, revision: next.revision } : old)
+  }
+  useEffect(() => {
+    const socket = io({ auth: { workspace }, forceNew: true })
+    socket.on('connect', async () => {
+      try {
+        const snapshot = await socket.timeout(8000).emitWithAck('snapshot', {})
+        if (!socket.connected) return
+        if (snapshot.error) throw new Error(snapshot.error)
+        updateFile(snapshot)
+        setMessages(prev => mergeMessages(snapshot.messages, prev.filter(m =>
+          m.timestamp > (snapshot.messages.at(-1)?.timestamp || ''))))
+        setLayout(snapshot.layout || {})
+        setSettings({ useDocker: snapshot.useDocker, model: snapshot.model })
+        setConnection(socket)
+        setStatus('Live')
+        setError('')
+      } catch (e) { if (socket.connected) setError(e.message + ' Reload to try again.') }
+    })
+    socket.on('disconnect', () => {
+      setStatus(socket.active ? 'Reconnecting' : 'Signed out')
+      setPeople([])
+      setThinking(false)
+    })
+    socket.on('connect_error', e => {
+      setStatus(socket.active ? 'Reconnecting' : 'Disconnected')
+      setError(e.message)
+    })
+    socket.on('presence', setPeople)
+    socket.on('saved', updateFile)
+    socket.on('thinking', setThinking)
+    socket.on('chat-message', m => setMessages(prev => mergeMessages(prev, [m])))
+    socket.on('tile-moved', ({ tile, x, y }) => setLayout(prev => ({ ...prev, [tile]: { x, y } })))
+    socket.on('command', data => append(data))
+    socket.on('output', data => append(data))
+    return () => { socket.removeAllListeners(); socket.disconnect() }
+  }, [workspace])
 
-  socket.on('chat-message', (payload) => {
-    get().addMessage(payload, false); // false = don't emit back to socket
-  });
-
-  return {
-    tiles: [
-      {
-        id: 'term-1',
-        title: 'Local Terminal',
-        x: 100,
-        y: 100,
-        width: 500,
-        height: 350,
-        type: 'terminal'
-      },
-      {
-        id: 'chat-1',
-        title: 'Team Chat',
-        x: 650,
-        y: 100,
-        width: 350,
-        height: 500,
-        type: 'chat'
-      }
-    ],
-    messages: [
-      { id: '1', text: 'Welcome to the workspace!', sender: 'System' }
-    ],
-
-    // Update locally AND emit to server
-    updateTilePosition: (id, x, y) => {
-      set((state) => ({
-        tiles: state.tiles.map((tile) =>
-          tile.id === id ? { ...tile, x, y } : tile
-        ),
-      }));
-      socket.emit('tile-moved', { id, x, y });
-    },
-
-    // Update locally ONLY (used when receiving from server)
-    syncTilePosition: (id, x, y) => {
-      set((state) => ({
-        tiles: state.tiles.map((tile) =>
-          tile.id === id ? { ...tile, x, y } : tile
-        ),
-      }));
-    },
-
-    // Add message locally, optionally emit to server
-    addMessage: (message, emit = true) => {
-      const newMsg = { ...message, id: Date.now().toString() };
-      set((state) => ({
-        messages: [...state.messages, newMsg]
-      }));
-      if (emit) {
-        socket.emit('chat-message', newMsg);
-      }
-    }
-  };
-});
-
-export default useStore;
+  async function send(event, body) {
+    try {
+      if (status !== 'Live' || !connection?.connected) throw new Error('No connection. Reconnect before continuing.')
+      const response = await connection.timeout(70000).emitWithAck(event, body)
+      if (response.error) throw new Error(response.error)
+      return response
+    } catch (e) { setError(e.message); return null }
+  }
+  return { status, error, setError, people, file, updateFile, messages, layout, setLayout, settings,
+    thinking, lines, clear: () => setLines([]), send }
+}
