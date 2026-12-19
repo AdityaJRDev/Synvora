@@ -72,7 +72,7 @@ function entry(path, folder, code) {
 
 function importProject(data) {
   check(data?.version === 1 && Array.isArray(data.entries) && data.entries.length <= 100,
-    'Choose a Nexus project with up to 100 files and folders.');
+    'Choose a Synvora project with up to 100 files and folders.');
   const entries = data.entries.map(item => {
     check(typeof item?.folder === 'boolean', 'Invalid project entry.');
     return entry(item.path, item.folder, item.code);

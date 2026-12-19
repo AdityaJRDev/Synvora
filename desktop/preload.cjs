@@ -1,6 +1,6 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
-contextBridge.exposeInMainWorld('nexusDesktop', {
+contextBridge.exposeInMainWorld('synvoraDesktop', {
   info: () => ipcRenderer.invoke('library:info'),
   newWindow: () => ipcRenderer.invoke('library:newWindow'),
   exportCode: (code, name) => ipcRenderer.invoke('library:exportCode', { code, name }),

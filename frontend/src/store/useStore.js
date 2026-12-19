@@ -12,6 +12,7 @@ export async function api(path, body) {
 
 function mergeMessages(a, b) {
   return Array.from(new Map([...a, ...b].map(m => [m._id, m])).values()).slice(-100)
+    .map(m => m.sender === 'Nexus Agent' ? { ...m, sender: 'Synvora Agent' } : m)
 }
 
 export function useWorkspace(workspace) {
@@ -26,9 +27,14 @@ export function useWorkspace(workspace) {
   const [thinking, setThinking] = useState(false)
   const [settings, setSettings] = useState({})
   function append(line) { setLines(prev => [...prev.slice(-99), line]) }
-  function updateProject({ project: next }) {
-    if (!next) throw new Error('Restart the Nexus server to enable project files.')
-    setProject(old => !old || old.seq < next.seq ? next : old)
+  function updateProject({ project: next }, local = false) {
+    if (!next) throw new Error('Restart the Synvora server to enable project files.')
+    setProject(old => {
+      if (old && old.seq >= next.seq) return old
+      // A skipped revision can contain a peer's changes even on our own save acknowledgement.
+      const review = local && old && next.seq === old.seq + 1 ? old.review : next.seq
+      return { ...next, review }
+    })
   }
   useEffect(() => {
     const socket = io({ auth: { workspace }, forceNew: true })
@@ -57,7 +63,7 @@ export function useWorkspace(workspace) {
       setError(e.message)
     })
     socket.on('presence', setPeople)
-    socket.on('saved', updateProject)
+    socket.on('saved', event => updateProject(event))
     socket.on('thinking', setThinking)
     socket.on('chat-message', m => setMessages(prev => mergeMessages(prev, [m])))
     socket.on('tile-moved', ({ tile, x, y }) => setLayout(prev => ({ ...prev, [tile]: { x, y } })))
@@ -71,10 +77,10 @@ export function useWorkspace(workspace) {
       if (status !== 'Live' || !connection?.connected) throw new Error('No connection. Reconnect before continuing.')
       const response = await connection.timeout(70000).emitWithAck(event, body)
       if (response.error) throw new Error(response.error)
-      if (response.project) updateProject(response)
+      if (response.project) updateProject(response, !response.conflict)
       return response
     } catch (e) { report(e.message); return null }
   }
-  return { status, error, setError, people, project, messages, layout, setLayout, settings,
+  return { status, error, setError, people, project, connection, messages, layout, setLayout, settings,
     thinking, lines, clear: () => setLines([]), send }
 }

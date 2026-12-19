@@ -9,15 +9,27 @@ import { oneDark } from '@codemirror/theme-one-dark'
 
 const languages = { js: [javascript()], html: [html()], css: [css()], json: [javascript()], text: [] }
 
-export function Editor({ model, reportError }) {
+export function Editor({ model, reportError, jump }) {
   const { file, draft, save, change, conflict, discard, busy, runnable, ask } = model
   const code = draft?.code ?? file.code
   const name = file.path.split('/').at(-1)
+  const editor = useRef(null)
+  useEffect(() => {
+    if (!jump) return
+    const handle = requestAnimationFrame(() => {
+      const view = editor.current
+      if (!view) return
+      const anchor = view.state.doc.line(Math.min(jump.line || 1, view.state.doc.lines)).from
+      view.dispatch({ selection: { anchor }, scrollIntoView: true })
+      view.focus()
+    })
+    return () => cancelAnimationFrame(handle)
+  }, [jump])
   const extensions = languages[name.split('.').at(-1).toLowerCase()] || languages.text
   async function exportCode() {
-    if (window.nexusDesktop) {
+    if (window.synvoraDesktop) {
       try {
-        const result = await window.nexusDesktop.exportCode(code, name)
+        const result = await window.synvoraDesktop.exportCode(code, name)
         if (result.error) reportError(result.error)
       } catch (e) { reportError(e.message) }
       return
@@ -37,6 +49,7 @@ export function Editor({ model, reportError }) {
   }}>
     <Tabs model={model}/>
     <div className="code"><CodeMirror key={file.id} height="100%" theme={oneDark} extensions={extensions}
+      onCreateEditor={view => { editor.current = view }}
       value={code} onChange={change} readOnly={busy} basicSetup={{ foldGutter: false, highlightActiveLine: true }}/></div>
     <footer>
       <button onClick={exportCode} title={'Export ' + name} aria-label={runnable ? 'Export JavaScript' : 'Export file'}><Download/></button>
@@ -96,10 +109,10 @@ export function Chat({ state, user }) {
   }
   return <div className="column">
     <div className="messages" ref={ref} role="log" aria-label="Team messages">
-      <div className="intro"><Bot/><strong>Nexus Agent</strong>
+      <div className="intro"><Bot/><strong>Synvora Agent</strong>
         <p>{settings.model ? 'Mention @agent to ask the local model about saved main.js.' : 'Type @agent check to check saved JavaScript syntax. Local AI is off.'}</p></div>
       {messages.map(m => <div key={m._id} className="message">
-        <span className={'avatar ' + (m.sender === user.email ? 'self' : '')}>{m.sender === 'Nexus Agent' ? <Bot/> : m.sender[0]}</span>
+        <span className={'avatar ' + (m.sender === user.email ? 'self' : '')}>{m.sender === 'Synvora Agent' ? <Bot/> : m.sender[0]}</span>
         <div><strong title={m.sender}>{m.sender === user.email ? 'You' : m.sender}</strong>
           <time>{new Date(m.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</time>
           <p>{m.message}</p></div>

@@ -1,4 +1,8 @@
-# Nexus browser client
+# Synvora browser client
+
+*A new space to build together.*
+
+![Synvora account setup](../docs/welcome.png)
 
 Run the [root setup](../README.md) first. For live frontend edits, start the backend with `npm start` in the repository root and run `npm run dev` here. Open http://127.0.0.1:5173. Vite proxies API and Socket.IO traffic to the loopback server on port 5000.
 

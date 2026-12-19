@@ -15,12 +15,12 @@ const http = require('node:http');
 
 function startOn(server) {
   return promisify(execFile)(process.execPath, [require.resolve('../server')], {
-    env: { ...process.env, PORT: String(server.address().port), NEXUS_DB: 'sqlite', SQLITE_FILE: ':memory:' },
+    env: { ...process.env, PORT: String(server.address().port), SYNVORA_DB: 'sqlite', SQLITE_FILE: ':memory:' },
     timeout: 10000,
   });
 }
 
-test('a duplicate start reports the live Nexus URL and exits successfully', async t => {
+test('a duplicate start reports the live Synvora URL and exits successfully', async t => {
   const hub = createHub({ db: sqliteStore(':memory:') });
   t.after(() => hub.close());
   hub.server.listen(0, '127.0.0.1');
@@ -46,7 +46,7 @@ test('an unrelated healthy server gets a port hint and stays running', async t =
 });
 
 test('SQLite reopens saved projects after a restart', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'nexus-test-'));
+  const dir = mkdtempSync(join(tmpdir(), 'synvora-test-'));
   const path = join(dir, 'test.sqlite');
   const first = sqliteStore(path);
   first.createUser({ _id: 'owner', email: 'test@example.org', passwordHash: 'example' });
@@ -160,6 +160,13 @@ test('rooms, authentication, revision conflicts, persistence and sign-out', { ti
   await request(members, a, { email: bob.email });
   assert.equal((await request('workspaces', b)).data.length, 2);
   const owner = await connect(a, id);
+  const launch = await send(owner, 'preview-session');
+  const url = base + '/__synvora_preview/' + launch.ticket;
+  const preview = await fetch(url);
+  assert.equal(preview.status, 200);
+  assert.match(preview.headers.get('content-security-policy'), /sandbox allow-scripts;/);
+  assert.ok((await preview.text()).includes(launch.proof));
+  assert.equal((await fetch(url)).status, 404);
   const peer = await connect(b, id);
   const outsider = await connect(b, otherId);
   const leaked = [];

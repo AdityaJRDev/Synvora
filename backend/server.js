@@ -9,6 +9,7 @@ const { hash, verify, sessions } = require('./auth');
 const { sqliteStore, mongoStore } = require('./config/db');
 const { registerWorkspace } = require('./workspace');
 const { importProject, ProjectError, checkCode } = require('./project');
+const { installPreview } = require('./preview');
 
 const newId = () => new Types.ObjectId().toHexString();
 const starter = [
@@ -37,13 +38,14 @@ function createHub({ db, port = 5000, origin, useDocker = false, model, desktopK
     const host = '127.0.0.1:' + server.address()?.port;
     return req.headers.host === host &&
       (!req.headers.origin || req.headers.origin === 'http://' + host) &&
-      req.headers.cookie?.split(/;\s*/).includes('nexusDesktop=' + desktopKey);
+      req.headers.cookie?.split(/;\s*/).includes('synvoraDesktop=' + desktopKey);
   }
   const io = new Server(server, {
     maxHttpBufferSize: 512 * 1024,
     allowRequest: (req, done) => done(null, allowed(req)),
   });
   const auth = sessions(io, origin?.startsWith('https:') || false);
+  const issuePreview = installPreview(app, server);
   if (desktopKey) {
     io.engine.use((req, res, next) => {
       if (!allowed(req)) return res.writeHead(403).end();
@@ -51,7 +53,8 @@ function createHub({ db, port = 5000, origin, useDocker = false, model, desktopK
     });
     app.use((req, res, next) => {
       const endpoint = '127.0.0.1:' + server.address().port;
-      res.set('Content-Security-Policy', "default-src 'self'; style-src 'self' 'unsafe-inline'; " +
+      res.set('Content-Security-Policy', "default-src 'self'; frame-src http://localhost:" + server.address().port +
+        "/__synvora_preview/; style-src 'self' 'unsafe-inline'; " +
         "connect-src 'self' ws://" + endpoint + "; object-src 'none'; base-uri 'none'; frame-ancestors 'none'");
       next();
     });
@@ -71,7 +74,7 @@ function createHub({ db, port = 5000, origin, useDocker = false, model, desktopK
     req.session = auth.get(req);
     next();
   });
-  app.get('/api/health', (_, res) => res.json({ ok: true, service: 'nexus-workspace', version: require('./package.json').version }));
+  app.get('/api/health', (_, res) => res.json({ ok: true, service: 'synvora-workspace', version: require('./package.json').version }));
   if (desktopKey) {
     // Reserved identifier cannot be used via email login or invitation.
     app.post('/api/personal', async (req, res) => {
@@ -116,7 +119,7 @@ function createHub({ db, port = 5000, origin, useDocker = false, model, desktopK
   });
   app.post('/api/logout', (req, res) => {
     auth.revoke(req.session.key);
-    res.clearCookie('nexus').json({ ok: true });
+    res.clearCookie('synvora').json({ ok: true });
   });
   app.get('/api/me', (req, res) => res.json(req.user));
   app.get('/api/workspaces', async (req, res) => res.json(await db.list(req.user.id)));
@@ -156,7 +159,7 @@ function createHub({ db, port = 5000, origin, useDocker = false, model, desktopK
     if (status >= 500) console.error(err.message);
     res.status(status).json({ error: status >= 500 ? 'Server error.' : 'Invalid request.' });
   });
-  registerWorkspace({ io, auth, db, newId, useDocker, model });
+  registerWorkspace({ io, auth, db, newId, useDocker, model, issuePreview });
   return {
     server,
     async close() {
@@ -168,32 +171,36 @@ function createHub({ db, port = 5000, origin, useDocker = false, model, desktopK
   };
 }
 
-async function isNexus(url) {
+async function isSynvora(url) {
   const options = { signal: AbortSignal.timeout(2000), redirect: 'error' };
   try {
     const response = await fetch(url + '/api/health', options);
     if (!response.ok) return false;
     const health = await response.json();
     if (health?.ok !== true) return false;
-    if (health.service) return health.service === 'nexus-workspace';
-    // The original alpha returned only { ok: true }. Check its UI before identifying it.
-    const page = await fetch(url, options);
-    return page.ok && (await page.text()).includes('<title>Nexus · Collaborative workspace</title>');
+    return health.service === 'synvora-workspace';
   } catch {
     return false;
   }
 }
 
+function defaultDatabase(data) {
+  const current = path.join(data, 'synvora.sqlite');
+  const legacy = path.join(data, 'nexus.sqlite');
+  return !fs.existsSync(current) && fs.existsSync(legacy) ? legacy : current;
+}
+
 async function main() {
   require('dotenv').config({ path: path.join(__dirname, '.env'), quiet: true });
-  const { NEXUS_DB = 'sqlite', MONGO_URI, SQLITE_FILE, PORT = 5000, APP_ORIGIN, OLLAMA_MODEL, NEXUS_RUNNER = 'quickjs' } = process.env;
-  if (!['sqlite', 'mongo'].includes(NEXUS_DB) || !['quickjs', 'docker'].includes(NEXUS_RUNNER)) {
-    throw new Error('Invalid NEXUS_DB or NEXUS_RUNNER.');
+  const { SYNVORA_DB = process.env.NEXUS_DB ?? 'sqlite', MONGO_URI, SQLITE_FILE, PORT = 5000,
+    APP_ORIGIN, OLLAMA_MODEL, SYNVORA_RUNNER = process.env.NEXUS_RUNNER ?? 'quickjs' } = process.env;
+  if (!['sqlite', 'mongo'].includes(SYNVORA_DB) || !['quickjs', 'docker'].includes(SYNVORA_RUNNER)) {
+    throw new Error('Invalid SYNVORA_DB or SYNVORA_RUNNER.');
   }
   const data = path.join(__dirname, 'data');
-  if (NEXUS_DB === 'sqlite' && !SQLITE_FILE) fs.mkdirSync(data, { recursive: true });
-  const db = NEXUS_DB === 'mongo' ? await mongoStore(MONGO_URI) : sqliteStore(SQLITE_FILE || path.join(data, 'nexus.sqlite'));
-  const hub = createHub({ db, port: PORT, origin: APP_ORIGIN, useDocker: NEXUS_RUNNER === 'docker', model: OLLAMA_MODEL });
+  if (SYNVORA_DB === 'sqlite' && !SQLITE_FILE) fs.mkdirSync(data, { recursive: true });
+  const db = SYNVORA_DB === 'mongo' ? await mongoStore(MONGO_URI) : sqliteStore(SQLITE_FILE || defaultDatabase(data));
+  const hub = createHub({ db, port: PORT, origin: APP_ORIGIN, useDocker: SYNVORA_RUNNER === 'docker', model: OLLAMA_MODEL });
   const url = 'http://127.0.0.1:' + PORT;
   try {
     hub.server.listen(Number(PORT), '127.0.0.1');
@@ -201,18 +208,18 @@ async function main() {
   } catch (err) {
     await hub.close();
     if (err.code !== 'EADDRINUSE') throw err;
-    if (await isNexus(url)) {
-      console.log('Nexus is already running at ' + url);
+    if (await isSynvora(url)) {
+      console.log('Synvora is already running at ' + url);
       console.log('Open that URL. To apply backend changes, restart the original server.');
       return;
     }
     const alternative = Number(PORT) === 5100 ? 5101 : 5100;
-    throw new Error('Port ' + PORT + ' is busy and Nexus could not be verified. ' +
+    throw new Error('Port ' + PORT + ' is busy and Synvora could not be verified. ' +
       'To use another port in PowerShell, run $env:PORT="' + alternative + '"; npm start');
   }
-  console.log('Nexus http://127.0.0.1:' + hub.server.address().port, NEXUS_DB, NEXUS_RUNNER);
+  console.log('Synvora http://127.0.0.1:' + hub.server.address().port, SYNVORA_DB, SYNVORA_RUNNER);
   for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => hub.close());
 }
 
 if (require.main === module) main().catch(err => { console.error(err.message); process.exit(1); });
-module.exports = { createHub };
+module.exports = { createHub, defaultDatabase };

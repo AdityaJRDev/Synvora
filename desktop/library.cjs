@@ -15,14 +15,14 @@ function checkLibrary(db) {
   const objects = db.prepare("SELECT type, name, sql FROM sqlite_schema WHERE type != 'index'").all();
   if (objects.length !== Object.keys(tables).length || objects.some(row =>
     row.type !== 'table' || !Object.hasOwn(tables, row.name) || !/^CREATE TABLE /i.test(row.sql))) {
-    throw new Error('Choose a Nexus SQLite library from a compatible version.');
+    throw new Error('Choose a Synvora SQLite library from a compatible version.');
   }
   for (const [name, columns] of Object.entries(tables)) {
     const fields = db.prepare('PRAGMA table_xinfo(' + name + ')').all();
     const actual = fields.map(row => row.name).join(',');
     const upgraded = name === 'workspaces' && actual === columns + ',project';
     if ((!upgraded && actual !== columns) || fields.some(row => row.hidden)) {
-      throw new Error('This library uses a different Nexus data format.');
+      throw new Error('This library uses a different Synvora data format.');
     }
     if (upgraded) {
       const { validate } = require('../backend/project.js');
@@ -59,20 +59,31 @@ async function copyLibrary(source, target) {
   } finally { db.close(); }
 }
 
+// Reuse the original profile in place, including its active library and SQLite journals.
+function desktopProfile(appData, current) {
+  const legacy = path.join(appData, 'Nexus');
+  const hasLibrary = root => {
+    const dir = path.join(root, 'Libraries');
+    return fs.existsSync(dir) && fs.readdirSync(dir).some(name => name === 'active.json' || name.endsWith('.sqlite'));
+  };
+  return !hasLibrary(current) && hasLibrary(legacy) ? legacy : current;
+}
+
 function libraries(root) {
   fs.mkdirSync(root, { recursive: true });
   const pointer = path.join(root, 'active.json');
   const list = () => fs.readdirSync(root, { withFileTypes: true })
     .filter(item => item.isFile() && item.name.endsWith('.sqlite') && !item.name.endsWith('.pre-project.sqlite'))
     .map(item => item.name).sort();
+  const original = list().includes('Nexus.sqlite') && !list().includes('Synvora.sqlite') ? 'Nexus.sqlite' : 'Synvora.sqlite';
   function active() {
-    if (!fs.existsSync(pointer)) return 'Nexus.sqlite';
+    if (!fs.existsSync(pointer)) return original;
     const name = JSON.parse(fs.readFileSync(pointer, 'utf8'));
     if (!list().includes(name)) throw new Error('Active library missing. Check ' + root);
     return name;
   }
   function select(name) {
-    if (!list().includes(name)) throw new Error('Choose an existing Nexus library.');
+    if (!list().includes(name)) throw new Error('Choose an existing Synvora library.');
     const db = new DatabaseSync(path.join(root, name), { readOnly: true });
     try { checkLibrary(db); } finally { db.close(); }
     const temp = pointer + '.' + randomUUID();
@@ -80,7 +91,7 @@ function libraries(root) {
     fs.renameSync(temp, pointer);
   }
   return {
-    root, active, list, select,
+    root, active, list, select, original,
     current: () => path.join(root, active()),
     async importCopy(source) {
       const date = new Date().toISOString().slice(0, 10);
@@ -91,4 +102,4 @@ function libraries(root) {
   };
 }
 
-module.exports = { libraries, copyLibrary };
+module.exports = { desktopProfile, libraries, copyLibrary };

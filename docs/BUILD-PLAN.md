@@ -1,4 +1,4 @@
-# Nexus engineering plan
+# Synvora engineering plan
 
 [Product and roadmap](ROADMAP.md) · [Release process](RELEASE.md)
 
@@ -8,7 +8,7 @@ This document proposes how to deliver the product. Phase IDs are ready to use as
 
 **Start with a Windows Electron application and keep the browser client.** Reuse React, CodeMirror, Express, Socket.IO, SQLite and QuickJS. Keep one workspace protocol and one project format across desktop and browser.
 
-| Approach | Advantage for Nexus | Main cost or limitation | Decision |
+| Approach | Advantage for Synvora | Main cost or limitation | Decision |
 | --- | --- | --- | --- |
 | Electron with a packaged local service | Can reuse the existing Node backend, UI and JS tooling. Supports an install-and-open experience | Runtime size, memory, updates, process isolation and Windows signing | Prototype first. Measure on a student laptop |
 | Tauri with a packaged Node sidecar | Useful alternative if resource measurements rule out Electron | Native toolchain and separate server packaging still required | Compare if the first prototype fails resource or distribution checks |
@@ -19,7 +19,7 @@ References for the feasibility test include [Electron utility processes](https:/
 ```mermaid
 flowchart LR
   subgraph Host["Project owner's computer"]
-    Desktop["Windows app"] --> Hub["Nexus service"]
+    Desktop["Windows app"] --> Hub["Synvora service"]
     Gateway["Private sharing gateway"] --> Hub
     Hub --> Store["SQLite and project snapshots"]
     Hub --> Run["Bounded JS worker"]
@@ -94,7 +94,7 @@ Treat viewers as people trusted to see the source. Hiding a download button is n
 
 **Synchronization.** First add file-scoped revision checks with collision review and a copy option. Then trial [Yjs](https://docs.yjs.dev/) with CodeMirror for simultaneous text edits. Apply authorization and limits before accepting document updates. Persist before acknowledging. Keep rename, delete, membership and snapshot operations server-authoritative. Preserve the previous revision path for recovery. Compact logs after verifying replay. Resolve edits to deleted files as recoverable copies. On a restored snapshot, use a new collaboration generation so old queued edits cannot reapply silently.
 
-**Export types.** A website ZIP contains only the files required to run the site and instructions. A Nexus project backup preserves source, settings and chosen revisions with a format version. Exclude credentials, invitations, machine paths, live sessions and chat by default. A full host backup is a separate private administrative operation. Preview what each export contains and warn that handoff creates an independent copy. Never execute code on import.
+**Export types.** A website ZIP contains only the files required to run the site and instructions. A Synvora project backup preserves source, settings and chosen revisions with a format version. Exclude credentials, invitations, machine paths, live sessions and chat by default. A full host backup is a separate private administrative operation. Preview what each export contains and warn that handoff creates an independent copy. Never execute code on import.
 
 ## Running a real project
 
@@ -130,7 +130,7 @@ Each line can become a pull request or a small series. Every item needs tests, u
 | C2 | C1 | Build the file tree, tabs, search, editing, archive and recovery UI. Rename an open file without losing its draft. Confirm destructive actions |
 | C3 | C2 | Import and export safe project copies. Restore a backup into a fresh account. Invalid files or paths cause a clean rejection with no partial writes |
 | D1 | C2 | Create the events project template and snapshot resolver. A module imported from a subdirectory produces the expected test output |
-| D2 | D1, C3 | Isolate preview, wire in console, error navigation, cancel and responsive modes. Verify the exported site outside Nexus and test a runaway script |
+| D2 | D1, C3 | Isolate preview, wire in console, error navigation, cancel and responsive modes. Verify the exported site outside Synvora and test a runaway script |
 | E1 | A3, C1 | Implement invitations, role enforcement, session recovery, removal and stop-sharing controls. Test every permission through HTTP and sockets independently of UI |
 | E2 | E1, D2 | Add the private gateway, browser route, connectivity checks, join flow and safe disconnect. Complete campus and cross-home trials with real devices |
 | E3 | E2 | Share saved revisions, chat links, run status and presence. Verify no project data appears in an unrelated room. Exercise file conflicts, host sleep and link expiry |

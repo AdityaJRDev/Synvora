@@ -7,7 +7,7 @@ const { promisify } = require('node:util');
 const { execFile } = require('node:child_process');
 const assert = require('node:assert/strict');
 
-const executablePath = path.resolve(process.argv[2] || 'release/win-unpacked/Nexus.exe');
+const executablePath = path.resolve(process.argv[2] || 'release/win-unpacked/Synvora.exe');
 const base = path.resolve(__dirname, '../.test-data');
 fs.mkdirSync(base, { recursive: true });
 const profile = fs.mkdtempSync(path.join(base, 'profile-'));
@@ -27,12 +27,15 @@ async function launch() {
   page.setDefaultTimeout(10000);
   page.on('pageerror', err => errors.push(err.message));
   await page.getByText('Continue on this device').waitFor();
-  const info = await page.evaluate(() => window.nexusDesktop.info());
+  await expect(page).toHaveTitle('Synvora · Collaborative workspace');
+  await expect(page.locator('.feature h1')).toHaveText('A new space to build together.');
+  await expect(page.getByText('Welcome to Synvora')).toBeVisible();
+  const info = await page.evaluate(() => window.synvoraDesktop.info());
   console.log('Ready in', Date.now() - start, 'ms', info.version, info.current);
   assert.equal(info.root, path.join(profile, 'Libraries'));
   assert.equal(info.version, require('../../package.json').version);
   assert.equal((await fetch(new URL('/api/health', page.url()))).status, 403);
-  await page.screenshot({ path: path.join(profile, info.current === 'Nexus.sqlite' ? 'desktop.png' : 'restored.png') });
+  await page.screenshot({ path: path.join(profile, info.current === 'Synvora.sqlite' ? 'desktop.png' : 'restored.png') });
   await page.getByText('Continue on this device').click();
 }
 
@@ -74,7 +77,7 @@ async function run() {
   await page.keyboard.insertText('<h1>Project test</h1>');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByText('Saved', { exact: true })).toBeVisible();
-  for (const [format, label] of [['nexus.json', 'Nexus copy (.nexus.json)'], ['zip', 'Source files (.zip)']]) {
+  for (const [format, label] of [['synvora.json', 'Synvora copy (.synvora.json)'], ['zip', 'Source files (.zip)']]) {
     const target = path.join(profile, 'export.' + format);
     await app.evaluate(({ dialog }, filePath) => {
       dialog.showSaveDialog = async () => ({ filePath });
@@ -106,7 +109,7 @@ async function run() {
   await exit;
   app = null;
   await launch();
-  assert.match((await page.evaluate(() => window.nexusDesktop.info())).current, /^Imported /);
+  assert.match((await page.evaluate(() => window.synvoraDesktop.info())).current, /^Imported /);
   await page.getByLabel('Import JavaScript file').setInputFiles(script);
   await expect(page.locator('.cm-content')).toHaveText('console.log(7 * 8)');
   await expect(page.getByLabel('Console output')).not.toContainText('56');
@@ -117,10 +120,30 @@ async function run() {
   await page.getByLabel('Open index.html', { exact: true }).click();
   await expect(page.locator('.cm-content')).toHaveText('<h1>Project test</h1>');
   await page.getByTitle('All workspaces').click();
-  await page.getByLabel('Import Nexus project').setInputFiles(path.join(profile, 'export.nexus.json'));
+  await page.getByLabel('Import Synvora project').setInputFiles(path.join(profile, 'export.synvora.json'));
   await page.getByLabel('Open index.html', { exact: true }).click();
   await expect(page.locator('.cm-content')).toHaveText('<h1>Project test</h1>');
   await expect(page.getByText('Saved chat')).toHaveCount(0);
+  await page.getByTitle('All workspaces').click();
+  await page.getByRole('button', { name: 'Campus events' }).click();
+  await page.getByRole('button', { name: 'Preview', exact: true }).click();
+  const preview = page.frameLocator('iframe[title="Website preview"]');
+  await expect(preview.locator('article')).toHaveCount(3, { timeout: 12000 });
+  await preview.getByRole('combobox').selectOption('Tech');
+  await expect(preview.locator('article')).toHaveCount(2);
+  await page.getByLabel('Open main.js', { exact: true }).click();
+  await page.locator('.cm-content').click();
+  await page.keyboard.press('Control+a');
+  await page.keyboard.insertText('document.querySelector("h1").textContent = [typeof synvoraDesktop, typeof require, typeof process].join(",")');
+  await expect(preview.locator('h1')).toHaveText('undefined,undefined,undefined');
+  await page.keyboard.press('Control+a');
+  await page.keyboard.insertText('const until = Date.now() + 12500; while (Date.now() < until) {}');
+  await expect(page.getByText(/Preview stopped responding/)).toBeVisible({ timeout: 10500 });
+  await page.getByTitle('Close preview').click();
+  await expect(page.locator('.cm-content')).toContainText('until');
+  page.once('dialog', dialog => dialog.accept());
+  await page.getByTitle('All workspaces').click();
+  await expect(page.getByLabel('Workspace name')).toBeVisible();
   assert.deepEqual(errors, []);
   console.log('Desktop test passed:', profile);
 }

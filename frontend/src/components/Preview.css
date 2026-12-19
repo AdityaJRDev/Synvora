@@ -1,0 +1,42 @@
+.workspace .previewToggle { color: var(--accent); border: 1px solid #465839; background: #20291b }
+.workspace .previewToggle[aria-pressed=true] { background: var(--accent); color: #13200c }
+.previewing.docked .plane { grid-template-columns: minmax(0,1fr) minmax(0,1fr); grid-template-rows: minmax(0,1fr) clamp(142px,23vh,280px) }
+.previewing.docked .tile.editor { grid-column: 1 }
+.previewing.docked .tile.chat { display: none }
+.previewPanel { display: flex; flex-direction: column; min-width: 0; min-height: 0; grid-area: 1 / 2 / 3 / 3;
+  border-radius: 11px; border: 1px solid #393d44; background: #191b20; overflow: hidden }
+.previewPanel.enlarged { position: fixed; inset: 12px; z-index: 6; box-shadow: 0 0 0 30px #101114 }
+.previewTools,.previewInfo,.reviewNotice { display: flex; align-items: center; gap: 4px; padding: 6px 9px; flex-shrink: 0; flex-wrap: wrap }
+.previewTools { background: #202227; border-bottom: 1px solid var(--border) }
+.previewTools select { min-width: 104px; max-width: 46%; flex: 1 1 120px; padding: 5px; background: #16171b; color: #dde1ea; border-radius: 6px; border: 1px solid #393c42; font: 12px var(--mono) }
+.workspace .previewTools button,.workspace .previewInfo button { padding: 6px; border: 0; background: transparent; color: #aeb4bf }
+.workspace .previewPanel button[aria-pressed=true] { background: #303c2b; color: var(--accent) }
+.previewInfo { padding-block: 5px; gap: 12px; color: var(--muted); font: 11px var(--mono) }
+.workspace .previewInfo button { font: 600 12px 'Manrope Variable', sans-serif; padding: 4px 8px }
+.previewInfo .dot { width: 6px; height: 6px }
+.reviewNotice { justify-content: space-between; padding: 7px 14px; background: #3c3126; color: #ffce90; font-size: 13px }
+.previewStage,.previewNotice { display: flex; position: relative; flex: 1; min-height: 0; justify-content: center; background: #101114 }
+.previewStage iframe { width: 100%; height: 100%; border: 0; background: white; color-scheme: light }
+.narrow .previewStage iframe { max-width: 375px }
+.previewNotice { flex-direction: column; align-items: center; text-align: center; gap: 16px; padding: 16px; font-size: 14px }
+.previewStage .previewNotice { position: absolute; inset: 0 }
+.previewOutput { background: #131417; border-top: 1px solid var(--border) }
+.workspace .previewSummary { width: 100%; justify-content: flex-start; background: #202227; padding: 11px; border: none; border-radius: 0 }
+.previewSummary small { font: 11px var(--mono); color: var(--muted) }
+.previewOutput [role=log] { height: clamp(84px,15vh,170px); overflow: auto; font: 12px/1.6 var(--mono); padding: 9px 14px; overflow-wrap: anywhere }
+.previewLine { padding-block: 3px; white-space: pre-wrap }
+.workspace .previewLine button { border: 0; background: none; text-decoration: underline; padding: 0; font: inherit; margin-right: 9px }
+.previewLine.error { color: #ffa899 }
+.previewLine.warn { color: #ffce90 }
+@media(max-width:1120px) {
+  .workspace .people { display: none }
+  .workspace header { gap: 6px }
+}
+@media(max-width:800px) {
+  .previewPanel { height: 70dvh; min-height: 390px; order: 1 }
+  .previewPanel.enlarged { height: auto; min-height: 0 }
+  .previewing .console { order: 2 }
+  .previewing.docked .tile.editor { height: 46dvh !important; min-height: 320px }
+  .workspace .status { font-size: 0; gap: 0 }
+  .workspace .previewToggle svg { display: none }
+}

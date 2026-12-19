@@ -34,7 +34,7 @@ async function assistant(model, question, code) {
   }
 }
 
-function registerWorkspace({ io, auth, db, newId, useDocker, model }) {
+function registerWorkspace({ io, auth, db, newId, useDocker, model, issuePreview }) {
   const running = new Set();
   const thinking = new Set();
   io.use(async (socket, next) => {
@@ -75,6 +75,7 @@ function registerWorkspace({ io, auth, db, newId, useDocker, model }) {
         }
       });
     }
+    on('preview-session', issuePreview);
     on('snapshot', async () => {
       const workspace = await db.workspace(id);
       const project = readProject(workspace);
@@ -130,7 +131,7 @@ function registerWorkspace({ io, auth, db, newId, useDocker, model }) {
       room.emit('thinking', true);
       try {
         const main = script(readProject(await db.workspace(id)));
-        await post('Nexus Agent', main ? await assistant(model, message.slice(6).trim(), main.code)
+        await post('Synvora Agent', main ? await assistant(model, message.slice(6).trim(), main.code)
           : 'The agent reads main.js in the project root. Create or restore that file first.');
       } finally {
         thinking.delete(id);

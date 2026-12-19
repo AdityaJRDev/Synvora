@@ -48,9 +48,9 @@ h1+p,h2+p { margin-top: 12px }
 .loading { display: grid; place-content: center; gap: 18px; min-height: 70vh }
 .auth { display: grid; grid-template-columns: 1fr 1fr; min-height: 100dvh }
 .feature { display: flex; flex-direction: column; justify-content: space-between; padding: 6vh 5vw 9vh; background-color: #15171a; border-right: 1px solid var(--border) }
-.feature h1 span { color: var(--accent) }
-.feature p { font-size: 17px; max-width: 380px }
-.diagram { width: min(100%,65vh); margin: 32px auto; position: relative; background: radial-gradient(ellipse, #b3ff5720,transparent 70%) }
+.feature h1 { font-size: clamp(35px,min(4.45vw,7.5vh),70px) }
+.feature h1 span { display: block; color: var(--accent) }
+.diagram { width: min(100%,57vh); margin: 24px auto; position: relative; background: radial-gradient(ellipse, #b3ff5720,transparent 70%) }
 .diagram svg { width: 100% }
 .node { display: grid; place-items: center; position: absolute; border: 1px solid #51565d; border-radius: 25%; width: 11%; aspect-ratio: 1; background: #272a30; color: var(--accent); box-shadow: 0 8px 18px #0006 }
 .node svg { width: 53%; height: auto }
@@ -58,7 +58,7 @@ h1+p,h2+p { margin-top: 12px }
 .n2 { right: 8%; bottom: 14% }
 .n3 { left: 23%; bottom: 5% }
 .authRight { display: grid; align-content: center; justify-items: center; padding: 40px 24px; background: #111215 }
-.authRight .brand { display: none }
+.compactBrand { display: none }
 .login { width: min(100%,390px) }
 .login .primary,.create button { padding: 14px 20px }
 header { height: 64px; background: #16171b; border-bottom: 1px solid var(--border); padding: 0 24px; gap: 17px; font-size: 14px; color: var(--muted) }
@@ -78,7 +78,7 @@ header strong,header .brand { color: white }
 @media(max-width:800px) {
   .auth { display: block }
   .authRight { min-height: 100dvh }
-  .authRight .brand { display: flex; margin-bottom: 40px }
+  .compactBrand { display: grid; justify-items: center; gap: 8px; margin-bottom: 36px }
   .feature,header .email,.dashboard header>svg,.dashboard header>span { display: none }
   .create { flex-direction: column }
   .rooms { grid-template-columns: 1fr }

@@ -32,7 +32,7 @@ const templates = [
 const Canvas = lazy(() => import('./components/Canvas'))
 
 function Brand() {
-  return <div className="brand"><img src="/favicon.svg" width="32" alt="" />Nexus</div>
+  return <div className="brand"><img src="/favicon.svg" width="32" alt="" />Synvora</div>
 }
 
 function Illustration() {
@@ -54,15 +54,16 @@ function Illustration() {
         <use href="#slab" fill={y ? 'url(#plane)' : 'url(#lime)'} stroke={y ? '#868b96' : '#efffdc'}/>
         {y > 0 && <use href="#slab" fill="url(#dots)"/>}
       </g>)}
-      <path d="M175 92L231 64H254L198 92ZM216 98L272 70V84L216 112ZM251 109L290 89L306 97L267 117Z" fill="#202b17"/>
+      <path transform="matrix(2.15 1.075 -2.15 1.075 240 52)" fill="#202b17"
+        d="M11 2H35L28 9H14L11 12L28 16L35 23L24 34H1L8 27H21L25 23L8 19L1 12Z"/>
     </svg>
     <span className="node n1"><CodeXml/></span><span className="node n2"><Terminal/></span><span className="node n3"><MessageSquare/></span>
   </div>
 }
 
 function Auth({ onLogin }) {
-  const [welcome, setWelcome] = useState(Boolean(window.nexusDesktop))
-  const [signup, setSignup] = useState(!window.nexusDesktop)
+  const [welcome, setWelcome] = useState(Boolean(window.synvoraDesktop))
+  const [signup, setSignup] = useState(!window.synvoraDesktop)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   async function submit(e) {
@@ -76,21 +77,21 @@ function Auth({ onLogin }) {
     <section className="feature dotted">
       <Brand/>
       <Illustration/>
-      <div><h1>Code together<span>.</span></h1><p>A shared canvas for your editor, console and team chat.</p></div>
+      <h1>A new space to <span>build together.</span></h1>
     </section>
     <section className="authRight">
-      <Brand/>
+      <div className="compactBrand"><Brand/><p>A new space to build together.</p></div>
       {welcome ? <Welcome onLogin={onLogin} accounts={() => setWelcome(false)}/> : <form className="stack login" onSubmit={submit}>
         <div className="eyebrow"><span className="dot"/> LOCAL SERVER</div>
         <div><h2>{signup ? 'Create an account' : 'Welcome back'}</h2>
-          <p>{signup ? 'Set up your profile on this Nexus server.' : 'Sign in to open your workspaces.'}</p></div>
+          <p>{signup ? 'Set up your profile on this Synvora server.' : 'Sign in to open your workspaces.'}</p></div>
         <label>Email address<input name="email" autoComplete="email" type="email" placeholder="you@example.com" required /></label>
         <label>Password<input name="password" minLength="10" maxLength="128" autoComplete={signup ? 'new-password' : 'current-password'} type="password" placeholder="At least 10 characters" required /></label>
         {error && <p role="alert">{error}</p>}
         <button className="primary" disabled={busy}>{signup ? 'Create account' : 'Sign in'} <ArrowRight/></button>
-        <p className="center">{signup ? 'Already have an account? ' : 'New to Nexus? '}
+        <p className="center">{signup ? 'Already have an account? ' : 'New to Synvora? '}
           <button type="button" className="link" onClick={() => { setSignup(!signup); setError('') }}>{signup ? 'Sign in' : 'Create account'}</button></p>
-        {window.nexusDesktop && <button type="button" className="link" onClick={() => setWelcome(true)}>Back to device</button>}
+        {window.synvoraDesktop && <button type="button" className="link" onClick={() => setWelcome(true)}>Back to device</button>}
       </form>}
     </section>
   </main>
@@ -119,9 +120,9 @@ function Dashboard({ user, onOpen, logout }) {
     setBusy(true)
     try {
       if (project) {
-        if (!/\.nexus\.json$/i.test(file.name) || file.size > 3200000) throw new Error('Choose a .nexus.json project copy up to 3.2 MB.')
+        if (!/\.(synvora|nexus)\.json$/i.test(file.name) || file.size > 3200000) throw new Error('Choose a .synvora.json or legacy .nexus.json project up to 3.2 MB.')
         const data = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer()))
-        if (!data?.project || typeof data.name !== 'string') throw new Error('Invalid Nexus project copy.')
+        if (!data?.project || typeof data.name !== 'string') throw new Error('Invalid Synvora project copy.')
         await create({ name: data.name, project: data.project })
         return
       }
@@ -133,10 +134,10 @@ function Dashboard({ user, onOpen, logout }) {
   }
   return <div className="dotted dashboard">
     <header><Brand/><ChevronRight/><span>Workspaces</span><div className="spacer"/><span className="email">{user.email}</span>
-      {window.nexusDesktop && <><NewWindow/><LibraryButton/></>}
+      {window.synvoraDesktop && <><NewWindow/><LibraryButton/></>}
       <button onClick={logout} title="Sign out"><LogOut/> Sign out</button></header>
     <main>
-      <div className="eyebrow"><Layers/> NEXUS HOME</div>
+      <div className="eyebrow"><Layers/> SYNVORA HOME</div>
       <h1>Workspaces</h1>
       <p>Start with a script, explore a sample website or import a project copy.</p>
       <form className="create" onSubmit={e => { e.preventDefault(); create({ name }) }}>
@@ -145,7 +146,7 @@ function Dashboard({ user, onOpen, logout }) {
       </form>
       <div className="starters">
         <input hidden type="file" accept=".js" ref={picker} onChange={importScript} aria-label="Import JavaScript file"/>
-        <input hidden type="file" accept=".nexus.json" ref={projectPicker} onChange={e => importScript(e, true)} aria-label="Import Nexus project"/>
+        <input hidden type="file" accept=".synvora.json,.nexus.json" ref={projectPicker} onChange={e => importScript(e, true)} aria-label="Import Synvora project"/>
         <button disabled={busy} onClick={() => projectPicker.current.click()}><FolderOpen/> Import project</button>
         <button disabled={busy} onClick={() => picker.current.click()}><FileUp/> Import .js</button>
         {templates.map(t => <button key={t.name} disabled={busy} onClick={() => create(t)}>{t.icon}{t.name}</button>)}
@@ -169,7 +170,7 @@ export default function App() {
       const id = location.hash.slice(1)
       if (id) setRoom((await api('workspaces')).find(w => w._id === id))
       setUser(profile)
-    }).catch(e => e.status === 401 ? setUser(null) : setError('Cannot reach Nexus. Check the server and reload.'))
+    }).catch(e => e.status === 401 ? setUser(null) : setError('Cannot reach Synvora. Check the server and reload.'))
   }, [])
   function open(w) {
     history.replaceState(null, '', w ? '#' + w._id : '/')

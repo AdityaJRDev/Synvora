@@ -1,5 +1,6 @@
+# Keep the original Windows upgrade identity and shortcut grouping.
 appId: org.nexusworkspace.desktop
-productName: Nexus
+productName: Synvora
 directories:
   output: release
 electronDist: node_modules/electron/dist
@@ -13,7 +14,7 @@ files:
   - LICENSE
 extraResources:
   - from: LICENSE
-    to: LICENSE.nexus.txt
+    to: LICENSE.synvora.txt
   - from: .
     to: hub
     filter:
@@ -24,6 +25,8 @@ extraResources:
       - backend/runner.js
       - backend/workspace.js
       - backend/project.js
+      - backend/preview.js
+      - backend/preview-runtime.js
       - backend/package.json
       - backend/config/db.js
       - backend/models/User.js
@@ -44,5 +47,5 @@ nsis:
   deleteAppDataOnUninstall: false
   createStartMenuShortcut: true
   createDesktopShortcut: true
-  artifactName: Nexus-Setup-${version}-${arch}.${ext}
-  uninstallDisplayName: Nexus Desktop
+  artifactName: Synvora-Setup-${version}-${arch}.${ext}
+  uninstallDisplayName: Synvora Desktop

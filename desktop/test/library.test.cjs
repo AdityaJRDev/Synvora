@@ -5,19 +5,51 @@ const os = require('node:os');
 const path = require('node:path');
 const { DatabaseSync } = require('node:sqlite');
 const { sqliteStore } = require('../../backend/config/db');
-const { createHub } = require('../../backend/server');
+const { createHub, defaultDatabase } = require('../../backend/server');
 const { readProject, editProject } = require('../../backend/project');
-const { libraries, copyLibrary } = require('../library.cjs');
+const { desktopProfile, libraries, copyLibrary } = require('../library.cjs');
 const { once } = require('node:events');
 
 function fixture(t) {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-libraries-'));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'synvora-libraries-'));
   t.after(() => {
     for (const name of fs.readdirSync(root)) fs.unlinkSync(path.join(root, name));
     fs.rmdirSync(root);
   });
   return libraries(root);
 }
+
+test('Synvora reuses Nexus libraries and keeps new profiles independent', t => {
+  const root = fixture(t).root;
+  const current = path.join(root, 'Synvora');
+  const old = path.join(root, 'Nexus');
+  const dir = path.join(old, 'Libraries');
+  const legacyFile = path.join(dir, 'Nexus.sqlite');
+  const freshFile = path.join(current, 'Libraries', 'Synvora.sqlite');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.mkdirSync(path.dirname(freshFile), { recursive: true });
+  assert.equal(desktopProfile(root, current), current);
+  assert.equal(defaultDatabase(root), path.join(root, 'synvora.sqlite'));
+  const browserFile = path.join(root, 'nexus.sqlite');
+  fs.writeFileSync(browserFile, '');
+  assert.equal(defaultDatabase(root), browserFile);
+  const original = sqliteStore(legacyFile);
+  original.createUser({ _id: 'me', email: 'me@example.org', passwordHash: 'test' });
+  original.createWorkspace({ _id: 'w', tenantId: 'me', name: 'Project', code: '42' });
+  original.close();
+  assert.equal(desktopProfile(root, current), old);
+  const inherited = libraries(dir);
+  assert.equal(inherited.current(), legacyFile);
+  inherited.select('Nexus.sqlite');
+  const reopened = sqliteStore(libraries(dir).current());
+  try { assert.equal(reopened.workspace('w').code, '42'); } finally { reopened.close(); }
+  const fresh = libraries(path.dirname(freshFile));
+  assert.equal(fresh.current(), freshFile);
+  sqliteStore(fresh.current()).close();
+  assert.equal(desktopProfile(root, current), current);
+  for (const file of [legacyFile, freshFile, path.join(dir, 'active.json')]) fs.unlinkSync(file);
+  for (const folder of [dir, old, path.dirname(freshFile), current]) fs.rmdirSync(folder);
+});
 
 test('back up an open WAL database and switch to an independent copy', async t => {
   const store = fixture(t);
@@ -97,7 +129,7 @@ test('desktop access is bound to the local app session, including socket handsha
   hub.server.listen(0, '127.0.0.1');
   await once(hub.server, 'listening');
   const url = 'http://127.0.0.1:' + hub.server.address().port;
-  const cookie = 'nexusDesktop=test-key';
+  const cookie = 'synvoraDesktop=test-key';
   assert.equal((await fetch(url + '/api/health')).status, 403);
   assert.equal((await fetch(url + '/socket.io/?EIO=4&transport=polling')).status, 403);
   assert.equal((await fetch(url + '/api/health', { headers: { cookie, origin: 'http://localhost:5173' } })).status, 403);

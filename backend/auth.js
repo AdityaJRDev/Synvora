@@ -25,14 +25,14 @@ function sessions(io, secure) {
   }
   return {
     get(req) {
-      const key = req.headers.cookie?.match(/(?:^|;\s*)nexus=([0-9a-f]{64})(?:;|$)/)?.[1];
+      const key = req.headers.cookie?.match(/(?:^|;\s*)synvora=([0-9a-f]{64})(?:;|$)/)?.[1];
       return active.get(key);
     },
     issue(res, user) {
       const key = randomBytes(32).toString('hex');
       const timer = setTimeout(() => revoke(key), lifetime * 1000).unref();
       active.set(key, { key, user, timer });
-      res.cookie('nexus', key, { httpOnly: true, sameSite: 'strict', secure, maxAge: lifetime * 1000 });
+      res.cookie('synvora', key, { httpOnly: true, sameSite: 'strict', secure, maxAge: lifetime * 1000 });
     },
     revoke,
     close() { for (const key of active.keys()) revoke(key); },

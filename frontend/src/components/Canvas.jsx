@@ -6,6 +6,8 @@ import { NewWindow } from './Desktop'
 import { useProject } from '../store/useProject'
 import { Explorer, ProjectDialog } from './Explorer'
 import { PanelLeft, PanelsTopLeft, LayoutGrid } from 'lucide-react'
+import { Eye } from 'lucide-react'
+import Preview from './Preview'
 
 const defaults = {
   editor: { x: 0, y: 0, width: 713, height: 382, title: 'Editor', icon: <CodeXml/> },
@@ -42,7 +44,7 @@ function Invite({ id, close }) {
   return <dialog ref={ref} onCancel={close} aria-label="Add member">
     <form className="stack" onSubmit={add}>
       <div className="row"><h2>Add a teammate</h2><button type="button" onClick={close} title="Close"><X/></button></div>
-      <p>{window.nexusDesktop ? 'Use New window to register a second account on this computer. Remote connections are not available yet.' : 'Use an account registered on this server.'} Members can edit and run code and read chat history.</p>
+      <p>{window.synvoraDesktop ? 'Use New window to register a second account on this computer. Remote connections are not available yet.' : 'Use an account registered on this server.'} Members can edit and run code and read chat history.</p>
       <label>Email address<input name="email" type="email" required /></label>
       {notice && <p role="status">{notice}</p>}{error && <p role="alert">{error}</p>}
       <button className="primary"><UserPlus/> Add member</button>
@@ -56,6 +58,9 @@ export default function Canvas({ room, user, leave }) {
   const model = useProject(state)
   const { file, dirty, save } = model
   const [canvas, setCanvas] = useState(false)
+  const [preview, setPreview] = useState(false)
+  const [jump, setJump] = useState(null)
+  const pages = model.entries.filter(f => !f.archive && !f.folder && /\.html$/i.test(f.path))
   const [showTree, setShowTree] = useState(() => innerWidth > 800)
   const [invite, setInvite] = useState(false)
   const [front, setFront] = useState('editor')
@@ -116,21 +121,27 @@ export default function Canvas({ room, user, leave }) {
     for (const [tile, { x, y }] of Object.entries(defaults)) send('tile-moved', { tile, x, y })
   }
   const content = {
-    editor: file && <Editor model={model} reportError={setError}/>,
+    editor: file && <Editor model={model} reportError={setError} jump={jump}/>,
     console: <Console state={state} run={() => save(true)} />,
     chat: <Chat state={state} user={user}/>,
   }
-  return <div className={'workspace' + (canvas ? '' : ' docked') + (showTree && !canvas ? ' withTree' : '')}>
+  return <div className={'workspace' + (canvas ? '' : ' docked') + (showTree && !canvas ? ' withTree' : '') + (preview ? ' previewing' : '')}>
     <header>
       <button title="All workspaces" onClick={() => { if (!dirty || confirm('Discard unsaved edits in all tabs?')) leave() }}><ArrowLeft/></button>
       {!canvas && <button title="Toggle explorer" aria-pressed={showTree} onClick={() => setShowTree(!showTree)}><PanelLeft/></button>}
-      <img width="25" src="/favicon.svg" alt="Nexus"/>
+      <img width="25" src="/favicon.svg" alt="Synvora"/>
       <strong className="project">{room.name}</strong>
       <span className={'status ' + (status === 'Live' ? 'live' : '')}><i className="dot"/>{status}</span>
       <div className="spacer"/>
-      <button className="viewToggle" onClick={() => setCanvas(!canvas)}>{canvas ? <><PanelsTopLeft/> Editor</> : <><LayoutGrid/> Canvas</>}</button>
+      {file && (pages.length > 0 || preview) && <button className="previewToggle" aria-pressed={preview}
+        title="Run trusted website code on this device" onClick={() => {
+          setCanvas(false)
+          setPreview(!preview)
+          if (innerWidth <= 800) setShowTree(false)
+        }}><Eye/>Preview</button>}
+      <button className="viewToggle" onClick={() => { setPreview(false); setCanvas(!canvas) }}>{canvas ? <><PanelsTopLeft/> Editor</> : <><LayoutGrid/> Canvas</>}</button>
       <div className="people" title={people.join(', ')}>{people.slice(0, 4).map(p => <span className="avatar" key={p}>{p[0]}</span>)}{people.length} online</div>
-      {window.nexusDesktop && <NewWindow/>}
+      {window.synvoraDesktop && <NewWindow/>}
       {room.tenantId === user.id && <button onClick={() => setInvite(true)}><UserPlus/> Invite</button>}
     </header>
     {invite && <Invite id={room._id} close={() => setInvite(false)}/>}
@@ -155,6 +166,9 @@ export default function Canvas({ room, user, leave }) {
               {content[id]}
             </section>
           })}
+          {preview && <Preview project={state.project} pages={pages} active={file.id} drafts={model.drafts}
+            connection={state.connection} close={() => setPreview(false)}
+            jump={(id, line) => { model.open(id); setJump({ id, line }) }}/>}
         </div>}
     </main>
     {canvas && <nav aria-label="Canvas controls">

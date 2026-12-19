@@ -1,0 +1,193 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { ChevronDown, ChevronUp, Maximize2, Minimize2, Monitor, Play, RefreshCw, Smartphone, Square, X } from 'lucide-react'
+import './Preview.css'
+
+function snapshot(project, drafts, page, live, serial) {
+  const source = project.entries.filter(f => !f.archive && !f.folder)
+  const files = source.map(f => [f.path, (live && drafts[f.id] ? drafts[f.id].code : f.code)])
+  return {
+    project, drafts, serial, live, entry: page?.path, id: page?.id, files,
+    modified: live && source.some(f => drafts[f.id]),
+  }
+}
+
+function Site({ run, connection, navigate, jump, stop, expanded, setExpanded }) {
+  const frame = useRef(null)
+  const output = useRef(null)
+  const [logs, setLogs] = useState([])
+  const [status, setStatus] = useState('Starting')
+  const [failure, setFailure] = useState('')
+  const errors = logs.filter(log => log.level === 'error').length
+  useEffect(() => {
+    if (output.current) output.current.scrollTop = output.current.scrollHeight
+  }, [logs, expanded])
+
+  useEffect(() => {
+    let closed = false
+    let channel
+    let proof
+    let deadline = Date.now() + 10000
+    let count = 0
+    const iframe = frame.current
+    let loaded = false
+    function blocked() {
+      stop('Navigation blocked. Use a link to another HTML file in this project.')
+    }
+    function load() {
+      if (loaded) blocked()
+      loaded = true
+    }
+    function policy(event) {
+      if (event.effectiveDirective === 'frame-src') blocked()
+    }
+    function receive(event) {
+      if (closed || channel || !proof || event.source !== iframe.contentWindow || event.origin !== 'null' ||
+          event.data?.type !== 'synvora-preview' || event.data.proof !== proof || event.ports.length !== 1) return
+      channel = event.ports[0]
+      deadline = Date.now() + 5000
+      channel.onmessage = ({ data }) => {
+        if (closed || !data || typeof data !== 'object') return
+        if (data.type === 'heartbeat') deadline = Date.now() + 5000
+        if (data.type === 'ready') setStatus('Running')
+        if (data.type === 'failed') setStatus('Check files')
+        if (data.type === 'navigate' && typeof data.path === 'string') navigate(data.path)
+        if (data.type !== 'log' || ++count > 101 || typeof data.text !== 'string' ||
+            !['warn', 'error', 'info', 'debug', 'log'].includes(data.level)) return
+        const item = run.project.entries.find(f => !f.archive && !f.folder && f.path === data.path)
+        const line = Number.isInteger(data.line) && data.line > 0 ? data.line : 0
+        const log = { level: data.level, text: data.text.slice(0, 2000), item, line }
+        setLogs(old => [...old, log])
+        if (log.level === 'error') setExpanded(true)
+      }
+      channel.postMessage({ entry: run.entry, files: run.files })
+    }
+    async function launch() {
+      try {
+        if (!['127.0.0.1', 'localhost'].includes(location.hostname) || location.protocol !== 'http:')
+          throw new Error('Use the local Synvora app or loopback address for preview.')
+        if (!connection?.connected) throw new Error('Reconnect to start a preview.')
+        const bytes = new TextEncoder()
+        if (run.files.some(([, text]) => text.length > 64000) ||
+            run.files.reduce((n, [, text]) => n + bytes.encode(text).length, 0) > 512000)
+          throw new Error('Preview supports 64,000 characters per file and 512 KB of text in total.')
+        const result = await connection.timeout(8000).emitWithAck('preview-session', {})
+        if (closed) return
+        if (result.error) throw new Error(result.error)
+        if (!/^[a-f0-9]{48}$/.test(result.ticket) || !result.proof) throw new Error('Preview unavailable.')
+        proof = result.proof
+        const host = location.hostname === 'localhost' ? '127.0.0.1' : 'localhost'
+        iframe.src = 'http://' + host + ':' + location.port + '/__synvora_preview/' + result.ticket
+      } catch (err) {
+        if (!closed) {
+          deadline = Infinity
+          setFailure(err.message)
+        }
+      }
+    }
+    iframe.addEventListener('load', load)
+    document.addEventListener('securitypolicyviolation', policy)
+    window.addEventListener('message', receive)
+    const start = setTimeout(launch, 0)
+    const watchdog = setInterval(() => {
+      if (document.hidden) deadline = Math.max(deadline, Date.now() + 5000)
+      if (Date.now() > deadline) stop('Preview stopped responding. Check your code and restart.')
+    }, 500)
+    return () => {
+      closed = true
+      clearTimeout(start)
+      clearInterval(watchdog)
+      iframe.removeEventListener('load', load)
+      document.removeEventListener('securitypolicyviolation', policy)
+      window.removeEventListener('message', receive)
+      channel?.close()
+    }
+  }, [run, connection, navigate, stop, setExpanded])
+
+  return <>
+    <div className="previewStage">
+      {!failure && <iframe ref={frame} title="Website preview" sandbox="allow-scripts" referrerPolicy="no-referrer"/>}
+      {(failure || status === 'Starting') && <p className="previewNotice">{failure || 'Starting preview…'}</p>}
+    </div>
+    <div className="previewOutput">
+      <button className="previewSummary" onClick={() => setExpanded(!expanded)} aria-expanded={expanded}>
+        {expanded ? <ChevronDown/> : <ChevronUp/>} Browser console
+        <span className={errors ? 'failed' : ''}>{errors ? errors + (errors === 1 ? ' error' : ' errors') : logs.length}</span>
+        <span className="spacer"/><small>{failure ? 'Unavailable' : status}</small>
+      </button>
+      {expanded && <div ref={output} role="log" aria-label="Preview output">
+        {!logs.length && 'No messages yet.'}
+        {logs.map((log, i) => <div key={i} className={'previewLine ' + log.level}>
+          {log.level === 'error' && log.item && <button onClick={() => jump(log.item.id, log.line)}>
+            {log.item.path}{log.line ? ':' + log.line : ''}
+          </button>}
+          {log.text}
+        </div>)}
+      </div>}
+    </div>
+  </>
+}
+
+export default function Preview({ project, drafts, pages, active, connection, close, jump }) {
+  const [run, setRun] = useState(() => snapshot(project, drafts,
+    pages.find(f => f.id === active) || pages.find(f => f.path === 'index.html') || pages[0], true, 1))
+  const [stopped, stop] = useState('')
+  const [narrow, setNarrow] = useState(false)
+  const [large, setLarge] = useState(false)
+  const [expanded, setExpanded] = useState(false)
+  const stale = project.review !== run.project.review
+  const page = pages.find(p => p.id === run.id) || pages[0]
+  const pending = project !== run.project || (run.live && drafts !== run.drafts)
+  // A link can only switch to HTML already included in the approved snapshot.
+  const follow = useCallback(path => {
+    setRun(old => {
+      const item = old.project.entries.find(f => f.path === path && !f.folder && !f.archive && /\.html$/i.test(f.path))
+      return item ? { ...old, entry: path, id: item.id, serial: old.serial + 1 } : old
+    })
+  }, [])
+  useEffect(() => {
+    if (stale || stopped || !pending || !run.live) return
+    const timer = setTimeout(() => setRun(snapshot(project, drafts, page, true, run.serial + 1)), 500)
+    return () => clearTimeout(timer)
+  }, [stale, stopped, pending, run, project, drafts, page])
+  function restart(entry = page, live = run.live) {
+    stop('')
+    setRun(snapshot(project, drafts, entry, live, run.serial + 1))
+  }
+  function goToSource(id, line) {
+    if (!project.entries.some(f => f.id === id && !f.archive)) return
+    setLarge(false)
+    jump(id, line)
+  }
+  return <section className={'previewPanel' + (large ? ' enlarged' : '') + (narrow ? ' narrow' : '')}
+    aria-label="Live website" onPointerDown={e => e.stopPropagation()}>
+    <div className="previewTools">
+      <select aria-label="Preview page" value={page?.id || ''} disabled={stale || !pages.length}
+        onChange={e => restart(pages.find(f => f.id === e.target.value))}>
+        {stale ? <option value={page?.id || ''}>{run.entry}</option> :
+          pages.map(f => <option key={f.id} value={f.id}>{f.path}</option>)}
+      </select>
+      <button title="Fit width" aria-pressed={!narrow} onClick={() => setNarrow(false)}><Monitor/></button>
+      <button title="Phone width" aria-pressed={narrow} onClick={() => setNarrow(true)}><Smartphone/></button>
+      <span className="spacer"/>
+      <button title="Reload preview" disabled={!page || stale} onClick={() => restart()}><RefreshCw/></button>
+      {stopped ? <button title="Start preview" disabled={!page || stale} onClick={() => restart()}><Play/></button>
+        : <button title="Stop preview" onClick={() => stop('Preview stopped.')}><Square/></button>}
+      <button title={large ? 'Restore split view' : 'Expand preview'} onClick={() => setLarge(!large)}>
+        {large ? <Minimize2/> : <Maximize2/>}</button>
+      <button title="Close preview" onClick={close}><X/></button>
+    </div>
+    <div className="previewInfo">
+      <button disabled={stale} aria-pressed={run.live} title="Include local drafts and refresh as you type"
+        onClick={() => restart(page, !run.live)}><i className="dot"/> {run.live ? 'Live edits' : 'Saved only'}</button>
+      <span>{run.modified ? 'Draft on ' : 'Saved '}v{run.project.seq}</span>
+      {pending && !stale && <span>{run.live && !stopped ? 'Updating…' : 'Changes pending'}</span>}
+    </div>
+    {stale && <div className="reviewNotice">New project version · v{project.seq}
+      <button disabled={!page} onClick={() => restart()}>Load changes</button>
+    </div>}
+    {stopped || !run.entry ? <div className="previewNotice"><p>{!run.entry ? 'Add an HTML file to preview your site.' : stopped}</p>
+      {page && !stale && <button onClick={() => restart()}><Play/>Restart preview</button>}</div> :
+      <Site key={run.serial} run={run} connection={connection} navigate={follow} jump={goToSource} stop={stop}
+        expanded={expanded} setExpanded={setExpanded}/>}
+  </section>
+}

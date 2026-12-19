@@ -19,7 +19,9 @@ export default defineConfig({
   server: {
     host: '127.0.0.1',
     strictPort: true,
+    headers: { 'Content-Security-Policy': 'frame-src http://localhost:5173/__synvora_preview/ http://127.0.0.1:5173/__synvora_preview/' },
     proxy: {
+      '/__synvora_preview/': 'http://127.0.0.1:5000',
       '/api': 'http://127.0.0.1:5000',
       '/socket.io': { target: 'http://127.0.0.1:5000', ws: true },
     },

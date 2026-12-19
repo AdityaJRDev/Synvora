@@ -23,12 +23,12 @@ function dockerArgs(workspace, name, program) {
     '--memory=192m', '--cpus=0.5', '--pids-limit=64', '--cap-drop=ALL',
     '--security-opt=no-new-privileges', '--read-only', '--tmpfs', '/tmp:size=32m',
     '--user', 'node', '-v', 'nexus-' + workspace + ':/workspace', '-w', '/workspace',
-    'nexus-runner:local', 'timeout', '10', program];
+    'synvora-runner:local', 'timeout', '10', program];
 }
 
 function docker(workspace, program, input) {
   return new Promise(resolve => {
-    const name = 'nexus-run-' + randomUUID();
+    const name = 'synvora-run-' + randomUUID();
     const child = spawn('docker', dockerArgs(workspace, name, program), { windowsHide: true });
     let output = '';
     const collect = data => { output += data.toString().slice(0, 16000 - output.length); };

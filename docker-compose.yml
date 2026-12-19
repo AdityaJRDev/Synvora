@@ -7,7 +7,7 @@ services:
       - nexus-db:/data/db
   runner:
     profiles: ["build-only"]
-    image: nexus-runner:local
+    image: synvora-runner:local
     build:
       context: ./backend
       dockerfile: Dockerfile.runner

@@ -1,12 +1,12 @@
-# Nexus • Product plan through 1.0
+# Synvora • Product plan through 1.0
 
-**0.3 project files preview.** The Windows and browser clients can edit and export a multi-file website. In-app preview, full Windows lifecycle checks and cross-device connections remain open. [Project guide](PROJECTS.md) · [Desktop guide](DESKTOP.md) · [Engineering plan and backlog](BUILD-PLAN.md) · [Release checklist](RELEASE.md) · [Current setup](../README.md)
+**0.4 live website preview.** The Windows and browser clients can edit, preview and export a multi-file website. Full Windows lifecycle checks and cross-device connections remain open. [Project guide](PROJECTS.md) · [Desktop guide](DESKTOP.md) · [Engineering plan and backlog](BUILD-PLAN.md) · [Release checklist](RELEASE.md) · [Current setup](../README.md)
 
 ## What a successful project looks like
 
-Two students start a campus events website in the afternoon lab. One writes the event cards. The other adds a filter and styles. They see each other's edits, discuss a failing filter in chat and preview the same saved version. That evening they reconnect from different homes, recover a draft after a dropped connection, fix the filter and export a website they can run without Nexus.
+Two students start a campus events website in the afternoon lab. One writes the event cards. The other adds a filter and styles. They see each other's edits, discuss a failing filter in chat and preview the same saved version. That evening they reconnect from different homes, recover a draft after a dropped connection, fix the filter and export a website they can run without Synvora.
 
-**Nexus should make that whole journey possible without buying a subscription, renting a server, pasting code into chat or asking every teammate to set up a development environment.**
+**Synvora should make that whole journey possible without buying a subscription, renting a server, pasting code into chat or asking every teammate to set up a development environment.**
 
 ### Decisions and assumptions
 
@@ -21,13 +21,13 @@ Two students start a campus events website in the afternoon lab. One writes the 
 
 ## How people will use it
 
-1. **Install or join.** On Windows, open a per-user installer and launch Nexus. No separate Node, npm, database, Docker or Python setup for normal desktop users. Show **Create project**, **Join team** and **Recent projects**. An invited guest can use a compatible browser if the host has a trusted HTTPS address.
+1. **Install or join.** On Windows, open a per-user installer and launch Synvora. No separate Node, npm, database, Docker or Python setup for normal desktop users. Show **Create project**, **Join team** and **Recent projects**. An invited guest can use a compatible browser if the host has a trusted HTTPS address.
 2. **Make something.** Choose a working template, import a local project copy or start blank. Show an editable website and a preview immediately for the template. Explain where data lives before importing anything.
 3. **Share deliberately.** Private by default. The host chooses a project, network mode and role. Share a short-lived invitation privately. The guest checks the host and project. The host confirms the guest. Show who can edit and a visible **Stop sharing** control.
 4. **Build together.** Edit separate files or the same file. Show named cursors, saved status, errors with file and line, team chat and optional follow mode. Personal zoom, layout, cursor and selected file stay private unless shared intentionally.
 5. **Run and review.** Run a saved revision. Everyone can identify the version and see the output. Each teammate chooses whether to open the interactive preview. Show a stale indicator when newer edits exist. A failure should leave the editor usable.
 6. **Leave and return.** Warn connected people before ending hosting. Preserve unsent drafts per user and device. On reconnect, reconcile edits, show conflicts and allow a local copy. Do not claim an offline change is on the host.
-7. **Keep the result.** Export a clean, usable website ZIP or a separate Nexus project backup. Restore into a new workspace. Make it possible to finish an assignment or hand the code to another developer even if Nexus disappears.
+7. **Keep the result.** Export a clean, usable website ZIP or a separate Synvora project backup. Restore into a new workspace. Make it possible to finish an assignment or hand the code to another developer even if Synvora disappears.
 
 ### Product boundaries
 
@@ -53,8 +53,8 @@ Installation gives each person an editor. The team connects to a chosen host tha
 | --- | --- | --- |
 | Solo, offline | Local app and SQLite | Create, edit, run, reopen and export after installation with no network |
 | Campus or home Wi-Fi | Desktop app to a private sharing endpoint on the host | Works when device-to-device traffic is permitted. Verify an invite before admitting a guest. Stop sharing without closing the local project |
-| Different homes or isolated campus Wi-Fi | An approved private network between the machines, with the same Nexus roles and invitations | A private network client or institution-provided VPN may be required on both devices. The host remains online. No router port forwarding in the normal guide |
-| Guest cannot install Nexus | Browser on a reachable, trusted HTTPS origin | Useful in labs where software installation is restricted. Browser access still requires a route to the host and network permission |
+| Different homes or isolated campus Wi-Fi | An approved private network between the machines, with the same Synvora roles and invitations | A private network client or institution-provided VPN may be required on both devices. The host remains online. No router port forwarding in the normal guide |
+| Guest cannot install Synvora | Browser on a reachable, trusted HTTPS origin | Useful in labs where software installation is restricted. Browser access still requires a route to the host and network permission |
 | No permitted route or host asleep | Save local draft, export accessible work, reconnect later or use an authorized project handoff | No live sync during the outage. A copied project is an independent fork until changes are reconciled |
 
 A free connection route must be tested on **two different home networks** as well as campus Wi-Fi. Test a campus network that blocks peer traffic. Provide actionable diagnostics for wrong address, absent private network, expired invite, transport trust failure and host offline. Do not ask students to weaken device security or bypass campus policy. See [connectivity design and tradeoffs](BUILD-PLAN.md#connectivity).
@@ -64,8 +64,8 @@ A free connection route must be tested on **two different home networks** as wel
 | Current evidence | Remaining gap |
 | --- | --- |
 | A React canvas with CodeMirror, chat and console in Windows and browser clients. The Express and Socket.IO hub verifies sessions and membership on join | Loopback only. Both multi-window and two-browser tests run on one host |
-| SQLite migration, optional MongoDB, per-file revisions, project tree, tabs, archive, restore, Nexus copies and ZIP export | Durable draft recovery, historical snapshots, binary assets and broader import formats remain open |
-| QuickJS executes synchronous snippets with limits. Syntax help is built in | No complete web preview. The optional Docker shell and editor do not share one project snapshot |
+| SQLite migration, optional MongoDB, per-file revisions, project tree, tabs, archive, restore, Synvora copies and ZIP export | Durable draft recovery, historical snapshots, binary assets and broader import formats remain open |
+| QuickJS runs standalone scripts. Website preview supports local pages, styles, modules, browser errors, responsive widths and stop/restart | Review preview isolation independently and test resource limits on low-memory devices. The optional Docker shell and editor do not share one project snapshot |
 | Local accounts, owner adds an existing email, sessions end on logout or restart | Email ownership is unverified. Registration is open. No member removal, viewer role or invitation lifecycle |
 | Backend tests, Playwright browser and desktop checks, Windows installer, library backups and restore as a copy | Clean-PC installation and upgrade, real-device collaboration, independent permission review and public release remain open |
 
@@ -78,7 +78,7 @@ The numbers below are proposed milestones. They replace the original feature ord
 | 0.1 baseline and feasibility | Preserve the current work. Prove a packaged server can open SQLite and QuickJS. Demonstrate a private connection with synthetic data on separate networks | 1–2 person-weeks |
 | 0.2 Windows preview | Install on a clean Windows machine, create and recover a project, restart safely, update without deleting data and open a second time without a port conflict | 2–3 |
 | 0.3 Project files | Import, edit, rename, search, recover, archive, restore and export multiple files. Migrate an existing single-file workspace | 2–3 |
-| 0.4 Web builder | Build and run the campus events site, inspect errors, stop a failing run and open the exported result outside Nexus | 2–3 |
+| 0.4 Web builder | Build and run the campus events site, inspect errors, stop a failing run and open the exported result outside Synvora | 2–3 |
 | 0.5 Private team beta | Two physical devices join on campus and from different homes. Edit separate files, chat, share output, revoke access and recover from disconnects | 3–5 |
 | 0.6 Live collaboration | Concurrent editing in the same file, offline reconciliation, local undo, revision restore and shared preview selection | 3–5 |
 | 0.7 Student pilot | First-time teams finish and submit the demo unaided. Fix top blockers and verify accessibility, local help and low-resource behavior | 1–2 |
@@ -88,7 +88,7 @@ The numbers below are proposed milestones. They replace the original feature ord
 
 After Windows stabilizes, test native macOS and Linux builds separately with the same data and protocol tests. Recruit platform maintainers and arrange test hardware without purchasing new devices. Keep browser access available where supported. Review a bounded full-stack project runner, Git integration and optional AI-assisted edits using pilot feedback.
 
-## How to decide if Nexus helps
+## How to decide if Synvora helps
 
 These are proposed pass criteria, not measured results. Run facilitated trials with volunteer students and a small developer team. Use synthetic projects and record timings and problems with consent. No analytics service is necessary.
 
@@ -114,6 +114,6 @@ If users struggle to join, recover or export, prioritize that failure before add
 
 ## Next verification
 
-Finish the [baseline and feasibility checks](BUILD-PLAN.md#first-iteration) on a clean Windows account and two actual networks. Record memory, setup steps, network results and failures. Keep the private-network trial independent of the current local server. Verify the upgrade with backups from older releases and trial an isolated opt-in preview of Campus events.
+Finish the [baseline and feasibility checks](BUILD-PLAN.md#first-iteration) on a clean Windows account and two actual networks. Record memory, setup steps, network results and failures. Keep the private-network trial independent of the current local server. Verify the upgrade with backups from older releases and independently review preview isolation before enabling network sharing.
 
 [Technical choices, tasks and tests](BUILD-PLAN.md) · [Publication and rollback](RELEASE.md) · [Current security limitations](../SECURITY.md)

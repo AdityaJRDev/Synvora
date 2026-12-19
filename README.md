@@ -1,22 +1,24 @@
-# Nexus
+# Synvora
+
+*A new space to build together.*
 
 A local workspace for students and small teams. Edit a website across multiple files, run standalone JavaScript and share saved changes, console output and chat with trusted teammates on the same computer.
 
-**0.3.0-beta.1 · Windows desktop preview and browser app · ISC**
+**0.4.0-beta.2 · Live website preview for Windows and browser · ISC**
 
-![Campus events in the Nexus project editor with HTML, CSS and JavaScript tabs](docs/project.png)
+![Editing the Campus events website beside its live preview in Synvora](docs/preview.png)
 
 ## Try a website
 
-Open **Campus events** on the dashboard. Change the event names in `main.js`, save with Ctrl+S and click **Run** to print the schedule. Edit `styles/site.css` or `index.html` and save each file. From the HTML tab choose **Export site → Source files (.zip)**, extract the ZIP and open `index.html` in your browser. Try the Arts filter. Only run sites whose code you trust. In-app website preview is planned for 0.4.
+Open **Campus events** on the dashboard and click **Preview**. Change an event name in `main.js` and pause to see the result. Try the Arts filter and phone view. Save each file with Ctrl+S. From the HTML tab choose **Export site → Source files (.zip)**, extract the ZIP and open `index.html` in a browser. Only preview projects you trust.
 
-See [Project files](docs/PROJECTS.md) for tabs, recovery, source exports and the upgrade from a single script.
+See [Project files and live preview](docs/PROJECTS.md) for supported features, troubleshooting, recovery, exports and the upgrade from a single script.
 
 ## Windows desktop preview
 
 The Windows x64 build includes the app, local server, SQLite and JavaScript runner. It runs offline and requires no separate developer tools. This preview is unsigned. Only use a build you trust and respect your device's software policies.
 
-1. Run the verified Nexus installer or [build it from source](docs/DESKTOP.md). Choose a folder for Nexus, leave **Run Nexus** checked and click **Finish**. Reopen it from the desktop shortcut or the Windows Start menu.
+1. Run the verified Synvora installer or [build it from source](docs/DESKTOP.md). Choose a folder for Synvora, leave **Run Synvora** checked and click **Finish**. Reopen it from the desktop shortcut or the Windows Start menu.
 2. Choose **Continue on this device** and open **Quiz scorer**. Click **Run** to see your score. You can also import a copy of a UTF-8 `.js` file.
 3. Use **Libraries** to back up your work or import your existing browser library as a separate copy. Use **New window** for another local session.
 
@@ -31,9 +33,9 @@ npm run setup
 npm run dev
 ```
 
-Open [Nexus on this machine](http://127.0.0.1:5000). Keep the terminal open. After the first build, `npm start` serves the existing build. Use Ctrl+C to stop. Node 22 may print an experimental SQLite warning.
+Open [Synvora on this machine](http://127.0.0.1:5000). Keep the terminal open. After the first build, `npm start` serves the existing build. Use Ctrl+C to stop. Node 22 may print an experimental SQLite warning.
 
-If Nexus is already running, a second start prints the existing URL and exits. Restart the original process to load backend or configuration changes. If another app owns the port, see [port troubleshooting](docs/LOCAL.md#troubleshooting).
+If Synvora is already running, a second start prints the existing URL and exits. Restart the original process to load backend or configuration changes. If another app owns the port, see [port troubleshooting](docs/LOCAL.md#troubleshooting).
 
 ## Try it in two minutes
 
@@ -46,13 +48,15 @@ If Nexus is already running, a second start prints the existing URL and exits. R
 
 ## What persists
 
-Users, memberships, workspace names, saved code, chat and panel positions live in `backend/data/nexus.sqlite`. The latest 100 messages load on entry. Unsaved edits, console history and camera position are local to a tab. Sessions expire after 12 hours or a server restart. Back up the data directory with the server stopped. Keep it private.
+**Upgrading from Nexus?** Close the older app or server first. Synvora recognizes existing browser databases at `backend/data/nexus.sqlite` and imports earlier `.nexus.json` project copies. Existing `NEXUS_DB` and `NEXUS_RUNNER` settings remain supported when their `SYNVORA_` replacements are absent. See [desktop upgrades](docs/DESKTOP.md#upgrading-from-nexus) for library selection.
+
+Users, memberships, workspace names, saved code, chat and panel positions live in `backend/data/synvora.sqlite`. The latest 100 messages load on entry. Unsaved edits, console history and camera position are local to a tab. Sessions expire after 12 hours or a server restart. Back up the data directory with the server stopped. Keep it private.
 
 The console evaluates synchronous JavaScript in a fresh QuickJS worker per run. Use `console.log` for file output. No imports, filesystem, browser APIs, Node APIs, installed packages or persistent globals are provided in this mode. Use `run` or `clear` as console shortcuts. Source is limited to 64,000 characters. Output is capped at 16,000 characters.
 
 ## Optional features
 
-See [local integrations](docs/LOCAL.md) for a local model, Python bot, MongoDB or Docker. Existing installations now default to SQLite even with a MongoDB URI present. To use existing MongoDB data explicitly set `NEXUS_DB=mongo`. Switching stores does not migrate data. The old shared sandbox folder is untouched.
+See [local integrations](docs/LOCAL.md) for a local model, Python bot, MongoDB or Docker. Existing installations now default to SQLite even with a MongoDB URI present. To use existing MongoDB data explicitly set `SYNVORA_DB=mongo`. Switching stores does not migrate data. The old shared sandbox folder is untouched.
 
 ## Project status
 

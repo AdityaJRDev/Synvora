@@ -1,15 +1,15 @@
-# What the Nexus license means
+# What the Synvora license means
 
 Copyright gives authors rights in their original code. A software license tells everyone else what the authors permit. Publishing a repository makes the files visible. Adding a license gives others clear permission to reuse them.
 
 ## Our choice
 
-Nexus uses [ISC](../LICENSE), the permissive license already named in the backend. It is short, works for commercial and noncommercial use and makes it easy for a student, an individual developer or a business to adopt the project.
+Synvora uses [ISC](../LICENSE), the permissive license already named in the backend. It is short, works for commercial and noncommercial use and makes it easy for a student, an individual developer or a business to adopt the project.
 
-- A student can fork Nexus and customize it for a college project. Keep the copyright and permission notices in copies.
+- A student can fork Synvora and customize it for a college project. Keep the copyright and permission notices in copies.
 - A company can sell a modified version and keep its changes private. ISC does not require the company to share those changes or pay you.
 - You keep your rights in your own code. Contributors keep theirs. They offer their contributions under the project license. The license contains a warranty disclaimer. It makes no promise of support.
-- The practical rule when copying or distributing Nexus is to include the complete LICENSE file. Review bundled dependencies separately. An open-source license does not pay for hosting or transfer ownership of another project's name, logo or model weights.
+- The practical rule when copying or distributing Synvora is to include the complete LICENSE file. Review bundled dependencies separately. An open-source license does not pay for hosting or transfer ownership of another project's name, logo or model weights.
 
 ## Other choices
 

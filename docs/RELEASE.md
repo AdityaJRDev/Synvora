@@ -1,4 +1,4 @@
-# Nexus release playbook
+# Synvora release playbook
 
 [Project plan](ROADMAP.md) · [Contributor guide](../CONTRIBUTING.md) · [Security policy](../SECURITY.md)
 
@@ -38,7 +38,7 @@ See [browser prerequisites](../CONTRIBUTING.md). Run tests against disposable da
 | First run | Fresh machine or clean profile, no environment file, no optional services | Install, start, create, run, stop and reopen from the guide. Repeat startup reports the right instance |
 | Windows package | Standard user, no developer tools, clean install and upgrade, second launch, uninstall and reinstall | Verify identity and version, document signing status, preserve projects and stop all child processes |
 | Real connections | Physical computers on permitted campus Wi-Fi and separate home networks. Repeat with a blocked route and a sleeping host | Both supported live routes pass without paid prerequisites. Failed connections preserve drafts and explain recovery |
-| Web project | Build the campus events starter with two people, restore a checkpoint, export and serve the ZIP outside Nexus | The filter, assets and narrow layout work. Private workspace data is absent from the ZIP |
+| Web project | Build the campus events starter with two people, restore a checkpoint, export and serve the ZIP outside Synvora | The filter, assets and narrow layout work. Private workspace data is absent from the ZIP |
 | User separation | Owner, collaborator and outsider in separate browser profiles, plus direct HTTP and socket tests | Only authorized actions succeed. Changing client identifiers cannot expose another workspace |
 | Durability | Restart, interrupted write, session expiry, migration and restore drill | Acknowledged work is present. Unsent changes are recoverable or clearly identified. No partial project on failed import |
 | Execution | Test each advertised runtime in its supported configuration | Expected output or bounded explanation, cancellation, cleanup and a successful next run |

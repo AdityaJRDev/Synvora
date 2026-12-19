@@ -113,8 +113,8 @@ async function exportProject(name, files, format) {
   } else {
     data = JSON.stringify({ name, project: { version: 1, entries: files.map(({ path, folder, code }) => ({ path, folder, code })) } })
   }
-  if (window.nexusDesktop) {
-    const result = await window.nexusDesktop.exportProject(data, format)
+  if (window.synvoraDesktop) {
+    const result = await window.synvoraDesktop.exportProject(data, format)
     if (result.error) throw new Error(result.error)
     return result.saved
   }
@@ -152,7 +152,7 @@ export function ProjectDialog({ model, name }) {
         <p>Only saved source files and folders are included. Check your code for secrets before sharing. Chat, accounts and archived files stay here.</p>
         <div className="exportList">{files.map(f => <div key={f.id}>{f.path}{f.folder && '/'}</div>)}</div>
         {dirty && <p role="alert">Unsaved edits will be excluded.</p>}
-        <button type="button" disabled={saving} className="primary" onClick={() => download('nexus.json')}>Nexus copy (.nexus.json)</button>
+        <button type="button" disabled={saving} className="primary" onClick={() => download('synvora.json')}>Synvora copy (.synvora.json)</button>
         <button type="button" disabled={saving} onClick={() => download('zip')}>Source files (.zip)</button>
         {files.some(f => f.path === 'index.html') && <p>To try your site, extract the ZIP and open index.html in a browser. Only open code you trust.</p>}
       </> : <>

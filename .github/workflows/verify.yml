@@ -1,4 +1,4 @@
-name: Verify Nexus
+name: Verify Synvora
 on: [push, pull_request]
 permissions:
   contents: read
@@ -21,7 +21,7 @@ jobs:
       - name: Test Windows setup, shortcuts and first launch
         shell: pwsh
         env:
-          NEXUS_RUNNER_TYPE: ${{ runner.environment }}
+          SYNVORA_RUNNER_TYPE: ${{ runner.environment }}
         run: ./desktop/test/installer.ps1
 
   local:
@@ -61,5 +61,5 @@ jobs:
       - run: docker compose build runner
       - run: npm test --prefix backend
         env:
-          TEST_MONGO_URI: mongodb://127.0.0.1:27017/nexus_ci
+          TEST_MONGO_URI: mongodb://127.0.0.1:27017/synvora_ci
           TEST_DOCKER: '1'

@@ -2,7 +2,15 @@ const { app, BrowserWindow, Menu, dialog, ipcMain, session, shell, utilityProces
 const { randomBytes } = require('node:crypto');
 const fs = require('node:fs/promises');
 const path = require('node:path');
-const { copyLibrary, libraries } = require('./library.cjs');
+const { copyLibrary, libraries, desktopProfile } = require('./library.cjs');
+
+// Give the cross-site preview its own renderer so a busy page can be stopped.
+app.commandLine.appendSwitch('site-per-process');
+if (!app.commandLine.hasSwitch('user-data-dir')) {
+  const current = app.getPath('userData');
+  const profile = desktopProfile(app.getPath('appData'), current);
+  if (profile !== current) app.setPath('userData', profile);
+}
 
 const windows = new Set();
 let windowNumber = 0;
@@ -20,7 +28,7 @@ function focus(win = BrowserWindow.getFocusedWindow() || windows.values().next()
 
 function fail(error) {
   if (closing) return;
-  dialog.showErrorBox('Nexus could not continue', error.message + '\nYour library is in ' + app.getPath('userData'));
+  dialog.showErrorBox('Synvora could not continue', error.message + '\nYour library is in ' + app.getPath('userData'));
   app.quit();
 }
 
@@ -29,14 +37,14 @@ function startHub(database, key) {
     ? path.join(process.resourcesPath, 'hub', 'desktop', 'service.cjs')
     : path.join(__dirname, 'service.cjs');
   return new Promise((resolve, reject) => {
-    const proc = utilityProcess.fork(script, [], { serviceName: 'Nexus workspace service' });
+    const proc = utilityProcess.fork(script, [], { serviceName: 'Synvora workspace service' });
     child = proc;
     const timer = setTimeout(() => reject(new Error('Local service startup timed out.')), 20000);
     proc.once('exit', () => {
       clearTimeout(timer);
       child = null;
       if (closing) return app.quit();
-      const error = new Error('The local service stopped. Reopen Nexus to reconnect.');
+      const error = new Error('The local service stopped. Reopen Synvora to reconnect.');
       if (origin) fail(error);
       else reject(error);
     });
@@ -50,7 +58,7 @@ function startHub(database, key) {
 }
 
 function libraryActions(store, key) {
-  const filters = [{ name: 'Nexus SQLite library', extensions: ['sqlite'] }];
+  const filters = [{ name: 'Synvora SQLite library', extensions: ['sqlite'] }];
   const current = store.active();
   const actions = {
     info: () => ({ current, libraries: store.list(), root: store.root, version: app.getVersion() }),
@@ -58,13 +66,13 @@ function libraryActions(store, key) {
     async exportProject(win, { data, format }) {
       const zip = format === 'zip';
       if (zip ? !(data instanceof Uint8Array) || data.length > 1000000
-        : format !== 'nexus.json' || typeof data !== 'string' || data.length > 3200000) {
+        : format !== 'synvora.json' || typeof data !== 'string' || data.length > 3200000) {
         throw new Error('Invalid project export.');
       }
       const { canceled, filePath } = await dialog.showSaveDialog(win, {
-        title: zip ? 'Export source files' : 'Save a Nexus project copy',
+        title: zip ? 'Export source files' : 'Save a Synvora project copy',
         defaultPath: path.join(app.getPath('documents'), 'Project.' + format),
-        filters: [{ name: zip ? 'ZIP archive' : 'Nexus project (.nexus.json)', extensions: [zip ? 'zip' : 'json'] }],
+        filters: [{ name: zip ? 'ZIP archive' : 'Synvora project (.synvora.json)', extensions: [zip ? 'zip' : 'json'] }],
       });
       if (canceled) return {};
       if (!filePath.toLowerCase().endsWith('.' + format)) throw new Error('Use a .' + format + ' filename.');
@@ -90,7 +98,7 @@ function libraryActions(store, key) {
       if (await shell.openPath(store.root)) throw new Error('Could not open the library folder.');
     },
     async backup(win) {
-      const file = 'Nexus-' + new Date().toISOString().replaceAll(':', '-').slice(0, 19) + '.sqlite';
+      const file = 'Synvora-' + new Date().toISOString().replaceAll(':', '-').slice(0, 19) + '.sqlite';
       const { canceled, filePath } = await dialog.showSaveDialog(win, {
         title: 'Save a private copy of all accounts and workspaces',
         defaultPath: path.join(app.getPath('documents'), file), filters,
@@ -101,7 +109,7 @@ function libraryActions(store, key) {
     },
     async import(win) {
       const { canceled, filePaths } = await dialog.showOpenDialog(win, {
-        title: 'Import your own Nexus backup as a separate library', filters, properties: ['openFile'],
+        title: 'Import your own Synvora backup as a separate library', filters, properties: ['openFile'],
       });
       if (canceled) return {};
       const name = await store.importCopy(filePaths[0]);
@@ -109,9 +117,9 @@ function libraryActions(store, key) {
     },
     async switch(win, name) {
       if (name === current || !store.list().includes(name)) return {};
-      if (windows.size > 1) throw new Error('Close other Nexus windows before switching libraries.');
+      if (windows.size > 1) throw new Error('Close other Synvora windows before switching libraries.');
       const { response } = await dialog.showMessageBox(win, {
-        type: 'question', buttons: ['Cancel', 'Restart Nexus'], defaultId: 0, cancelId: 0,
+        type: 'question', buttons: ['Cancel', 'Restart Synvora'], defaultId: 0, cancelId: 0,
         message: 'Open ' + name + '?', detail: 'This signs you out. Your current library stays on this computer.',
       });
       if (response === 1) {
@@ -143,14 +151,14 @@ async function boot() {
   try {
     store.active();
   } catch (err) {
-    if (!store.list().includes('Nexus.sqlite')) throw err;
+    if (!store.list().includes(store.original)) throw err;
     const { response } = await dialog.showMessageBox({
       type: 'warning', message: 'The selected library could not be found.',
       detail: 'You can return to the original library without deleting any files.',
-      buttons: ['Quit', 'Open Nexus.sqlite'], defaultId: 0, cancelId: 0,
+      buttons: ['Quit', 'Open ' + store.original], defaultId: 0, cancelId: 0,
     });
     if (response !== 1) return app.quit();
-    store.select('Nexus.sqlite');
+    store.select(store.original);
   }
   const key = randomBytes(32).toString('hex');
   origin = await startHub(store.current(), key);
@@ -160,17 +168,23 @@ async function boot() {
 }
 
 async function createWindow(key) {
-  const isolated = session.fromPartition('nexus-local-' + ++windowNumber);
+  const isolated = session.fromPartition('synvora-local-' + ++windowNumber);
   isolated.setPermissionRequestHandler((_contents, _permission, done) => done(false));
   isolated.setPermissionCheckHandler(() => false);
   isolated.on('will-download', event => event.preventDefault());
   isolated.webRequest.onBeforeRequest((details, done) => {
-    const target = new URL(details.url).origin;
+    const url = new URL(details.url);
+    if (details.resourceType === 'subFrame') {
+      const preview = url.origin === origin.replace('127.0.0.1', 'localhost') &&
+        /^\/__synvora_preview\/[a-f0-9]{48}$/.test(url.pathname) && !url.search;
+      return done({ cancel: !preview });
+    }
+    const target = url.origin;
     done({ cancel: target !== origin && target !== origin.replace('http:', 'ws:') });
   });
-  await isolated.cookies.set({ url: origin, name: 'nexusDesktop', value: key, httpOnly: true, sameSite: 'strict' });
+  await isolated.cookies.set({ url: origin, name: 'synvoraDesktop', value: key, httpOnly: true, sameSite: 'strict' });
   const win = new BrowserWindow({
-    title: 'Nexus', width: 1300, height: 860, minWidth: 700, minHeight: 550, show: false,
+    title: 'Synvora', width: 1300, height: 860, minWidth: 700, minHeight: 550, show: false,
     backgroundColor: '#101114', icon: path.join(__dirname, 'icon.ico'),
     webPreferences: {
       session: isolated, preload: path.join(__dirname, 'preload.cjs'),

@@ -1,4 +1,4 @@
-# Project files in Nexus 0.3
+# Project files and live preview in Synvora 0.4
 
 Choose **Campus events** on the home screen to start from a working website. Use **Create workspace** for a single JavaScript starter. Either project can grow into a tree of source files.
 
@@ -7,8 +7,21 @@ Choose **Campus events** on the home screen to start from a working website. Use
 - Use the file and folder buttons above **Explorer**. Create a folder first, then type a path such as `styles/theme.css`. Hover over a folder or focus it with the keyboard for a shortcut to create a file there.
 - Open files in tabs. Ctrl+S saves the active tab. A dot marks a local draft. The search box filters paths and text, including local edits. Use Ctrl+F in the editor for individual matches.
 - Use the pencil beside a file or folder to rename it or move it to an existing folder. Names change across all sessions. References inside code stay as written. Update links and script paths yourself.
-- **Run** and Ctrl+Enter save and run the active standalone JavaScript file. The console has no DOM or project-wide imports. The chat assistant reads the saved root `main.js`. Browser projects run outside Nexus in this release.
+- **Run** and Ctrl+Enter save and run the active standalone JavaScript file. QuickJS has no DOM or project-wide imports. The chat assistant reads the saved root `main.js`. Choose **Preview** for a website.
 - Select **Canvas** on a wide screen to rearrange the editor, console and chat. Select **Editor** to return to the file tree. Use the sidebar button to reveal the tree on a narrow screen.
+
+## Live website preview
+
+1. In a trusted project with an HTML file, click **Preview** in the top bar. The current HTML tab opens first, followed in preference by `index.html` and then the first available page. The website temporarily takes the place of team chat. Close the preview to return to chat.
+2. **Live edits** includes your local drafts across files. Pause typing for half a second to reload the page. Reloading resets page state. The version beside the control refers to the saved project, while the editor shows the current file's own revision.
+3. Click **Live edits** to switch to **Saved only**. This holds a snapshot of the saved project. Click **Reload preview** to load the latest saved state or switch back to live editing. Your drafts stay in the editor.
+4. Each teammate starts a preview independently. A save from another session pauses automatic refresh. Inspect the changed files before choosing **Load changes**. If a file has conflicting edits, resolve them first or use saved mode to exclude local drafts.
+5. Use the page picker or a local HTML link to change pages. Choose **Phone width** for a viewport up to 375 pixels wide. **Expand preview** gives the site the full workspace. Use **Stop preview** to remove the running frame and restart after editing.
+6. The **Browser console** is private to the current preview. It opens on errors. Click a source link to open the file and jump to the reported line when available. Messages reset on reload. An unresponsive preview is stopped after about five seconds without a heartbeat in the foreground.
+
+The preview supports linked local stylesheets, inline CSS and JavaScript, local scripts, browser DOM events and relative JavaScript module imports such as `import { sum } from './lib/math.js'`. Include the extension. Code runs after the page markup is assembled. Script timing can differ from a normal browser load. Use inline SVG or data images. External resources, network requests, packages, nested frames, form submissions, CSS imports and binary project assets are unsupported. A site that uses modules may require a static HTTP server after export. The included Campus events example opens directly from disk.
+
+If preview fails to start, use the current desktop build or restart the matching local browser server and reload the editor. Both `localhost` and `127.0.0.1` must reach the same loopback service. Use desktop or Chrome on Windows for the tested isolation behavior. Avoid running untrusted projects. See [security limits](../SECURITY.md).
 
 ## Recover work
 
@@ -20,10 +33,12 @@ Use the archive icon beside a file or folder and confirm. Open **Archive** to re
 
 Use the download icon at the top of **Explorer**. Review the listed files and remove any secrets from the code. Both formats include saved, active source only. Neither includes chat, identities, session credentials, archives, unsaved text or prior versions.
 
+Use **Import project** to open older `.nexus.json` copies. New project copies use `.synvora.json`. You can keep your original files unchanged.
+
 | Choose | Use it for |
 | --- | --- |
-| **Nexus copy (.nexus.json)** | Select **Import project** on the dashboard to create a new independent workspace under the current account. All paths and sizes are checked before creation. Imports do not run code. |
-| **Source files (.zip)** | Extract the ZIP and open the sample's `index.html` in a browser. Select **Arts** to try the filter. Only open sites you trust. The ZIP is for external use. Nexus imports its own project format. |
+| **Synvora copy (.synvora.json)** | Select **Import project** on the dashboard to create a new independent workspace under the current account. All paths and sizes are checked before creation. Imports do not run code. |
+| **Source files (.zip)** | Extract the ZIP and open the sample's `index.html` in a browser. Select **Arts** to try the filter. Only open sites you trust. The ZIP is for external use. Synvora imports its own project format. |
 
 The download button below the editor exports just the active text, including unsaved changes. The desktop **Libraries** menu creates a separate private backup of all accounts and workspaces.
 
@@ -33,6 +48,6 @@ The preview accepts UTF-8 `.js`, `.html`, `.css`, `.json`, `.txt` and `.md`. Lim
 
 Save and back up a library before upgrading. Close the old app or server. Use the new backend and frontend together. For the browser edition, restart the existing server and reload clients.
 
-On first opening a populated legacy SQLite database, Nexus creates a private sibling copy ending in `.pre-project.sqlite` before adding a nullable project column. Allow enough free space for this additional copy. Keep it private. It is excluded from the normal library switcher. A legacy workspace opens as `main.js` with its existing revision. Its original source stays in place when the first project edit commits the new versioned record. Membership, chat and layout stay independent. The optional MongoDB adapter uses the same record on first write. Back up MongoDB separately before upgrading.
+On first opening a populated legacy SQLite database, Synvora creates a private sibling copy ending in `.pre-project.sqlite` before adding a nullable project column. Allow enough free space for this additional copy. Keep it private. It is excluded from the normal library switcher. A legacy workspace opens as `main.js` with its existing revision. Its original source stays in place when the first project edit commits the new versioned record. Membership, chat and layout stay independent. The optional MongoDB adapter uses the same record on first write. Back up MongoDB separately before upgrading.
 
-Older versions cannot read new edits. For rollback, export new projects first, close Nexus, keep a copy of the upgraded library, then import the pre-upgrade backup as a separate copy in the previous desktop version. Browser users can point the previous server's `SQLITE_FILE` at a separate copy of the backup. Avoid running different versions against the same store.
+Older versions cannot read new edits. For rollback, export new projects first, close Synvora, keep a copy of the upgraded library, then import the pre-upgrade backup as a separate copy in the previous desktop version. Browser users can point the previous server's `SQLITE_FILE` at a separate copy of the backup. Avoid running different versions against the same store.
