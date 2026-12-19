@@ -53,7 +53,7 @@ function startHub(database, key) {
       if (!Number.isInteger(message.port)) return reject(new Error(message.error || 'Service unavailable.'));
       resolve('http://127.0.0.1:' + message.port);
     });
-    proc.postMessage({ database, key });
+    proc.postMessage({ database, key, teamLoopback: app.commandLine.hasSwitch('team-loopback-only') });
   });
 }
 

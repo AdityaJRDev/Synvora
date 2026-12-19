@@ -16,6 +16,9 @@ function mergeMessages(a, b) {
 }
 
 export function useWorkspace(workspace) {
+  const [sharing, setSharing] = useState(null)
+  const [guest, setGuest] = useState(null)
+  const [edits, setEdits] = useState({})
   const [connection, setConnection] = useState(null)
   const [status, setStatus] = useState('Connecting')
   const [error, setError] = useState('')
@@ -37,11 +40,33 @@ export function useWorkspace(workspace) {
     })
   }
   useEffect(() => {
-    const socket = io({ auth: { workspace }, forceNew: true })
-    socket.on('connect', async () => {
+    const auth = workspace.invite ? { invite: workspace.invite, name: workspace.displayName } : { workspace: workspace._id }
+    const socket = io({ auth, forceNew: true })
+    let epoch = 0
+    socket.on('share-state', data => setSharing(data.address ? data : null))
+    socket.on('team-waiting', check => setStatus('Waiting for host approval · ' + check))
+    function offline(message) {
+      epoch++
+      setStatus(message)
+      setPeople([])
+      setEdits({})
+      setSharing(null)
+      setThinking(false)
+    }
+    socket.on('team-reconnecting', () => offline('Reconnecting'))
+    socket.on('team-ended', reason => { offline('Session ended'); setError(reason) })
+    socket.on('live-edit', edit => setEdits(old => {
+      const next = { ...old }
+      if (edit.fileId) next[edit.peer] = edit
+      else delete next[edit.peer]
+      return next
+    }))
+    socket.on(workspace.invite ? 'team-ready' : 'connect', async info => {
+      if (workspace.invite) setGuest(info)
+      const attempt = ++epoch
       try {
-        const snapshot = await socket.timeout(8000).emitWithAck('snapshot', {})
-        if (!socket.connected) return
+        const snapshot = await socket.timeout(17000).emitWithAck('snapshot', {})
+        if (!socket.connected || epoch !== attempt) return
         if (snapshot.error) throw new Error(snapshot.error)
         updateProject(snapshot)
         setMessages(prev => mergeMessages(snapshot.messages, prev.filter(m =>
@@ -51,12 +76,10 @@ export function useWorkspace(workspace) {
         setConnection(socket)
         setStatus('Live')
         setError('')
-      } catch (e) { if (socket.connected) setError(e.message + ' Reload to try again.') }
+      } catch (e) { if (socket.connected && epoch === attempt) setError(e.message + ' Reopen the workspace to try again.') }
     })
     socket.on('disconnect', () => {
-      setStatus(socket.active ? 'Reconnecting' : 'Signed out')
-      setPeople([])
-      setThinking(false)
+      offline(socket.active ? 'Reconnecting' : 'Signed out')
     })
     socket.on('connect_error', e => {
       setStatus(socket.active ? 'Reconnecting' : 'Disconnected')
@@ -81,6 +104,6 @@ export function useWorkspace(workspace) {
       return response
     } catch (e) { report(e.message); return null }
   }
-  return { status, error, setError, people, project, connection, messages, layout, setLayout, settings,
+  return { status, error, setError, people, project, connection, messages, layout, setLayout, settings, sharing, guest, edits,
     thinking, lines, clear: () => setLines([]), send }
 }

@@ -62,11 +62,11 @@ export function Explorer({ model, owner, onPick }) {
           {folder ? closed ? <><ChevronRight/><Folder/></> : <><ChevronDown/><FolderOpen/></> : <FileIcon path={path}/>}
           <span>{term ? path : basename(path)}</span>{drafts[id] && <i className="dot"/>}
         </button>
-        <div className="treeTools">
+        {!model.viewer && <div className="treeTools">
           {folder && <Action ask={ask} action="file" item={item}><FilePlus2/></Action>}
           <Action ask={ask} action="move" item={item}><Pencil/></Action>
-          <Action ask={ask} action="archive" item={item}><Archive/></Action>
-        </div>
+          {!model.guest && <Action ask={ask} action="archive" item={item}><Archive/></Action>}
+        </div>}
       </div>
       {folder && !closed && !term && branch(path + '/', level + 1)}
     </div>
@@ -80,18 +80,18 @@ export function Explorer({ model, owner, onPick }) {
     || (drafts[e.id]?.code ?? e.code)?.toLowerCase().includes(term))
   return <aside className="explorer" aria-label="Project files">
     <div className="treeHead"><strong>Explorer</strong><div className="spacer"/>
-      <Action ask={ask} action="file"><FilePlus2/></Action>
+      {!model.viewer && <><Action ask={ask} action="file"><FilePlus2/></Action>
       <Action ask={ask} action="folder"><FolderPlus/></Action>
-      <Action ask={ask} action="export"><Download/></Action>
+      <Action ask={ask} action="export"><Download/></Action></>}
     </div>
     <label className="treeSearch"><Search/><input type="search" aria-label="Search project" placeholder="Search files and code"
       value={query} onChange={e => setQuery(e.target.value)}/></label>
     <div className="tree">
       {term ? results.length ? results.map(e => row(e)) : <p>No matching files</p> : branch('', 0)}
     </div>
-    <button className="archiveLink" aria-expanded={archived} onClick={() => setArchived(!archived)}>
+    {!model.guest && <button className="archiveLink" aria-expanded={archived} onClick={() => setArchived(!archived)}>
       <Archive/> Archive · {trash.size}<div className="spacer"/>{archived ? <ChevronDown/> : <ChevronRight/>}
-    </button>
+    </button>}
     {archived && <div className="archived">
       {!trash.size && <p>Archive is empty</p>}
       {[...trash.values()].map(item => <div className="treeRow" key={item.archive}>

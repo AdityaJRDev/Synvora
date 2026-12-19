@@ -63,10 +63,10 @@ A free connection route must be tested on **two different home networks** as wel
 
 | Current evidence | Remaining gap |
 | --- | --- |
-| A React canvas with CodeMirror, chat and console in Windows and browser clients. The Express and Socket.IO hub verifies sessions and membership on join | Loopback only. Both multi-window and two-browser tests run on one host |
+| Separate private TLS listener with host approval, per-session roles, opt-in typing, chat, shared output and revision-aware saves | Two services tested on one machine. Physical campus and cross-home pilots remain open. See [team guide](TEAMS.md) |
 | SQLite migration, optional MongoDB, per-file revisions, project tree, tabs, archive, restore, Synvora copies and ZIP export | Durable draft recovery, historical snapshots, binary assets and broader import formats remain open |
 | QuickJS runs standalone scripts. Website preview supports local pages, styles, modules, browser errors, responsive widths and stop/restart | Review preview isolation independently and test resource limits on low-memory devices. The optional Docker shell and editor do not share one project snapshot |
-| Local accounts, owner adds an existing email, sessions end on logout or restart | Email ownership is unverified. Registration is open. No member removal, viewer role or invitation lifecycle |
+| Local accounts and temporary remote guests. Guest invites expire and hosts can remove viewers and editors | Local email ownership is unverified. Local registration is open and persistent local members still lack a removal UI |
 | Backend tests, Playwright browser and desktop checks, Windows installer, library backups and restore as a copy | Clean-PC installation and upgrade, real-device collaboration, independent permission review and public release remain open |
 
 ## Delivery order

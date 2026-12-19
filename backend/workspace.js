@@ -1,5 +1,6 @@
 const { docker, javascript } = require('./runner');
-const { readProject, editProject, ProjectError } = require('./project');
+const { readProject, editProject, checkCode, ProjectError } = require('./project');
+const { hostControls, joinTeam } = require('./team');
 
 function script(project, id) {
   return project.entries.find(item => !item.folder && !item.archive &&
@@ -34,33 +35,60 @@ async function assistant(model, question, code) {
   }
 }
 
-function registerWorkspace({ io, auth, db, newId, useDocker, model, issuePreview }) {
+function registerWorkspace({ io, auth, db, newId, useDocker, model, issuePreview, teamLoopback }) {
   const running = new Set();
   const thinking = new Set();
+  const rooms = new Map();
+  const sharing = new Set();
   io.use(async (socket, next) => {
     try {
       const session = auth.get(socket.request);
+      if (session && socket.handshake.auth?.invite) {
+        socket.join('session:' + session.key);
+        socket.data = { joining: true };
+        return next();
+      }
       const id = socket.handshake.auth?.workspace;
       if (!session || typeof id !== 'string' || !/^[a-f0-9]{24}$/.test(id)) return next(new Error('Access denied'));
       const w = await db.workspace(id);
       if (!w || (w.tenantId !== session.user.id && !w.members.includes(session.user.id))
           || !auth.get(socket.request)) return next(new Error('Access denied'));
-      socket.data = { id, user: session.user };
+      socket.data = { id, user: session.user, owner: w.tenantId === session.user.id, name: w.name };
       socket.join('session:' + session.key);
       next();
     } catch { next(new Error('Workspace unavailable')); }
   });
 
   io.on('connection', socket => {
-    const { user, id } = socket.data;
-    socket.join(id);
-    const room = io.to(id);
+    if (socket.data.joining) return joinTeam(socket, issuePreview, teamLoopback);
+    attach(socket);
+    if (socket.data.owner) hostControls(socket, attach, teamLoopback, sharing);
+  });
+
+  function attach(socket) {
+    const { user, id, role } = socket.data;
+    const clients = rooms.get(id) || new Set();
+    rooms.set(id, clients);
+    clients.add(socket);
+    function visible(data, guest) {
+      if (!guest || !data?.project) return data;
+      return { ...data, project: { ...data.project, entries: data.project.entries.filter(e => !e.archive) } };
+    }
+    const room = { emit(event, data, except) {
+      for (const peer of clients) {
+        if (peer !== except) peer.emit(event, visible(data, peer.data.role));
+      }
+    } };
     function presence() {
-      const clients = io.sockets.adapter.rooms.get(id) || [];
-      room.emit('presence', [...new Set([...clients].map(key => io.sockets.sockets.get(key)?.data.user.email).filter(Boolean))]);
+      room.emit('presence', [...new Set([...clients].map(peer => peer.data.user.email))]);
     }
     presence();
-    socket.on('disconnect', presence);
+    socket.on('disconnect', () => {
+      clients.delete(socket);
+      room.emit('live-edit', { peer: socket.id });
+      if (!clients.size) rooms.delete(id);
+      presence();
+    });
     let count = 0;
     let since = Date.now();
     function on(event, handler) {
@@ -68,20 +96,33 @@ function registerWorkspace({ io, auth, db, newId, useDocker, model, issuePreview
         const ack = typeof callback === 'function' ? callback : () => {};
         if (Date.now() - since > 10000) { count = 0; since = Date.now(); }
         if (++count > 120) return ack({ error: 'Slow down for a few seconds.' });
-        try { ack(await handler(payload ?? {}) || {}); }
+        if (!socket.connected) return;
+        if (role && event === 'tile-moved') return ack({ error: 'Only local members can rearrange tiles.' });
+        if (role === 'viewer' && !['snapshot', 'chat-message'].includes(event))
+          return ack({ error: 'Viewer access is read-only.' });
+        try { ack(visible(await handler(payload ?? {}) || {}, role)); }
         catch (error) {
           console.error(event, error.message);
           ack({ error: 'Workspace operation failed.' });
         }
       });
     }
-    on('preview-session', issuePreview);
+    if (!role) on('preview-session', issuePreview);
+    on('live-edit', ({ fileId, revision, code }) => {
+      const edit = { peer: socket.id, sender: user.email };
+      if (fileId !== undefined) {
+        if (typeof fileId !== 'string' || fileId.length > 40 || !Number.isSafeInteger(revision)) return;
+        try { checkCode(code); } catch { return { error: 'Invalid live edit.' }; }
+        Object.assign(edit, { fileId, revision, code });
+      }
+      room.emit('live-edit', edit, socket);
+    });
     on('snapshot', async () => {
       const workspace = await db.workspace(id);
       const project = readProject(workspace);
       const main = script(project);
       return { project, code: main?.code, revision: main?.revision, layout: workspace.layout,
-        messages: await db.messages(id), model: Boolean(model), useDocker };
+        messages: await db.messages(id), model: !role && Boolean(model), useDocker: !role && useDocker };
     });
     on('tile-moved', async ({ tile, x, y }) => {
       if (!['editor', 'console', 'chat'].includes(tile) ||
@@ -90,9 +131,11 @@ function registerWorkspace({ io, auth, db, newId, useDocker, model, issuePreview
       room.emit('tile-moved', { tile, x, y });
     });
     async function change(op) {
+      if (role && !['save', 'create', 'move'].includes(op.action)) return { error: 'Ask the host to manage the archive.' };
       // Reapply independent file saves after a concurrent commit. Never rebase a tree edit.
       for (let attempt = 0; attempt < 5; attempt++) {
         const w = await db.workspace(id);
+        if (!socket.connected) return;
         const current = readProject(w);
         if (op.action === 'save') {
           const file = script(current, op.id);
@@ -105,7 +148,7 @@ function registerWorkspace({ io, auth, db, newId, useDocker, model, issuePreview
           const result = editProject(current, op, w.tenantId === user.id);
           if (!await db.saveProject(id, w.project, result.project)) continue;
           const file = script(result.project, op.id);
-          socket.to(id).emit('saved', { project: result.project });
+          room.emit('saved', { project: result.project }, socket);
           return { ...result, revision: file?.revision };
         } catch (err) {
           if (err instanceof ProjectError) return { error: err.message };
@@ -124,6 +167,7 @@ function registerWorkspace({ io, auth, db, newId, useDocker, model, issuePreview
     on('chat-message', async ({ text }) => {
       if (typeof text !== 'string' || !text.trim() || text.length > 2000) return { error: 'Enter 1–2000 characters.' };
       const message = text.trim();
+      if (role && /^@agent(\s|$)/i.test(message)) return { error: 'Only local members can use the agent.' };
       await post(user.email, message);
       if (!/^@agent(\s|$)/i.test(message)) return;
       if (thinking.has(id) || thinking.size >= 2) return { error: 'Assistant is busy. Try again soon.' };
@@ -139,20 +183,22 @@ function registerWorkspace({ io, auth, db, newId, useDocker, model, issuePreview
       }
     });
     on('execute', async ({ command, revision, fileId }) => {
+      if (role && command !== 'run') return { error: 'Guests can only run saved scripts.' };
       if (typeof command !== 'string' || !command.trim() || command.length > 4000) return { error: 'Invalid command.' };
       if (running.has(id) || running.size >= 4) return { error: 'Runner is busy. Try again shortly.' };
       running.add(id);
       try {
         const run = command.trim() === 'run';
         const file = run && script(readProject(await db.workspace(id)), fileId);
+        if (!socket.connected) return;
         if (run && (!file || revision !== file.revision || !/\.js$/i.test(file.path)))
           return { error: 'Open a saved JavaScript file and review it before running.' };
         const source = file ? file.code : command;
         room.emit('command', { sender: user.email, command: file ? 'run ' + file.path + ' · v' + revision : command });
-        const result = useDocker ? await docker(id, file ? 'node' : 'bash', source) : await javascript(source, !file);
+        const result = useDocker && !role ? await docker(id, file ? 'node' : 'bash', source) : await javascript(source, !file);
         room.emit('output', result);
       } finally { running.delete(id); }
     });
-  });
+  }
 }
 module.exports = { registerWorkspace };

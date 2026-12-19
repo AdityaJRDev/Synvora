@@ -1,0 +1,65 @@
+# Synvora 0.5 · Pair two computers for ₹0
+
+Use the same beta on both computers. Each person opens their own Synvora installation. Windows users can choose **Continue on this device**. Browser users [run Synvora locally](../README.md#run-the-browser-version-for-0) on their own computer and open their own loopback URL. You do not need to share a login, database, desktop credentials or the web server address.
+
+The host's computer holds the saved project. Keep it powered on and awake with the workspace open. There is no hosted Synvora account, subscription, paid API or cloud database. You need existing devices and a permitted network path between them.
+
+## Choose a route
+
+**On campus Wi-Fi** connect both machines to a network that permits direct connections. The host chooses the Wi-Fi adapter in Share. Ethernet works if the network routes traffic between the two devices. Some campuses block device-to-device communication even on the same Wi-Fi. Ask campus IT about an approved private network if the direct route is blocked.
+
+**From different homes** use an existing private VPN that allows the guest to reach the host. If eligible for personal use, [Tailscale Personal](https://tailscale.com/pricing) is a ₹0 option for up to six users. Synvora allows one host plus four guests. Schools and commercial teams should check eligibility or use an existing authorized network at no extra cost. Avoid paid trials. If no free route is available, cross-home live sessions will need to wait.
+
+1. Both people [install Tailscale](https://tailscale.com/download) and sign in with separate accounts. Skip this step if using an approved VPN already.
+2. On separate personal networks, the host can [share just the host machine](https://tailscale.com/docs/features/sharing) with the guest. Use a single-use invitation. The guest accepts it. If you already share a private network with permission to reach this host, skip the machine invitation.
+3. Review network permissions first. VPN access can make other services reachable too. Restrict access to the intended host and Synvora TCP port using your network's access controls. The current port appears after starting a session. Do not enable an exit node, public tunnel or router port forwarding.
+4. In Synvora choose the host's **VPN adapter** (usually a Tailscale 100.x address) instead of the home Wi-Fi adapter. Create a separate Synvora invite below. Stop sharing and revoke temporary VPN access when finished.
+
+Synvora offers local IPv4 addresses in 10/8, 172.16/12, 192.168/16 and 100.64/10. Choose an adapter you recognize. A private address alone cannot establish that a network is trusted. There is no automatic firewall configuration.
+
+## Host and join
+
+1. The owner opens a workspace and selects **Share → Network → Start sharing**. **Invite** is for persistent local accounts on the same server.
+2. Choose **Viewer** for a demonstration or **Editor** for a coding partner. Click **Create invite → Copy invite**. Send the entire code privately to one person. If clipboard access is unavailable, select the code and press Ctrl+C.
+3. On the other computer choose **Join team** on the dashboard. Enter a display name, paste the code, check the host address and choose **Request access**. Only accept invites from a trusted host.
+4. Ask the guest to read their six digits to you. Compare them with the request in the sharing panel and choose **Approve** only if they match. A name alone proves nothing. If the panel is closed, click **1 waiting**. Each code can be used once within 10 minutes. Pending requests expire in two minutes.
+5. Close the panel to work. Create a new code for each additional guest. Use **Sharing → Remove** to revoke one guest or **Stop sharing** to disconnect everyone. Leaving the host workspace, signing out or reaching eight hours ends sharing. Guests leave via the back arrow.
+
+## Work together
+
+![A host watching a teammate's unsaved changes in the editor](team-watch.png)
+
+| Task | Viewer | Editor | Host |
+| --- | --- | --- | --- |
+| See active files, member names, recent chat and live console output | Yes | Yes | Yes |
+| Chat, watch shared typing and open a private website preview | Yes | Yes | Yes |
+| Share typing, create, move, edit, save and export files | No | Yes | Yes |
+| Run saved standalone JavaScript | No | QuickJS | Yes |
+| Manage guest access and archived files | No | No | Yes |
+
+A viewer can copy visible text. Shared messages and saves persist in the host library. Past console output is not replayed. Guests cannot control the host's desktop, shell, AI or workspace layout. Check [security limits](../SECURITY.md) before sharing.
+
+- **Try it** with Campus events. One person edits main.js while another changes styles/site.css. Each presses Ctrl+S. Changes arrive in the other person's editor. Open **Preview** on each device separately. Review incoming changes before reloading a running site.
+- **Watch live** by enabling **Share typing** on the writer's device. The current unsaved file is visible to participants while sharing is on. A teammate can choose **Watch live** to follow the text read-only. **Stop watching** returns to their own draft. To stop broadcasting click **Typing shared**. Only saved versions persist.
+- **Conflicts** are handled per file. Simultaneous edits to one file do not automatically merge. If a newer save arrives, use **Save a copy**, **Load theirs** or deliberately replace it after review.
+- **Recovery** after a brief network drop is automatic while the guest window stays open. The host holds the guest slot for up to 90 seconds. The guest retries up to ten times. Copy or export important drafts before leaving, refreshing, closing or requesting a fresh code. Revocation cannot recall existing copies.
+
+## If it won't connect
+
+| What you see | What to check |
+| --- | --- |
+| No private IPv4 address | Join the permitted Wi-Fi or VPN, then reopen Share. IPv6-only networks are unsupported. |
+| Cannot reach or verify host | Check that sharing is still active, the adapter matches the route, both clocks are correct and the network allows the displayed TCP port. Ask IT about isolation or firewall rules. Keep the firewall enabled. |
+| Invalid or expired invite | Copy the entire fresh code, including the beginning and end. Codes stop working after use, cancellation or stopping the host. |
+| Host address changes or laptop sleeps | Reconnect the network. If the session cannot resume, export drafts, restart sharing and issue fresh codes. |
+| No working private route | Exchange a reviewed project copy from Explorer for offline work. This does not sync changes. |
+
+## Pilot checklist
+
+The automated tests pair independent local services over encrypted loopback and exercise guest roles. Before declaring cross-network support verified, repeat the following on two actual computers on campus and again from two different homes.
+
+- Record app versions, OS, route, setup time and any cost. Keep invites and network identifiers out of public reports.
+- Confirm the numbers match. Decline one request, then admit a viewer and an editor with new codes.
+- Save different files, test a conflicting save, watch live typing, chat, run a script and preview the site independently.
+- Interrupt the guest connection briefly, save a change on the host and verify recovery. Remove a guest and check that they receive no further updates.
+- Stop sharing. Confirm the host can reopen its saved project and an old invite fails. Record blocked routes and recovery steps.

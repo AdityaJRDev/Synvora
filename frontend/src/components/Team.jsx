@@ -1,0 +1,115 @@
+import { useEffect, useRef, useState } from 'react'
+import { Check, Copy, Network, Radio, Users, X } from 'lucide-react'
+import './Team.css'
+
+function Panel({ title, close, children }) {
+  const ref = useRef(null)
+  useEffect(() => { ref.current.showModal() }, [])
+  return <dialog className="teamPanel" ref={ref} onCancel={close} aria-label={title}>
+    <div className="row"><div className="eyebrow"><Network/> PRIVATE SESSION</div>
+      <button onClick={close} title="Close"><X/></button></div>
+    <h2>{title}</h2>
+    {children}
+  </dialog>
+}
+
+export function JoinTeam({ close, open }) {
+  const [code, setCode] = useState('')
+  const [name, setName] = useState('')
+  const [error, setError] = useState('')
+  const [version, address, port] = code.trim().split('~')
+  const valid = version === 'synvora5' && /^[\d.]{7,15}$/.test(address) && /^\d{4,5}$/.test(port)
+  function join(e) {
+    e.preventDefault()
+    if (!valid) return setError('Paste the full Synvora invite code.')
+    if (!/^[\p{L}\p{M}\p{N} ._-]{1,32}$/u.test(name.trim())) return setError('Use letters, numbers, spaces, dots, dashes or underscores.')
+    open({ name: 'Team session', displayName: name.trim(), invite: code.trim() })
+  }
+  return <Panel title="Join team" close={close}>
+    <form className="stack" onSubmit={join}>
+      <p>Connect to the same Wi-Fi or private VPN. Only use a code sent privately by a host you trust.</p>
+      <label>Display name<input required maxLength="32" value={name} placeholder="How teammates will see you" onChange={e => setName(e.target.value)}/></label>
+      <label>Invite code<textarea required rows="3" maxLength="2500" autoComplete="off" spellCheck="false"
+        placeholder="Paste your one-time code" value={code} onChange={e => setCode(e.target.value)}/></label>
+      {valid && <p className="teamAddress">Host · {address}:{port}</p>}
+      <p>The host stores your saves and messages. Leaving or reloading requires a new invite.</p>
+      {error && <p role="alert">{error}</p>}
+      <button className="primary" disabled={!name.trim() || !code.trim()}><Users/> Request access</button>
+    </form>
+  </Panel>
+}
+
+export function ShareTeam({ state, close, code, setCode }) {
+  const { sharing, connection } = state
+  const [networks, setNetworks] = useState(null)
+  const [address, setAddress] = useState('')
+  const [role, setRole] = useState('viewer')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+  const field = useRef(null)
+  useEffect(() => {
+    if (!connection) return
+    connection.timeout(5000).emitWithAck('share-control', { action: 'options' }).then(result => {
+      setNetworks(result.networks)
+      setAddress(result.networks[0]?.address || '')
+    }).catch(() => setError('Cannot load available networks. Reopen Share.'))
+  }, [connection])
+  async function act(action, id) {
+    setBusy(true)
+    setError('')
+    setNotice('')
+    const result = await state.send('share-control', { action, id, role, address }, setError)
+    if (result?.invitation) setCode(result.invitation)
+    if (result && action === 'stop') { setCode(''); close() }
+    setBusy(false)
+  }
+  async function copy() {
+    field.current.select()
+    try {
+      await navigator.clipboard.writeText(code)
+      setNotice('Copied. Send the code privately to one teammate.')
+    } catch { setNotice('Code selected. Press Ctrl+C to copy.') }
+  }
+  return <Panel title={sharing ? 'Manage team' : 'Share workspace'} close={close}>
+    <div className="stack">
+      {!sharing ? <>
+        <p>On campus, choose the Wi-Fi adapter. From home, connect both devices to a private VPN first, then choose its adapter.</p>
+        {networks?.length === 0 ? <p role="alert">No private IPv4 address found. Connect to Wi-Fi or a private VPN and reopen Share.</p> :
+          <label>Network<select value={address} onChange={e => setAddress(e.target.value)}>
+            {networks?.map(n => <option key={n.address} value={n.address}>{n.label} · {n.address}</option>)}
+          </select></label>}
+        <p>Up to four approved guests can read active files, chat history, member names and shared console output. Keep this window open. Sharing ends after 8 hours or when you leave.</p>
+        <button className="primary" disabled={!address || busy} onClick={() => act('start')}><Radio/> Start sharing</button>
+      </> : <>
+        <div className="row"><span className="teamAddress">{sharing.address}:{sharing.port}</span>
+          <button className="stopTeam" disabled={busy} onClick={() => act('stop')}>Stop sharing</button></div>
+        {sharing.guests.length > 0 && <section className="guestList">
+          <h3>Guests · {sharing.guests.length}/4</h3>
+          {sharing.guests.map(g => <div key={g.id} className="row">
+            <div><strong>{g.name}</strong><p>{g.role} · {g.check || g.status}</p></div>
+            <div className="spacer"/>
+            {g.status === 'pending' && <button className="primary" disabled={busy} onClick={() => act('approve', g.id)}><Check/>Approve</button>}
+            <button disabled={busy} onClick={() => act('remove', g.id)}>{g.status === 'pending' ? 'Decline' : 'Remove'}</button>
+          </div>)}
+          {sharing.guests.some(g => g.status === 'pending') && <p>Ask your teammate to read out their six digits. Approve only if the numbers match.</p>}
+        </section>}
+        {sharing.expires && code ? <>
+          <label>One-time {sharing.role} invite · expires at {new Date(sharing.expires).toLocaleTimeString()}
+            <textarea ref={field} rows="2" readOnly value={code} onFocus={e => e.target.select()}/></label>
+          <div className="row"><button onClick={() => act('cancel')}>Cancel invite</button>
+            <button className="primary" onClick={copy}><Copy/>Copy invite</button></div>
+          <p role="status">{notice || 'Ask your teammate to choose Join team in Synvora and paste the code.'}</p>
+        </> : sharing.guests.length < 4 && <>
+          <label>Guest role<select value={role} onChange={e => setRole(e.target.value)}>
+            <option value="viewer">Viewer · read and chat</option>
+            <option value="editor">Editor · create, edit and run saved JavaScript</option>
+          </select></label>
+          <button className="primary" disabled={busy} onClick={() => act('invite')}><Users/> Create invite</button>
+          <p>Each code works once for 10 minutes. You approve each request here. Close this panel to keep working.</p>
+        </>}
+      </>}
+      {error && <p role="alert">{error}</p>}
+    </div>
+  </Panel>
+}

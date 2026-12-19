@@ -42,6 +42,8 @@ flowchart LR
 
 ## Connectivity
 
+**0.5 beta implementation.** Each participant uses their own Synvora installation. The main HTTP app remains on loopback, including for browser users. A dedicated temporary Socket.IO endpoint accepts encrypted WebSockets on the owner's chosen private interface. The guest's local service verifies the host certificate against the invitation. This also works over a permitted private VPN without requiring a separate HTTPS server. See [pairing and pilot checks](TEAMS.md). Direct browser-only guest access and physical network trials remain future work.
+
 An invitation grants permission to request access. It cannot make two unreachable computers communicate. Make the connection test a separate UI step from sign-in and authorization.
 
 | Route | Proposed implementation | Required evidence |

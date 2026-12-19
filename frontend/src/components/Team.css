@@ -1,0 +1,27 @@
+.homeTitle { flex-wrap: wrap; gap: 16px; margin-bottom: 10px }
+.homeTitle button, .workspace header .hosting, .typing[aria-pressed=true] { background: #28351e; color: var(--accent); border-color: #475936 }
+.teamPanel { width: min(470px,95vw); max-height: 90dvh; color: #f4f5f7 }
+.teamPanel h2 { margin: 10px 0 18px }
+.teamPanel .stack { gap: 16px; font-size: 14px; grid-template-columns: minmax(0, 1fr) }
+.teamPanel select,.teamPanel textarea { width: 100%; padding: 12px; border: 1px solid #40444d; background: #101114; color: white; border-radius: 9px; font: inherit }
+.teamPanel textarea { font: 13px/1.55 var(--mono); resize: vertical; word-break: break-all }
+.teamPanel .teamAddress { color: var(--accent); font: 13px var(--mono) }
+.guestList { display: grid; gap: 12px; border-block: 1px solid var(--border); padding: 16px 0 }
+.guestList .row { flex-wrap: wrap; gap: 6px }
+.guestList strong { overflow-wrap: anywhere }
+.guestList p { font-size: 13px }
+.teamPanel .stopTeam { color: #ffb6a9 }
+.watchBar { background: #233320; padding: 6px 12px; gap: 8px; display: flex; align-items: center; color: var(--accent); font-size: 13px }
+.watchBar span { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; flex: 1 }
+.watchBar button { padding: 5px 9px; font-size: 12px }
+.guestRole { color: var(--accent); text-transform: capitalize; font-size: 13px }
+@media(max-width:1100px) {
+  .workspace header { gap: 6px }
+  .workspace header .people .avatar, .workspace header img { display: none }
+  .workspace header button { padding: 7px }
+}
+@media(max-width:650px) {
+  .workspace header { overflow-x: auto }
+  .workspace header .status { white-space: nowrap }
+  .workspace header .project { display: none }
+}

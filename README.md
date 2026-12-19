@@ -2,11 +2,20 @@
 
 *A new space to build together.*
 
-A local workspace for students and small teams. Edit a website across multiple files, run standalone JavaScript and share saved changes, console output and chat with trusted teammates on the same computer.
+A workspace for students and small teams. Edit a website across multiple files, run standalone JavaScript and collaborate with trusted teammates across computers.
 
-**0.4.0-beta.2 · Live website preview for Windows and browser · ISC**
+**0.5.0-beta.1 · Private team sessions for Windows and local browser installations · ISC**
 
 ![Editing the Campus events website beside its live preview in Synvora](docs/preview.png)
+
+## Pair two computers
+
+1. Run this version on both devices. Connect to the same Wi-Fi with peer access, or use an approved private VPN between homes.
+2. The owner opens a project and chooses **Share → Network → Start sharing**. Choose **Editor** or **Viewer**, create a one-time invite and send it privately.
+3. The teammate selects **Join team** on their own dashboard and pastes the code. Compare the six digits before the owner selects **Approve**.
+4. Chat, run saved JavaScript, or choose **Share typing** and **Watch live**. Save to sync files. Select **Sharing → Stop sharing** when finished.
+
+Read the [₹0 network setup, permissions and troubleshooting guide](docs/TEAMS.md). The beta has been exercised with separate services on one computer. Physical campus and cross-home trials remain open.
 
 ## Try a website
 
@@ -22,7 +31,7 @@ The Windows x64 build includes the app, local server, SQLite and JavaScript runn
 2. Choose **Continue on this device** and open **Quiz scorer**. Click **Run** to see your score. You can also import a copy of a UTF-8 `.js` file.
 3. Use **Libraries** to back up your work or import your existing browser library as a separate copy. Use **New window** for another local session.
 
-Desktop and browser installations have separate data by default. The desktop app supports local sessions on one PC. Campus and internet sharing are still planned. See the [desktop guide](docs/DESKTOP.md) for backup, recovery, installation and testing.
+Desktop and browser installations have separate data by default. Shared saves go to the host's library. See the [desktop guide](docs/DESKTOP.md) for backup, recovery, installation and testing.
 
 ## Run the browser version for ₹0
 
@@ -60,7 +69,7 @@ See [local integrations](docs/LOCAL.md) for a local model, Python bot, MongoDB o
 
 ## Project status
 
-This preview is for trusted people on a local machine. Browser server registration is open to anyone who can reach that server. Email addresses are unverified identifiers. Members can change and execute code. Do not expose this server to the public internet. See [security and limitations](SECURITY.md).
+This preview is for trusted teammates. The browser app and registration stay on loopback. Local email addresses and guest names are unverified identifiers. Keep both the local service and private team port off the public internet. See [security and limitations](SECURITY.md).
 
 - [Product plan and Windows-first roadmap](docs/ROADMAP.md)
 - [Desktop architecture, team connections and engineering backlog](docs/BUILD-PLAN.md)

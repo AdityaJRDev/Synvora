@@ -28,7 +28,7 @@ function emailOf(body) {
   return email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email : null;
 }
 
-function createHub({ db, port = 5000, origin, useDocker = false, model, desktopKey }) {
+function createHub({ db, port = 5000, origin, useDocker = false, model, desktopKey, teamLoopback = false }) {
   const app = express();
   const server = http.createServer(app);
   const origins = origin ? [new URL(origin).origin] :
@@ -159,7 +159,7 @@ function createHub({ db, port = 5000, origin, useDocker = false, model, desktopK
     if (status >= 500) console.error(err.message);
     res.status(status).json({ error: status >= 500 ? 'Server error.' : 'Invalid request.' });
   });
-  registerWorkspace({ io, auth, db, newId, useDocker, model, issuePreview });
+  registerWorkspace({ io, auth, db, newId, useDocker, model, issuePreview, teamLoopback });
   return {
     server,
     async close() {

@@ -13,7 +13,8 @@ env/
 
 # Environment Variables
 .env
-.env.local
+.env.*
+!.env.example
 
 # Docker & Workspace Data
 shared-sandbox/
@@ -21,6 +22,10 @@ backend/data/
 frontend/playwright-report/
 frontend/test-results/
 *.sqlite*
+*.db
+*.db-journal
+*.db-shm
+*.db-wal
 
 # Local desktop builds
 /release/

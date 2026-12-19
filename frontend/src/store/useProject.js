@@ -1,6 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
-export function useProject({ project, send, setError }) {
+export function useProject({ project, send, setError, guest, edits, sharing, connection, status }) {
+  const viewer = guest?.role === 'viewer'
+  const [broadcastSession, setBroadcastSession] = useState(null)
+  const session = guest?.user?.id || sharing?.session
+  const broadcast = Boolean(session && broadcastSession === session)
+  const setBroadcast = enabled => setBroadcastSession(enabled ? session : null)
   const [selected, select] = useState(null)
   const [opened, setOpened] = useState([])
   const [drafts, setDrafts] = useState({})
@@ -17,6 +22,30 @@ export function useProject({ project, send, setError }) {
   const dirty = draftIds.length > 0
   const conflict = draft && (file.missing || (draft.revision !== file.revision && draft.code !== file.code))
   const runnable = file && !file.missing && /\.js$/i.test(file.path)
+  const live = status === 'Live' && Boolean(guest || sharing)
+  const streams = Object.values(edits).filter(edit =>
+    files.some(f => f.id === edit.fileId && f.revision === edit.revision))
+  const liveDraft = broadcast && live && !viewer && !conflict ? draft : null
+  const activeId = file?.id
+  const latest = useRef(null)
+  useEffect(() => { latest.current = liveDraft }, [liveDraft])
+  const streaming = Boolean(liveDraft)
+  useEffect(() => {
+    if (!streaming || !connection) return
+    let sent
+    const timer = setInterval(() => {
+      const current = latest.current
+      if (connection.connected && current && sent !== current) {
+        sent = current
+        connection.timeout(16000).emit('live-edit',
+          { fileId: activeId, code: current.code, revision: current.revision }, () => {})
+      }
+    }, 200)
+    return () => {
+      clearInterval(timer)
+      if (connection.connected) connection.timeout(16000).emit('live-edit', {}, () => {})
+    }
+  }, [connection, streaming, activeId])
 
   useEffect(() => {
     if (!dirty) return
@@ -40,11 +69,12 @@ export function useProject({ project, send, setError }) {
     if (file.id === id) select(rest.at(-1))
   }
   function change(code) {
+    if (viewer) return
     setDrafts(old => ({ ...old, [file.id]: code === file.code && !file.missing ? undefined :
       { code, path: file.path, revision: old[file.id]?.revision ?? file.revision } }))
   }
   async function save(run = false, replace = false) {
-    if (!file || busy || (conflict && !replace) || file.missing) return
+    if (viewer || !file || busy || (conflict && !replace) || file.missing) return
     if (run && !runnable) return setError('Select a standalone JavaScript file to run in the console.')
     setBusy(true)
     try {
@@ -81,6 +111,7 @@ export function useProject({ project, send, setError }) {
     } finally { setBusy(false) }
   }
 
-  return { entries, tabs, file, drafts, draft, dirty, busy, conflict, runnable,
+  return { entries, tabs, file, drafts, draft, dirty, busy, conflict, runnable, viewer, guest,
+    live, broadcast, setBroadcast, streams,
     change, save, discard, open, close, ask, commit, dialog, dismiss: () => setDialog(null) }
 }

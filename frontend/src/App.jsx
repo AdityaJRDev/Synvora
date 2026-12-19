@@ -4,6 +4,7 @@ import { api } from './store/useStore'
 import { LibraryButton, NewWindow, Welcome } from './components/Desktop'
 import { FileUp, Braces, ListChecks, ChartColumn, CalendarDays, FolderOpen } from 'lucide-react'
 import { campus } from './campus'
+import { JoinTeam } from './components/Team'
 
 const templates = [
   { ...campus, icon: <CalendarDays/> },
@@ -98,6 +99,7 @@ function Auth({ onLogin }) {
 }
 
 function Dashboard({ user, onOpen, logout }) {
+  const [joining, setJoining] = useState(false)
   const picker = useRef(null)
   const projectPicker = useRef(null)
   const [rooms, setRooms] = useState(null)
@@ -138,7 +140,8 @@ function Dashboard({ user, onOpen, logout }) {
       <button onClick={logout} title="Sign out"><LogOut/> Sign out</button></header>
     <main>
       <div className="eyebrow"><Layers/> SYNVORA HOME</div>
-      <h1>Workspaces</h1>
+      <div className="row homeTitle"><h1>Workspaces</h1><button onClick={() => setJoining(true)}><MessageSquare/> Join team</button></div>
+      {joining && <JoinTeam close={() => setJoining(false)} open={onOpen}/>}
       <p>Start with a script, explore a sample website or import a project copy.</p>
       <form className="create" onSubmit={e => { e.preventDefault(); create({ name }) }}>
         <input aria-label="Workspace name" placeholder="Workspace name" maxLength="60" required value={name} onChange={e => setName(e.target.value)} />
@@ -173,7 +176,7 @@ export default function App() {
     }).catch(e => e.status === 401 ? setUser(null) : setError('Cannot reach Synvora. Check the server and reload.'))
   }, [])
   function open(w) {
-    history.replaceState(null, '', w ? '#' + w._id : '/')
+    history.replaceState(null, '', w?._id ? '#' + w._id : '/')
     setRoom(w)
   }
   async function logout() {

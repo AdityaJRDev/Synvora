@@ -11,6 +11,10 @@ const languages = { js: [javascript()], html: [html()], css: [css()], json: [jav
 
 export function Editor({ model, reportError, jump }) {
   const { file, draft, save, change, conflict, discard, busy, runnable, ask } = model
+  const [watch, setWatch] = useState(null)
+  const watching = model.streams.find(edit => edit.peer === watch && edit.fileId === file.id)
+  const stream = watching || model.streams.find(edit => edit.fileId === file.id) || model.streams[0]
+  const path = model.entries.find(e => e.id === stream?.fileId)?.path
   const code = draft?.code ?? file.code
   const name = file.path.split('/').at(-1)
   const editor = useRef(null)
@@ -44,14 +48,27 @@ export function Editor({ model, reportError, jump }) {
     if ((e.metaKey || e.ctrlKey) && ['s', 'Enter'].includes(e.key)) {
       e.preventDefault()
       e.stopPropagation()
-      save(e.key === 'Enter')
+      if (!watching) save(e.key === 'Enter')
     }
   }}>
     <Tabs model={model}/>
-    <div className="code"><CodeMirror key={file.id} height="100%" theme={oneDark} extensions={extensions}
+    {stream && <div className="watchBar">
+      <span>{stream.sender} · editing {path}</span>
+      <button onClick={() => {
+        if (!watching) model.open(stream.fileId)
+        setWatch(watching ? null : stream.peer)
+      }}>{watching ? 'Stop watching' : 'Watch live'}</button>
+    </div>}
+    <div className="code"><CodeMirror key={watching ? 'watch-' + file.id : file.id} height="100%" theme={oneDark} extensions={extensions}
       onCreateEditor={view => { editor.current = view }}
-      value={code} onChange={change} readOnly={busy} basicSetup={{ foldGutter: false, highlightActiveLine: true }}/></div>
+      value={watching?.code ?? code} onChange={watching ? undefined : change}
+      editable={!model.viewer && !watching} readOnly={busy || model.viewer || !!watching}
+      basicSetup={{ foldGutter: false, highlightActiveLine: true }}/></div>
     <footer>
+      {watching ? <span>Watching unsaved changes · read only</span> : model.viewer ? <span>Viewer · read only</span> : <>
+      {model.live && <button className="typing" aria-pressed={model.broadcast}
+        title="Let the team watch unsaved edits in your active file" onClick={() => model.setBroadcast(!model.broadcast)}>
+        {model.broadcast ? 'Typing shared' : 'Share typing'}</button>}
       <button onClick={exportCode} title={'Export ' + name} aria-label={runnable ? 'Export JavaScript' : 'Export file'}><Download/></button>
       {conflict ? <><span>{file.missing ? 'File removed · draft kept' : 'New version saved'}</span>
         <button onClick={() => ask('copy', file)}>Save a copy</button>
@@ -61,6 +78,7 @@ export function Editor({ model, reportError, jump }) {
           <button onClick={() => save()} disabled={!draft || busy} title="Save (Ctrl+S)"><Save/> Save</button>
           {/\.html$/i.test(name) && <button className="primary" onClick={() => ask('export')} disabled={busy}>Export site</button>}
           {runnable && <button className="primary" onClick={() => save(true)} disabled={busy} title="Save and run (Ctrl+Enter)"><Play fill="currentColor"/> Run</button>}</>}
+      </>}
     </footer>
   </div>
 }
@@ -85,15 +103,15 @@ export function Console({ state, run }) {
   }
   return <div className="column terminal">
     <div className="output" ref={ref} role="log" aria-label="Console output">
-      <div className="hint">{settings.useDocker ? 'Bash · Each command runs in a fresh shell.' : 'QuickJS · Enter a JavaScript expression or type run.'}</div>
+      <div className="hint">{state.guest ? 'Team output · Guests can see shared runs.' : settings.useDocker ? 'Bash · Each command runs in a fresh shell.' : 'QuickJS · Enter a JavaScript expression or type run.'}</div>
       {lines.map((line, i) => line.command ?
         <div key={i} className="command">{line.sender.split('@')[0]} › {line.command}</div> :
         <pre key={i} className={line.ok ? '' : 'failed'}>{line.output || (line.ok ? 'Done' : 'Execution failed')}</pre>)}
     </div>
-    <form onSubmit={submit}><b>›</b>
+    {!state.guest && <form onSubmit={submit}><b>›</b>
       <input aria-label="Console command" maxLength="4000" placeholder={settings.useDocker ? 'Enter a shell command' : 'Try 6 * 7'} value={input} onChange={e => setInput(e.target.value)} />
       <button title="Clear console" type="button" onClick={clear}><Trash2/></button>
-    </form>
+    </form>}
   </div>
 }
 
@@ -109,8 +127,8 @@ export function Chat({ state, user }) {
   }
   return <div className="column">
     <div className="messages" ref={ref} role="log" aria-label="Team messages">
-      <div className="intro"><Bot/><strong>Synvora Agent</strong>
-        <p>{settings.model ? 'Mention @agent to ask the local model about saved main.js.' : 'Type @agent check to check saved JavaScript syntax. Local AI is off.'}</p></div>
+      {!state.guest && <div className="intro"><Bot/><strong>Synvora Agent</strong>
+        <p>{settings.model ? 'Mention @agent to ask the local model about saved main.js.' : 'Type @agent check to check saved JavaScript syntax. Local AI is off.'}</p></div>}
       {messages.map(m => <div key={m._id} className="message">
         <span className={'avatar ' + (m.sender === user.email ? 'self' : '')}>{m.sender === 'Synvora Agent' ? <Bot/> : m.sender[0]}</span>
         <div><strong title={m.sender}>{m.sender === user.email ? 'You' : m.sender}</strong>

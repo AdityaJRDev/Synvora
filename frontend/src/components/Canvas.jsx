@@ -8,6 +8,7 @@ import { Explorer, ProjectDialog } from './Explorer'
 import { PanelLeft, PanelsTopLeft, LayoutGrid } from 'lucide-react'
 import { Eye } from 'lucide-react'
 import Preview from './Preview'
+import { ShareTeam } from './Team'
 
 const defaults = {
   editor: { x: 0, y: 0, width: 713, height: 382, title: 'Editor', icon: <CodeXml/> },
@@ -44,7 +45,7 @@ function Invite({ id, close }) {
   return <dialog ref={ref} onCancel={close} aria-label="Add member">
     <form className="stack" onSubmit={add}>
       <div className="row"><h2>Add a teammate</h2><button type="button" onClick={close} title="Close"><X/></button></div>
-      <p>{window.synvoraDesktop ? 'Use New window to register a second account on this computer. Remote connections are not available yet.' : 'Use an account registered on this server.'} Members can edit and run code and read chat history.</p>
+      <p>Use an account registered on this computer. Members can edit and run code and read chat history. For another computer, use Share instead.</p>
       <label>Email address<input name="email" type="email" required /></label>
       {notice && <p role="status">{notice}</p>}{error && <p role="alert">{error}</p>}
       <button className="primary"><UserPlus/> Add member</button>
@@ -53,7 +54,11 @@ function Invite({ id, close }) {
 }
 
 export default function Canvas({ room, user, leave }) {
-  const state = useWorkspace(room._id)
+  const state = useWorkspace(room)
+  const [share, setShare] = useState(false)
+  const [code, setCode] = useState('')
+  const pending = state.sharing?.guests.filter(g => g.status === 'pending').length
+  const name = state.guest?.name || room.name
   const { status, error, setError, people, layout, setLayout, send } = state
   const model = useProject(state)
   const { file, dirty, save } = model
@@ -91,6 +96,7 @@ export default function Canvas({ room, user, leave }) {
   }, [layout])
 
   function start(e, id) {
+    if (room.invite && id) return
     if (!canvas || e.button !== 0 || window.matchMedia('(max-width: 800px)').matches) return
     e.stopPropagation()
     e.currentTarget.setPointerCapture(e.pointerId)
@@ -123,14 +129,15 @@ export default function Canvas({ room, user, leave }) {
   const content = {
     editor: file && <Editor model={model} reportError={setError} jump={jump}/>,
     console: <Console state={state} run={() => save(true)} />,
-    chat: <Chat state={state} user={user}/>,
+    chat: <Chat state={state} user={state.guest?.user || user}/>,
   }
   return <div className={'workspace' + (canvas ? '' : ' docked') + (showTree && !canvas ? ' withTree' : '') + (preview ? ' previewing' : '')}>
     <header>
       <button title="All workspaces" onClick={() => { if (!dirty || confirm('Discard unsaved edits in all tabs?')) leave() }}><ArrowLeft/></button>
       {!canvas && <button title="Toggle explorer" aria-pressed={showTree} onClick={() => setShowTree(!showTree)}><PanelLeft/></button>}
       <img width="25" src="/favicon.svg" alt="Synvora"/>
-      <strong className="project">{room.name}</strong>
+      <strong className="project">{name}</strong>
+      {state.guest && <span className="guestRole">{state.guest.role}</span>}
       <span className={'status ' + (status === 'Live' ? 'live' : '')}><i className="dot"/>{status}</span>
       <div className="spacer"/>
       {file && (pages.length > 0 || preview) && <button className="previewToggle" aria-pressed={preview}
@@ -141,18 +148,23 @@ export default function Canvas({ room, user, leave }) {
         }}><Eye/>Preview</button>}
       <button className="viewToggle" onClick={() => { setPreview(false); setCanvas(!canvas) }}>{canvas ? <><PanelsTopLeft/> Editor</> : <><LayoutGrid/> Canvas</>}</button>
       <div className="people" title={people.join(', ')}>{people.slice(0, 4).map(p => <span className="avatar" key={p}>{p[0]}</span>)}{people.length} online</div>
-      {window.synvoraDesktop && <NewWindow/>}
+      {window.synvoraDesktop && !room.invite && <NewWindow/>}
       {room.tenantId === user.id && <button onClick={() => setInvite(true)}><UserPlus/> Invite</button>}
+      {room.tenantId === user.id && <button className={state.sharing ? 'hosting' : ''} disabled={status !== 'Live'}
+        onClick={() => setShare(true)}>{pending ? pending + ' waiting' : state.sharing ? 'Sharing' : 'Share'}</button>}
     </header>
     {invite && <Invite id={room._id} close={() => setInvite(false)}/>}
-    {model.dialog && <ProjectDialog model={model} name={room.name}/>}
+    {share && <ShareTeam state={state} code={code} setCode={setCode} close={() => setShare(false)}/>}
+    {model.dialog && <ProjectDialog model={model} name={name}/>}
     {file && !canvas && showTree && <Explorer model={model} owner={room.tenantId === user.id}
       onPick={() => { if (innerWidth <= 800) setShowTree(false) }}/>}
     {error && <div className="toast" role="alert">{error}<button onClick={() => setError('')} title="Dismiss"><X/></button></div>}
     <main className="surface dotted" onPointerDown={e => start(e)} onPointerMove={move} onPointerUp={end} onPointerCancel={end}
       onWheel={e => { if (canvas && !e.target.closest('.tile')) zoom(e.deltaY > 0 ? .9 : 1.1, e.clientX, e.clientY - 64) }}
       style={{ backgroundPosition: camera.x + 'px ' + camera.y + 'px', backgroundSize: 24 * camera.scale + 'px ' + 24 * camera.scale + 'px' }}>
-      {!file ? <div className="loading">{status}</div> :
+      {!file ? <div className="loading">{status}
+        {status.startsWith('Waiting for host') && <p>Read these six digits to your host to confirm your request.</p>}
+        {room.invite && <button onClick={leave}>Back to workspaces</button>}</div> :
         <div className="plane" style={{ transform: 'translate(' + camera.x + 'px,' + camera.y + 'px) scale(' + camera.scale + ')' }}>
           {Object.entries(defaults).map(([id, box]) => {
             const { x, y } = layout[id] || box
@@ -176,7 +188,7 @@ export default function Canvas({ room, user, leave }) {
       <button onClick={() => setView(fit(layout))} title="Fit canvas">{Math.round(camera.scale * 100)}%</button>
       <button onClick={() => zoom(1.15)} title="Zoom in"><Plus/></button>
       <button onClick={() => setView(fit(layout))} title="Fit all tiles"><Maximize/></button>
-      <button onClick={reset} title="Reset shared layout"><RotateCcw/></button>
+      {!room.invite && <button onClick={reset} title="Reset shared layout"><RotateCcw/></button>}
     </nav>}
   </div>
 }
