@@ -22,10 +22,9 @@ async function mongoStore(uri) {
     async addMember(id, member) {
       await Workspace.updateOne({ _id: id }, { $addToSet: { members: member } });
     },
-    async save(id, revision, code) {
-      const result = await Workspace.updateOne(
-        { _id: id, $or: [{ revision }, ...(revision === 0 ? [{ revision: { $exists: false } }] : [])] },
-        { $set: { code }, $inc: { revision: 1 } });
+    async saveProject(id, previous, project) {
+      const match = previous ? { 'project.seq': previous.seq } : { project: null };
+      const result = await Workspace.updateOne({ _id: id, ...match }, { $set: { project } });
       return result.modifiedCount === 1;
     },
     async move(id, tile, position) {
@@ -48,7 +47,7 @@ function sqliteStore(file) {
     );
     CREATE TABLE IF NOT EXISTS workspaces (
       _id TEXT PRIMARY KEY, tenantId TEXT NOT NULL REFERENCES users, name TEXT NOT NULL,
-      layout TEXT DEFAULT '{}', code TEXT NOT NULL, revision INTEGER DEFAULT 0
+      layout TEXT DEFAULT '{}', code TEXT NOT NULL, revision INTEGER DEFAULT 0, project TEXT
     );
     CREATE TABLE IF NOT EXISTS members (
       workspaceId TEXT REFERENCES workspaces, userId TEXT REFERENCES users,
@@ -61,23 +60,31 @@ function sqliteStore(file) {
     CREATE INDEX IF NOT EXISTS chat ON messages (workspaceId, timestamp DESC);
   `);
   const query = sql => db.prepare(sql);
+  // A single atomic schema change. Unmodified rows continue to use their original source.
+  if (!query('PRAGMA table_info(workspaces)').all().some(c => c.name === 'project')) {
+    if (file !== ':memory:' && query('SELECT 1 FROM workspaces LIMIT 1').get()) {
+      query('VACUUM INTO ?').run(file + '.' + Date.now() + '.pre-project.sqlite');
+    }
+    db.exec('ALTER TABLE workspaces ADD COLUMN project TEXT');
+  }
   return {
     close: () => db.close(),
     byEmail: email => query('SELECT * FROM users WHERE email=?').get(email),
     createUser: u => query('INSERT INTO users VALUES (?,?,?)').run(u._id, u.email, u.passwordHash),
-    createWorkspace: w => query('INSERT INTO workspaces (_id,tenantId,name,code) VALUES (?,?,?,?)')
-      .run(w._id, w.tenantId, w.name, w.code),
+    createWorkspace: w => query('INSERT INTO workspaces (_id,tenantId,name,code,project) VALUES (?,?,?,?,?)')
+      .run(w._id, w.tenantId, w.name, w.code, w.project ? JSON.stringify(w.project) : null),
     list: id => query(`SELECT _id, name, tenantId FROM workspaces WHERE tenantId=? OR
       _id IN (SELECT workspaceId FROM members WHERE userId=?) ORDER BY rowid DESC`).all(id, id),
     workspace(id) {
       const w = query('SELECT * FROM workspaces WHERE _id=?').get(id);
       if (!w) return null;
       const members = query('SELECT userId FROM members WHERE workspaceId=?').all(id).map(m => m.userId);
-      return { ...w, members, layout: JSON.parse(w.layout) };
+      return { ...w, project: JSON.parse(w.project), members, layout: JSON.parse(w.layout) };
     },
     addMember: (id, member) => query('INSERT OR IGNORE INTO members VALUES (?,?)').run(id, member),
-    save: (id, rev, code) => query('UPDATE workspaces SET code=?, revision=revision+1 WHERE _id=? AND revision=?')
-      .run(code, id, rev).changes === 1,
+    saveProject: (id, previous, project) => query(
+      "UPDATE workspaces SET project=? WHERE _id=? AND json_extract(project,'$.seq') IS ?")
+      .run(JSON.stringify(project), id, previous?.seq ?? null).changes === 1,
     move: (id, tile, pos) => query('UPDATE workspaces SET layout=json_set(layout,?,json(?)) WHERE _id=?')
       .run('$.' + tile, JSON.stringify(pos), id),
     messages: id => query('SELECT * FROM messages WHERE workspaceId=? ORDER BY rowid DESC LIMIT 100')

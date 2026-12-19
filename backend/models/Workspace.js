@@ -8,6 +8,7 @@ const schema = new mongoose.Schema({
   layout: { type: mongoose.Schema.Types.Mixed, default: {} },
   code: { type: String, default: '' },
   revision: { type: Number, default: 0 },
+  project: mongoose.Schema.Types.Mixed,
   createdAt: { type: Date, default: Date.now },
 });
 schema.index({ members: 1 });

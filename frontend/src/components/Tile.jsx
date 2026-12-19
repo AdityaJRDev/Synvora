@@ -1,12 +1,33 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowUp, Bot, Check, Play, Save, Trash2 } from 'lucide-react'
+import { ArrowUp, Bot, Check, Download, Play, Save, Trash2 } from 'lucide-react'
 import CodeMirror from '@uiw/react-codemirror'
 import { javascript } from '@codemirror/lang-javascript'
+import { html } from '@codemirror/lang-html'
+import { css } from '@codemirror/lang-css'
+import { Tabs } from './Explorer'
 import { oneDark } from '@codemirror/theme-one-dark'
 
-const extensions = [javascript()]
+const languages = { js: [javascript()], html: [html()], css: [css()], json: [javascript()], text: [] }
 
-export function Editor({ code, onChange, dirty, save, conflict, discard, busy }) {
+export function Editor({ model, reportError }) {
+  const { file, draft, save, change, conflict, discard, busy, runnable, ask } = model
+  const code = draft?.code ?? file.code
+  const name = file.path.split('/').at(-1)
+  const extensions = languages[name.split('.').at(-1).toLowerCase()] || languages.text
+  async function exportCode() {
+    if (window.nexusDesktop) {
+      try {
+        const result = await window.nexusDesktop.exportCode(code, name)
+        if (result.error) reportError(result.error)
+      } catch (e) { reportError(e.message) }
+      return
+    }
+    const link = document.createElement('a')
+    link.href = URL.createObjectURL(new Blob([code], { type: 'text/plain;charset=utf-8' }))
+    link.download = name
+    link.click()
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000)
+  }
   return <div className="column" onKeyDownCapture={e => {
     if ((e.metaKey || e.ctrlKey) && ['s', 'Enter'].includes(e.key)) {
       e.preventDefault()
@@ -14,14 +35,19 @@ export function Editor({ code, onChange, dirty, save, conflict, discard, busy })
       save(e.key === 'Enter')
     }
   }}>
-    <div className="code"><CodeMirror height="100%" theme={oneDark} extensions={extensions}
-      value={code} onChange={onChange} readOnly={busy} basicSetup={{ foldGutter: false, highlightActiveLine: true }}/></div>
+    <Tabs model={model}/>
+    <div className="code"><CodeMirror key={file.id} height="100%" theme={oneDark} extensions={extensions}
+      value={code} onChange={change} readOnly={busy} basicSetup={{ foldGutter: false, highlightActiveLine: true }}/></div>
     <footer>
-      {conflict ? <><span>New version saved by a teammate</span>
-        <button onClick={discard}>Load theirs</button><button onClick={() => save(false, true)}>Replace with mine</button></> :
-        <><span>{dirty ? 'Unsaved edits' : <><Check/> Saved</>}</span>
-          <button onClick={() => save()} disabled={!dirty || busy} title="Save (Ctrl+S)"><Save/> Save</button>
-          <button className="primary" onClick={() => save(true)} disabled={busy} title="Save and run (Ctrl+Enter)"><Play fill="currentColor"/> Run</button></>}
+      <button onClick={exportCode} title={'Export ' + name} aria-label={runnable ? 'Export JavaScript' : 'Export file'}><Download/></button>
+      {conflict ? <><span>{file.missing ? 'File removed · draft kept' : 'New version saved'}</span>
+        <button onClick={() => ask('copy', file)}>Save a copy</button>
+        {!file.missing && <><button onClick={() => discard(file.id)}>Load theirs</button>
+          <button onClick={() => save(false, true)}>Replace with mine</button></>}</> :
+        <><span>{draft ? 'Unsaved edits' : <><Check/> Saved</>}</span>
+          <button onClick={() => save()} disabled={!draft || busy} title="Save (Ctrl+S)"><Save/> Save</button>
+          {/\.html$/i.test(name) && <button className="primary" onClick={() => ask('export')} disabled={busy}>Export site</button>}
+          {runnable && <button className="primary" onClick={() => save(true)} disabled={busy} title="Save and run (Ctrl+Enter)"><Play fill="currentColor"/> Run</button>}</>}
     </footer>
   </div>
 }

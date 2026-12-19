@@ -1,0 +1,212 @@
+const { app, BrowserWindow, Menu, dialog, ipcMain, session, shell, utilityProcess } = require('electron');
+const { randomBytes } = require('node:crypto');
+const fs = require('node:fs/promises');
+const path = require('node:path');
+const { copyLibrary, libraries } = require('./library.cjs');
+
+const windows = new Set();
+let windowNumber = 0;
+let child;
+let closing = false;
+let operating = false;
+let origin;
+
+function focus(win = BrowserWindow.getFocusedWindow() || windows.values().next().value) {
+  if (!win || win.isDestroyed()) return;
+  if (win.isMinimized()) win.restore();
+  win.show();
+  win.focus();
+}
+
+function fail(error) {
+  if (closing) return;
+  dialog.showErrorBox('Nexus could not continue', error.message + '\nYour library is in ' + app.getPath('userData'));
+  app.quit();
+}
+
+function startHub(database, key) {
+  const script = app.isPackaged
+    ? path.join(process.resourcesPath, 'hub', 'desktop', 'service.cjs')
+    : path.join(__dirname, 'service.cjs');
+  return new Promise((resolve, reject) => {
+    const proc = utilityProcess.fork(script, [], { serviceName: 'Nexus workspace service' });
+    child = proc;
+    const timer = setTimeout(() => reject(new Error('Local service startup timed out.')), 20000);
+    proc.once('exit', () => {
+      clearTimeout(timer);
+      child = null;
+      if (closing) return app.quit();
+      const error = new Error('The local service stopped. Reopen Nexus to reconnect.');
+      if (origin) fail(error);
+      else reject(error);
+    });
+    proc.once('message', message => {
+      clearTimeout(timer);
+      if (!Number.isInteger(message.port)) return reject(new Error(message.error || 'Service unavailable.'));
+      resolve('http://127.0.0.1:' + message.port);
+    });
+    proc.postMessage({ database, key });
+  });
+}
+
+function libraryActions(store, key) {
+  const filters = [{ name: 'Nexus SQLite library', extensions: ['sqlite'] }];
+  const current = store.active();
+  const actions = {
+    info: () => ({ current, libraries: store.list(), root: store.root, version: app.getVersion() }),
+    async newWindow() { await createWindow(key); },
+    async exportProject(win, { data, format }) {
+      const zip = format === 'zip';
+      if (zip ? !(data instanceof Uint8Array) || data.length > 1000000
+        : format !== 'nexus.json' || typeof data !== 'string' || data.length > 3200000) {
+        throw new Error('Invalid project export.');
+      }
+      const { canceled, filePath } = await dialog.showSaveDialog(win, {
+        title: zip ? 'Export source files' : 'Save a Nexus project copy',
+        defaultPath: path.join(app.getPath('documents'), 'Project.' + format),
+        filters: [{ name: zip ? 'ZIP archive' : 'Nexus project (.nexus.json)', extensions: [zip ? 'zip' : 'json'] }],
+      });
+      if (canceled) return {};
+      if (!filePath.toLowerCase().endsWith('.' + format)) throw new Error('Use a .' + format + ' filename.');
+      await fs.writeFile(filePath, data, { flag: 'wx' });
+      return { saved: true };
+    },
+    async exportCode(win, { code, name }) {
+      if (typeof code !== 'string' || code.length > 64000) throw new Error('Limit the file to 64,000 characters.');
+      if (typeof name !== 'string' || !/^[\p{L}\p{N}_ .-]+\.(js|html|css|md|txt|json)$/iu.test(name))
+        throw new Error('Invalid source file name.');
+      const ext = path.extname(name).toLowerCase();
+      const { canceled, filePath } = await dialog.showSaveDialog(win, {
+        title: 'Export the current editor text',
+        defaultPath: path.join(app.getPath('documents'), name),
+        filters: [{ name: 'Source file', extensions: [ext.slice(1)] }],
+      });
+      if (canceled) return {};
+      if (path.extname(filePath).toLowerCase() !== ext) throw new Error('Choose a ' + ext + ' filename.');
+      await fs.writeFile(filePath, code, { flag: 'wx' });
+      return { saved: true };
+    },
+    async folder() {
+      if (await shell.openPath(store.root)) throw new Error('Could not open the library folder.');
+    },
+    async backup(win) {
+      const file = 'Nexus-' + new Date().toISOString().replaceAll(':', '-').slice(0, 19) + '.sqlite';
+      const { canceled, filePath } = await dialog.showSaveDialog(win, {
+        title: 'Save a private copy of all accounts and workspaces',
+        defaultPath: path.join(app.getPath('documents'), file), filters,
+      });
+      if (canceled) return {};
+      await copyLibrary(store.current(), filePath);
+      return { notice: 'Backup saved to ' + filePath };
+    },
+    async import(win) {
+      const { canceled, filePaths } = await dialog.showOpenDialog(win, {
+        title: 'Import your own Nexus backup as a separate library', filters, properties: ['openFile'],
+      });
+      if (canceled) return {};
+      const name = await store.importCopy(filePaths[0]);
+      return { notice: 'Imported ' + name + '. Open it below to switch libraries.' };
+    },
+    async switch(win, name) {
+      if (name === current || !store.list().includes(name)) return {};
+      if (windows.size > 1) throw new Error('Close other Nexus windows before switching libraries.');
+      const { response } = await dialog.showMessageBox(win, {
+        type: 'question', buttons: ['Cancel', 'Restart Nexus'], defaultId: 0, cancelId: 0,
+        message: 'Open ' + name + '?', detail: 'This signs you out. Your current library stays on this computer.',
+      });
+      if (response === 1) {
+        store.select(name);
+        operating = false;
+        app.relaunch();
+        app.quit();
+      }
+      return {};
+    },
+  };
+  for (const [operation, action] of Object.entries(actions)) {
+    ipcMain.handle('library:' + operation, async (event, arg) => {
+      const win = BrowserWindow.fromWebContents(event.sender);
+      if (!windows.has(win) || event.senderFrame !== win.webContents.mainFrame ||
+          new URL(event.senderFrame.url).origin !== origin) throw new Error('Unknown window.');
+      if (operating) return { error: 'Another library operation is in progress.' };
+      operating = true;
+      try { return (await action(win, arg)) || {}; }
+      catch (err) {
+        return { error: err.code === 'EEXIST' ? 'That file exists. Choose a new name.' : err.message };
+      } finally { operating = false; }
+    });
+  }
+}
+
+async function boot() {
+  const store = libraries(path.join(app.getPath('userData'), 'Libraries'));
+  try {
+    store.active();
+  } catch (err) {
+    if (!store.list().includes('Nexus.sqlite')) throw err;
+    const { response } = await dialog.showMessageBox({
+      type: 'warning', message: 'The selected library could not be found.',
+      detail: 'You can return to the original library without deleting any files.',
+      buttons: ['Quit', 'Open Nexus.sqlite'], defaultId: 0, cancelId: 0,
+    });
+    if (response !== 1) return app.quit();
+    store.select('Nexus.sqlite');
+  }
+  const key = randomBytes(32).toString('hex');
+  origin = await startHub(store.current(), key);
+  Menu.setApplicationMenu(null);
+  libraryActions(store, key);
+  await createWindow(key);
+}
+
+async function createWindow(key) {
+  const isolated = session.fromPartition('nexus-local-' + ++windowNumber);
+  isolated.setPermissionRequestHandler((_contents, _permission, done) => done(false));
+  isolated.setPermissionCheckHandler(() => false);
+  isolated.on('will-download', event => event.preventDefault());
+  isolated.webRequest.onBeforeRequest((details, done) => {
+    const target = new URL(details.url).origin;
+    done({ cancel: target !== origin && target !== origin.replace('http:', 'ws:') });
+  });
+  await isolated.cookies.set({ url: origin, name: 'nexusDesktop', value: key, httpOnly: true, sameSite: 'strict' });
+  const win = new BrowserWindow({
+    title: 'Nexus', width: 1300, height: 860, minWidth: 700, minHeight: 550, show: false,
+    backgroundColor: '#101114', icon: path.join(__dirname, 'icon.ico'),
+    webPreferences: {
+      session: isolated, preload: path.join(__dirname, 'preload.cjs'),
+      sandbox: true, contextIsolation: true, nodeIntegration: false, webviewTag: false,
+    },
+  });
+  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  win.webContents.on('will-navigate', event => event.preventDefault());
+  win.webContents.on('will-redirect', event => event.preventDefault());
+  win.webContents.on('will-prevent-unload', event => {
+    const choice = dialog.showMessageBoxSync(win, {
+      type: 'warning', message: 'Close with unsaved edits?', detail: 'Your most recent edits will be lost.',
+      buttons: ['Keep editing', 'Discard edits'], defaultId: 0, cancelId: 0,
+    });
+    if (choice === 1) event.preventDefault();
+  });
+  win.on('close', event => { if (operating && !closing) event.preventDefault(); });
+  windows.add(win);
+  win.once('closed', () => windows.delete(win));
+  await win.loadURL(origin);
+  focus(win);
+}
+
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+} else {
+  app.setAppUserModelId('org.nexusworkspace.desktop');
+  app.on('second-instance', () => focus());
+  app.on('window-all-closed', () => app.quit());
+  app.on('will-quit', event => {
+    if (!child) return;
+    event.preventDefault();
+    if (closing) return;
+    closing = true;
+    child.postMessage('shutdown');
+    setTimeout(() => child?.kill(), 3500).unref();
+  });
+  app.whenReady().then(boot).catch(fail);
+}

@@ -1,0 +1,94 @@
+const fs = require('node:fs');
+const path = require('node:path');
+const { randomUUID } = require('node:crypto');
+const { DatabaseSync, backup } = require('node:sqlite');
+
+const tables = {
+  users: '_id,email,passwordHash',
+  workspaces: '_id,tenantId,name,layout,code,revision',
+  members: 'workspaceId,userId',
+  messages: '_id,workspaceId,sender,message,timestamp',
+};
+
+function checkLibrary(db) {
+  db.exec('PRAGMA trusted_schema=OFF');
+  const objects = db.prepare("SELECT type, name, sql FROM sqlite_schema WHERE type != 'index'").all();
+  if (objects.length !== Object.keys(tables).length || objects.some(row =>
+    row.type !== 'table' || !Object.hasOwn(tables, row.name) || !/^CREATE TABLE /i.test(row.sql))) {
+    throw new Error('Choose a Nexus SQLite library from a compatible version.');
+  }
+  for (const [name, columns] of Object.entries(tables)) {
+    const fields = db.prepare('PRAGMA table_xinfo(' + name + ')').all();
+    const actual = fields.map(row => row.name).join(',');
+    const upgraded = name === 'workspaces' && actual === columns + ',project';
+    if ((!upgraded && actual !== columns) || fields.some(row => row.hidden)) {
+      throw new Error('This library uses a different Nexus data format.');
+    }
+    if (upgraded) {
+      const { validate } = require('../backend/project.js');
+      for (const row of db.prepare('SELECT project FROM workspaces WHERE project IS NOT NULL').iterate()) {
+        validate(JSON.parse(row.project));
+      }
+    }
+  }
+  if (db.prepare('PRAGMA quick_check(1)').get().quick_check !== 'ok' ||
+      db.prepare('PRAGMA foreign_key_check').get() ||
+      db.prepare('SELECT 1 FROM workspaces WHERE NOT json_valid(layout) LIMIT 1').get()) {
+    throw new Error('This library failed its integrity check.');
+  }
+}
+
+// Use SQLite's snapshot API so committed changes in a WAL are included.
+// Reserve the target exclusively. Never overwrite a different library or an old backup.
+async function copyLibrary(source, target) {
+  const db = new DatabaseSync(source, { readOnly: true });
+  try {
+    checkLibrary(db);
+    fs.closeSync(fs.openSync(target, 'wx', 0o600));
+    try {
+      await backup(db, target);
+      const copy = new DatabaseSync(target);
+      try {
+        copy.exec('PRAGMA journal_mode=DELETE');
+        checkLibrary(copy);
+      } finally { copy.close(); }
+    } catch (err) {
+      fs.unlinkSync(target);
+      throw err;
+    }
+  } finally { db.close(); }
+}
+
+function libraries(root) {
+  fs.mkdirSync(root, { recursive: true });
+  const pointer = path.join(root, 'active.json');
+  const list = () => fs.readdirSync(root, { withFileTypes: true })
+    .filter(item => item.isFile() && item.name.endsWith('.sqlite') && !item.name.endsWith('.pre-project.sqlite'))
+    .map(item => item.name).sort();
+  function active() {
+    if (!fs.existsSync(pointer)) return 'Nexus.sqlite';
+    const name = JSON.parse(fs.readFileSync(pointer, 'utf8'));
+    if (!list().includes(name)) throw new Error('Active library missing. Check ' + root);
+    return name;
+  }
+  function select(name) {
+    if (!list().includes(name)) throw new Error('Choose an existing Nexus library.');
+    const db = new DatabaseSync(path.join(root, name), { readOnly: true });
+    try { checkLibrary(db); } finally { db.close(); }
+    const temp = pointer + '.' + randomUUID();
+    fs.writeFileSync(temp, JSON.stringify(name), { flag: 'wx' });
+    fs.renameSync(temp, pointer);
+  }
+  return {
+    root, active, list, select,
+    current: () => path.join(root, active()),
+    async importCopy(source) {
+      const date = new Date().toISOString().slice(0, 10);
+      const name = 'Imported ' + date + ' ' + randomUUID().slice(0, 6) + '.sqlite';
+      await copyLibrary(source, path.join(root, name));
+      return name;
+    },
+  };
+}
+
+module.exports = { libraries, copyLibrary };

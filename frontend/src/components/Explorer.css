@@ -1,0 +1,79 @@
+.workspace { --tree: clamp(218px, 18vw, 300px) }
+.workspace header { padding: 0 16px; gap: 12px }
+.workspace button[aria-pressed=true] { color: var(--accent) }
+.workspace .viewToggle { margin-right: 14px }
+.workspace .explorer button:focus-visible { outline-offset: -2px }
+.workspace .danger { color: #ffa899 }
+.workspace dialog { overflow-wrap: anywhere }
+.handle strong, .treeRow span, .tab span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.handle small { flex-shrink: 0 }
+.docked .surface { background: #0e0f12; touch-action: auto; cursor: auto }
+.docked .plane { transform: none !important; display: grid; height: 100%; gap: 12px; padding: 12px;
+  grid-template-columns: minmax(0,1fr) clamp(268px,24vw,410px); grid-template-rows: minmax(0,1fr) clamp(176px,28vh,340px) }
+.docked .tile { position: static; min-width: 0; width: auto !important; height: auto !important; border-radius: 11px; box-shadow: none }
+.docked .tile.chat { grid-area: 1 / 2 / 3 / 3 }
+.docked .handle { height: 40px; cursor: auto; font-size: 13px }
+.docked .handle svg:last-child { display: none }
+.docked .editor .handle { order: 1; background: #191b20; height: 30px; border-block: 1px solid var(--border); color: var(--muted); font: 12px var(--mono) }
+.docked .editor .handle svg:first-child { width: 14px }
+.docked .column { min-width: 0 }
+.editor footer { flex-shrink: 0; min-height: 46px; height: auto; flex-wrap: wrap; padding: 7px 12px }
+.withTree .surface { margin-left: var(--tree) }
+.explorer { display: flex; flex-direction: column; position: absolute; left: 0; top: 64px; bottom: 0; width: var(--tree);
+  background: #16171b; border-right: 1px solid var(--border); z-index: 3; color: #d5d8df }
+.treeHead, .treeRow, .treeTools, .treeSearch, .tab, .tabs { display: flex; align-items: center }
+.treeHead { height: 54px; padding: 0 9px 0 17px; flex-shrink: 0 }
+.treeHead strong { text-transform: uppercase; font-size: 11px; letter-spacing: .1em }
+.workspace .explorer button,.workspace .tab button { background: transparent; border: 0; padding: 6px; font-weight: 550; font-size: 13px }
+.workspace .explorer button:hover, .workspace .tab button:hover { background: #ffffff0b; color: #fff }
+.treeHead button { color: #bdc1cb }
+.treeSearch { background: #101114; border: 1px solid #30333b; border-radius: 7px; margin: 0 12px 13px; padding: 0 10px; color: #989fae }
+.treeSearch:focus-within { border-color: var(--accent) }
+.treeSearch svg { width: 15px }
+.treeSearch input { padding: 9px 0; border: none; background: none; font-size: 12px; outline: none; color: white }
+.tree, .archived { overflow: auto; padding: 0 7px 10px }
+.tree { flex: 1 }
+.tree p, .archived p { padding: 10px; font-size: 13px }
+.treeRow { border-radius: 6px; min-height: 34px; padding-right: 3px; font-size: 13px }
+.treeRow:hover,.treeRow:focus-within { background: #24262c }
+.treeRow.current { background: #2b3226; color: #e0ffbf }
+.workspace .treeRow .fileName { flex: 1; min-width: 60px; justify-content: flex-start; gap: 7px; padding: 8px 4px }
+.workspace .fileName[aria-expanded] { gap: 3px; color: #e5e6ec }
+.fileName:not([aria-expanded]) { margin-left: 13px }
+.workspace .treeTools button, .workspace .archived button { padding: 5px; color: var(--muted) }
+.treeTools { display: none }
+.treeRow:hover .treeTools, .treeRow:focus-within .treeTools { display: flex }
+.workspace .explorer .archiveLink { padding: 15px 16px; border-radius: 0; border-top: 1px solid var(--border); color: #a6aab4 }
+.archived { max-height: 34% }
+.archived span { flex: 1; padding-left: 10px }
+.exportList { max-height: 28vh; overflow: auto; background: #111216; padding: 12px; border-radius: 9px; font: 13px/1.7 var(--mono) }
+.ext-js { color: #f9d566 }
+.ext-css { color: #8ab9ff }
+.ext-html { color: #ff9878 }
+.ext-json { color: #bca6ff }
+.tabs { position: relative; align-items: stretch; overflow-x: auto; flex-shrink: 0; min-height: 41px; background: #191a1f; border-bottom: 1px solid var(--border) }
+.tab { padding: 0 5px; border-right: 1px solid var(--border); color: #a5aab4 }
+.tab span { max-width: 155px }
+.tab.selected { box-shadow: inset 0 2px var(--accent); background: #24262c }
+.workspace .tab button[aria-pressed=true] { color: #fff }
+.workspace .tab button[aria-label] svg, .workspace .treeTools button svg { width: 13px; height: 13px }
+.fileName .dot, .tab .dot { width: 6px; height: 6px; background: var(--accent); flex-shrink: 0 }
+@media (hover:none) { .treeTools { display: flex } }
+@media (max-width:1050px) {
+  .workspace .people { display: none }
+  .docked .plane { grid-template-columns: minmax(0,1fr) minmax(0,1fr); grid-template-rows: minmax(0,1fr) 32% }
+  .docked .tile.editor { grid-column: span 2 }
+  .docked .tile.chat { grid-area: auto }
+}
+@media (max-width:800px) {
+  .workspace .viewToggle { display: none }
+  .workspace header { padding: 0 10px; gap: 6px }
+  .workspace header button { padding: 7px }
+  .withTree .surface { margin-left: 0 }
+  .explorer { box-shadow: 10px 0 45px #0008; width: min(320px,88vw) }
+  .docked .plane { display: flex; flex-direction: column; height: auto; min-width: 0 }
+  .docked .tile.editor { height: 58dvh !important; min-height: 380px }
+  .docked .tile.console { height: 235px !important }
+  .docked .tile.chat { height: 420px !important }
+  .editor footer { gap: 4px; padding: 6px }
+}

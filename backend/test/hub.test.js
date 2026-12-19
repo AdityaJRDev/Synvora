@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const { once } = require('node:events');
 const { io } = require('../../frontend/node_modules/socket.io-client');
 const { createHub } = require('../server');
+const { readProject, editProject } = require('../project');
 const { sqliteStore, mongoStore } = require('../config/db');
 const { javascript, dockerArgs, docker } = require('../runner');
 const { mkdtempSync, unlinkSync, rmdirSync } = require('node:fs');
@@ -50,14 +51,17 @@ test('SQLite reopens saved projects after a restart', () => {
   const first = sqliteStore(path);
   first.createUser({ _id: 'owner', email: 'test@example.org', passwordHash: 'example' });
   first.createWorkspace({ _id: 'room', tenantId: 'owner', name: 'Example', code: '' });
-  first.save('room', 0, 'console.log(7)');
+  const initial = readProject(first.workspace('room'));
+  const { project } = editProject(initial, { action: 'save', id: 'main', revision: 0, code: 'console.log(7)' });
+  assert.ok(first.saveProject('room', null, project));
+  assert.equal(first.saveProject('room', null, project), false);
   first.move('room', 'chat', { x: 3, y: 6 });
   first.close();
   const second = sqliteStore(path);
   try {
     const data = second.workspace('room');
-    assert.equal(data.revision, 1);
-    assert.equal(data.code, 'console.log(7)');
+    assert.equal(data.project.entries[0].revision, 1);
+    assert.equal(data.project.entries[0].code, 'console.log(7)');
     assert.deepEqual(data.layout.chat, { x: 3, y: 6 });
   } finally {
     second.close();
@@ -139,6 +143,14 @@ test('rooms, authentication, revision conflicts, persistence and sign-out', { ti
   const b = (await request('register', '', bob)).cookie;
   await request('register', '', alice, 409);
   await request('login', '', { ...alice, password: 'bad-password' }, 401);
+  await request('workspaces', a, { name: 'Invalid', code: { source: 'invalid' } }, 400);
+  await request('workspaces', a, { name: 'Too long', code: 'x'.repeat(64001) }, 400);
+  for (const code of ['', '// ' + 'a'.repeat(63997)]) {
+    const imported = await request('workspaces', a, { name: 'Local copy', code }, 201);
+    const socket = await connect(a, imported.data._id);
+    assert.equal((await send(socket, 'snapshot')).code, code);
+    socket.disconnect();
+  }
   const id = (await request('workspaces', a, { name: 'Project' }, 201)).data._id;
   const otherId = (await request('workspaces', b, { name: 'Private' }, 201)).data._id;
   await connect('', id, true);
@@ -169,6 +181,24 @@ test('rooms, authentication, revision conflicts, persistence and sign-out', { ti
   assert.equal(snapshot.code, code);
   assert.equal(snapshot.messages.length, 3);
   assert.deepEqual(snapshot.layout.chat, { x: 50, y: -22 });
+  const extra = await send(owner, 'project', { action: 'create', seq: snapshot.project.seq, path: 'extra.js' });
+  const saves = await Promise.all([
+    send(peer, 'save', { fileId: extra.created, revision: 0, code: 'console.log(123)' }),
+    send(owner, 'save', { fileId: 'main', revision: 1, code: 'console.log(456)' }),
+  ]);
+  assert.ok(saves.every(s => s.project && !s.conflict));
+  const latest = (await send(peer, 'snapshot')).project;
+  assert.deepEqual(latest.entries.map(e => e.code), ['console.log(456)', 'console.log(123)']);
+  const output = once(owner, 'output');
+  await send(peer, 'execute', { command: 'run', fileId: extra.created, revision: 1 });
+  assert.equal((await output)[0].output, '123');
+  const archived = await send(owner, 'project', { action: 'archive', seq: latest.seq, id: extra.created });
+  assert.ok((await send(peer, 'project', { action: 'purge', seq: archived.project.seq, id: extra.created })).error);
+  assert.ok((await send(peer, 'save', { fileId: extra.created, revision: 1, code: 'new' })).conflict);
+  const invalid = { version: 1, entries: [{ path: '../bad.js', folder: false, code }] };
+  const before = (await request('workspaces', a)).data;
+  await request('workspaces', a, { name: 'Invalid copy', project: invalid }, 400);
+  assert.deepEqual((await request('workspaces', a)).data, before);
   assert.deepEqual((await send(outsider, 'snapshot')).messages, []);
   assert.deepEqual(leaked.filter(e => e !== 'presence'), []);
   const closed = once(owner, 'disconnect');

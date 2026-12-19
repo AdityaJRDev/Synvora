@@ -1,6 +1,33 @@
-import { lazy, Suspense, useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { ArrowRight, ArrowUpRight, Box, ChevronRight, CodeXml, Layers, LogOut, MessageSquare, Plus, RefreshCw, Terminal } from 'lucide-react'
 import { api } from './store/useStore'
+import { LibraryButton, NewWindow, Welcome } from './components/Desktop'
+import { FileUp, Braces, ListChecks, ChartColumn, CalendarDays, FolderOpen } from 'lucide-react'
+import { campus } from './campus'
+
+const templates = [
+  { ...campus, icon: <CalendarDays/> },
+  { name: 'Blank script', icon: <Braces/>, code: '' },
+  { name: 'Quiz scorer', icon: <ListChecks/>, code: [
+    '// Try changing the answers and run again.',
+    'const answers = ["A", "C", "B", "A"];',
+    'const key = ["A", "B", "B", "A"];',
+    '',
+    'const score = answers.filter((value, i) => value === key[i]).length;',
+    'console.log("Score", score, "out of", key.length);',
+    'console.log((100 * score / key.length) + "%");',
+  ].join('\n') },
+  { name: 'Study tracker', icon: <ChartColumn/>, code: [
+    '// Hours spent studying this week',
+    'const hours = { Mon: 2, Tue: 4, Wed: 1, Thu: 3, Fri: 2 };',
+    'let total = 0;',
+    'for (const [day, count] of Object.entries(hours)) {',
+    '  console.log(day, "█".repeat(count), count);',
+    '  total += count;',
+    '}',
+    'console.log("Total hours", total);',
+  ].join('\n') },
+]
 
 const Canvas = lazy(() => import('./components/Canvas'))
 
@@ -34,7 +61,8 @@ function Illustration() {
 }
 
 function Auth({ onLogin }) {
-  const [signup, setSignup] = useState(true)
+  const [welcome, setWelcome] = useState(Boolean(window.nexusDesktop))
+  const [signup, setSignup] = useState(!window.nexusDesktop)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   async function submit(e) {
@@ -52,7 +80,7 @@ function Auth({ onLogin }) {
     </section>
     <section className="authRight">
       <Brand/>
-      <form className="stack login" onSubmit={submit}>
+      {welcome ? <Welcome onLogin={onLogin} accounts={() => setWelcome(false)}/> : <form className="stack login" onSubmit={submit}>
         <div className="eyebrow"><span className="dot"/> LOCAL SERVER</div>
         <div><h2>{signup ? 'Create an account' : 'Welcome back'}</h2>
           <p>{signup ? 'Set up your profile on this Nexus server.' : 'Sign in to open your workspaces.'}</p></div>
@@ -62,12 +90,15 @@ function Auth({ onLogin }) {
         <button className="primary" disabled={busy}>{signup ? 'Create account' : 'Sign in'} <ArrowRight/></button>
         <p className="center">{signup ? 'Already have an account? ' : 'New to Nexus? '}
           <button type="button" className="link" onClick={() => { setSignup(!signup); setError('') }}>{signup ? 'Sign in' : 'Create account'}</button></p>
-      </form>
+        {window.nexusDesktop && <button type="button" className="link" onClick={() => setWelcome(true)}>Back to device</button>}
+      </form>}
     </section>
   </main>
 }
 
 function Dashboard({ user, onOpen, logout }) {
+  const picker = useRef(null)
+  const projectPicker = useRef(null)
   const [rooms, setRooms] = useState(null)
   const [name, setName] = useState('')
   const [error, setError] = useState('')
@@ -76,23 +107,49 @@ function Dashboard({ user, onOpen, logout }) {
     api('workspaces').then(data => { setRooms(data); setError('') }).catch(e => setError(e.message))
   }
   useEffect(load, [])
-  async function create(e) {
-    e.preventDefault()
+  async function create(project) {
     setBusy(true)
-    try { onOpen(await api('workspaces', { name })) }
+    try { onOpen(await api('workspaces', { name: project.name, code: project.code, project: project.project })) }
     catch (e) { setError(e.message); setBusy(false) }
+  }
+  async function importScript(e, project = false) {
+    const file = e.target.files[0]
+    e.target.value = ''
+    if (!file) return
+    setBusy(true)
+    try {
+      if (project) {
+        if (!/\.nexus\.json$/i.test(file.name) || file.size > 3200000) throw new Error('Choose a .nexus.json project copy up to 3.2 MB.')
+        const data = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer()))
+        if (!data?.project || typeof data.name !== 'string') throw new Error('Invalid Nexus project copy.')
+        await create({ name: data.name, project: data.project })
+        return
+      }
+      if (!/\.js$/i.test(file.name) || file.size > 256000) throw new Error('Choose a .js file up to 64,000 characters.')
+      const code = new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer())
+      if (code.includes('\0')) throw new Error('Use a UTF-8 JavaScript text file.')
+      await create({ name: file.name.slice(0, 60), code })
+    } catch (err) { setError(err.message); setBusy(false) }
   }
   return <div className="dotted dashboard">
     <header><Brand/><ChevronRight/><span>Workspaces</span><div className="spacer"/><span className="email">{user.email}</span>
+      {window.nexusDesktop && <><NewWindow/><LibraryButton/></>}
       <button onClick={logout} title="Sign out"><LogOut/> Sign out</button></header>
     <main>
       <div className="eyebrow"><Layers/> NEXUS HOME</div>
       <h1>Workspaces</h1>
-      <p>Start a project or open a canvas shared with you.</p>
-      <form className="create" onSubmit={create}>
+      <p>Start with a script, explore a sample website or import a project copy.</p>
+      <form className="create" onSubmit={e => { e.preventDefault(); create({ name }) }}>
         <input aria-label="Workspace name" placeholder="Workspace name" maxLength="60" required value={name} onChange={e => setName(e.target.value)} />
         <button className="primary" disabled={busy || !name.trim()}><Plus/> Create workspace</button>
       </form>
+      <div className="starters">
+        <input hidden type="file" accept=".js" ref={picker} onChange={importScript} aria-label="Import JavaScript file"/>
+        <input hidden type="file" accept=".nexus.json" ref={projectPicker} onChange={e => importScript(e, true)} aria-label="Import Nexus project"/>
+        <button disabled={busy} onClick={() => projectPicker.current.click()}><FolderOpen/> Import project</button>
+        <button disabled={busy} onClick={() => picker.current.click()}><FileUp/> Import .js</button>
+        {templates.map(t => <button key={t.name} disabled={busy} onClick={() => create(t)}>{t.icon}{t.name}</button>)}
+      </div>
       {error && <p role="alert">{error}</p>}
       <div className="row"><h3>All workspaces {rooms && ' · ' + rooms.length}</h3><button onClick={load} title="Refresh workspaces"><RefreshCw/></button></div>
       {rooms?.length === 0 && <div className="empty"><Box/><strong>No workspaces yet</strong><p>Give your first workspace a name above.</p></div>}

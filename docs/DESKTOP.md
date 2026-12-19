@@ -1,0 +1,60 @@
+# Nexus Desktop 0.3.0-beta.1
+
+**Windows x64 · Local preview · ISC**
+
+The desktop app packages its own UI, Node runtime, QuickJS worker and SQLite database. It runs on one computer without a paid service, cloud account or internet connection after installation. The browser edition still works independently.
+
+![Nexus Desktop showing examples and JavaScript import](desktop-home.png)
+
+## Use the Windows build
+
+1. Obtain the installer and checksum from a trusted maintainer or build them locally. This preview has no code-signing certificate. If Windows or your organization blocks unsigned applications, use the source-based browser version on an approved device. A checksum checks file integrity. It cannot authenticate the publisher on its own.
+2. If upgrading, first save all files and use **Libraries → Save backup**, then close Nexus. Run `Nexus-Setup-0.3.0-beta.1-x64.exe`. Choose your Windows account if asked, then accept the suggested folder or browse to a dedicated folder such as `D:\Apps\Nexus`. Keep the installation separate from your source code and personal files. Click **Install**, leave **Run Nexus** checked and click **Finish**. You do not need Node, npm, Docker, MongoDB, Python or a terminal.
+3. Select **Continue on this device** to use a shared, password-free profile on this Windows account. Or choose **Sign in or create a local account** for a named workspace identity. These identities do not prevent someone with access to the Windows account from copying the library.
+4. Try **Campus events** for a [multi-file website](PROJECTS.md), or **Quiz scorer** for a single script. Ctrl+S saves the active file. Ctrl+Enter saves and runs a standalone script. The console handles synchronous JavaScript and has no Node or browser APIs.
+5. **Import .js** creates a workspace from a UTF-8 JavaScript file up to 64,000 characters. The import does not execute the code or modify the source. Review it before running. **Export JavaScript** saves a copy of the current editor text, including unsaved edits, under a new filename. It excludes chat and accounts.
+6. **New window** opens a separate sign-in session on the same computer. To test collaboration, create a second named account, add its email with **Invite** in the first window and refresh the second account's workspace list. Both windows can now share code, messages and results. Opening Nexus again from Windows focuses the existing app.
+
+### If setup closes and no window appears
+
+Double-click **Nexus** on the desktop or open **Start → All apps → Nexus**. If Windows Search does not show it, press Win+R, enter `shell:programs` and open **Nexus** there. You can also open `Nexus.exe` inside the folder you chose.
+
+The first beta (0.2.0-beta.1) installed without asking for a folder and closed without launching the app. Press Win+R and enter `%LOCALAPPDATA%\Programs\nexus-workspace\Nexus.exe` to open that version directly. You can keep using it without reinstalling. To upgrade, save your work, back up the library, close Nexus and run the new setup. The library stays in your Windows profile even when you choose another installation folder.
+
+### Back up and recover
+
+From the welcome screen or dashboard, open **Libraries**. The active file and its directory are shown there. Libraries live under the current user's application data in a Libraries folder, separate from the executable and developer checkout.
+
+- **Save backup** creates a consistent SQLite snapshot of the active library. Use a new filename. This includes all local profiles, password hashes, memberships, saved code, layouts and chat. Keep the backup private. Unsent edits and terminal output are excluded.
+- **Import a copy** validates a Nexus SQLite database and creates another independent library. Close other Nexus windows and click **Open** beside the imported name. Confirm restart, then sign in using the account from that library. The previous library remains available in the same menu.
+- **Move from v0.1** by saving edits, stopping the old browser server and keeping a separate backup of the entire `backend/data` folder. Choose its `nexus.sqlite` file in **Import a copy**. Keep accompanying journal files together with the source. Open the new copy and use your old local email and password. The device profile is separate. MongoDB data cannot be imported through this dialog.
+- **Before upgrading**, close all windows after making a backup. Use the same Windows profile. Verify the active library, saved script and chat after the upgrade. Uninstall via Windows Settings. The installer is configured to keep user data. Make a backup first and test recovery on a disposable library before relying on it.
+
+### Desktop and browser boundaries
+
+Desktop opens a private loopback port selected by the operating system, separate from the CLI server on port 5000. It uses isolated window sessions, a sandboxed renderer and a small set of native file and library controls. The service exits with the app. The standalone desktop configuration uses SQLite and QuickJS. It does not load the developer's environment file or activate optional shell or model integrations. There is no remote hosting or automatic updating in this build.
+
+## Build and test on Windows
+
+Use Windows x64 with Node 22.20 or a compatible newer release and npm. The setup and first packaging command require network access to download build tools. Run from the repository root.
+
+```powershell
+npm run desktop:setup
+npm run desktop
+```
+
+Close the development app before packaging. Use these commands to run the checks and create the installer.
+
+```powershell
+npm test
+npm run e2e
+npm run desktop:dist
+npm run desktop:test
+Get-FileHash .\release\Nexus-Setup-0.3.0-beta.1-x64.exe -Algorithm SHA256
+```
+
+For a quicker build without the installer, use `npm run desktop:pack`. The test launches `release/win-unpacked/Nexus.exe` with a new profile in the ignored `desktop/.test-data` directory. It exercises the real desktop executable, database and IPC. File picker responses and restart confirmation are simulated. The harness launches the second process itself. Keep the unpacked app together with its adjacent runtime and resources.
+
+On English Windows, run `./desktop/test/installer.ps1 -PreviewOnly` in PowerShell to check the folder chooser and dismiss it before installation. The full test is restricted to a clean GitHub-hosted Windows runner. It installs to a custom folder, checks that **Run Nexus** is selected, clicks **Finish**, and checks both shortcuts and the app window.
+
+**Release checks still required.** Verify Windows setup, Start menu discovery, upgrade and uninstall on a clean standard-user account. Review code signing and build-tool advisories before public distribution. The Windows CI job builds and exercises the app on public repositories. It does not publish artifacts. See the [release checklist](RELEASE.md).

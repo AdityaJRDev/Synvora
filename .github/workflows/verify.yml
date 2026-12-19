@@ -4,6 +4,26 @@ permissions:
   contents: read
 
 jobs:
+  windows-desktop:
+    if: github.event.repository.private == false
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm run desktop:setup
+      - run: npm run desktop:dist
+      - run: npm run desktop:test
+      - name: Test Windows setup, shortcuts and first launch
+        shell: pwsh
+        env:
+          NEXUS_RUNNER_TYPE: ${{ runner.environment }}
+        run: ./desktop/test/installer.ps1
+
   local:
     if: github.event.repository.private == false
     runs-on: ubuntu-latest

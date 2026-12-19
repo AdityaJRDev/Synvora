@@ -8,6 +8,7 @@ const { Types } = require('mongoose');
 const { hash, verify, sessions } = require('./auth');
 const { sqliteStore, mongoStore } = require('./config/db');
 const { registerWorkspace } = require('./workspace');
+const { importProject, ProjectError, checkCode } = require('./project');
 
 const newId = () => new Types.ObjectId().toHexString();
 const starter = [
@@ -26,17 +27,35 @@ function emailOf(body) {
   return email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email : null;
 }
 
-function createHub({ db, port = 5000, origin, useDocker = false, model }) {
+function createHub({ db, port = 5000, origin, useDocker = false, model, desktopKey }) {
   const app = express();
   const server = http.createServer(app);
   const origins = origin ? [new URL(origin).origin] :
     ['localhost', '127.0.0.1'].flatMap(host => ['http://' + host + ':' + port, 'http://' + host + ':5173']);
-  const allowed = req => !req.headers.origin || origins.includes(req.headers.origin);
+  function allowed(req) {
+    if (!desktopKey) return !req.headers.origin || origins.includes(req.headers.origin);
+    const host = '127.0.0.1:' + server.address()?.port;
+    return req.headers.host === host &&
+      (!req.headers.origin || req.headers.origin === 'http://' + host) &&
+      req.headers.cookie?.split(/;\s*/).includes('nexusDesktop=' + desktopKey);
+  }
   const io = new Server(server, {
     maxHttpBufferSize: 512 * 1024,
     allowRequest: (req, done) => done(null, allowed(req)),
   });
   const auth = sessions(io, origin?.startsWith('https:') || false);
+  if (desktopKey) {
+    io.engine.use((req, res, next) => {
+      if (!allowed(req)) return res.writeHead(403).end();
+      next();
+    });
+    app.use((req, res, next) => {
+      const endpoint = '127.0.0.1:' + server.address().port;
+      res.set('Content-Security-Policy', "default-src 'self'; style-src 'self' 'unsafe-inline'; " +
+        "connect-src 'self' ws://" + endpoint + "; object-src 'none'; base-uri 'none'; frame-ancestors 'none'");
+      next();
+    });
+  }
   const attempts = new Map();
   const cleanup = setInterval(() => attempts.clear(), 60000).unref();
   app.disable('x-powered-by');
@@ -46,12 +65,28 @@ function createHub({ db, port = 5000, origin, useDocker = false, model }) {
     if (!allowed(req)) return res.sendStatus(403);
     next();
   });
+  app.post('/api/workspaces', express.json({ limit: '3200kb' }));
   app.use('/api', express.json({ limit: '8kb' }), (req, res, next) => {
     res.set('Cache-Control', 'no-store');
     req.session = auth.get(req);
     next();
   });
-  app.get('/api/health', (_, res) => res.json({ ok: true, service: 'nexus-workspace' }));
+  app.get('/api/health', (_, res) => res.json({ ok: true, service: 'nexus-workspace', version: require('./package.json').version }));
+  if (desktopKey) {
+    // Reserved identifier cannot be used via email login or invitation.
+    app.post('/api/personal', async (req, res) => {
+      const email = 'This device';
+      let user = await db.byEmail(email);
+      if (!user) {
+        user = { _id: newId(), email, passwordHash: 'local-only' };
+        await db.createUser(user);
+      }
+      const profile = { id: user._id, email };
+      auth.revoke(req.session?.key);
+      auth.issue(res, profile);
+      res.json(profile);
+    });
+  }
   app.post(['/api/register', '/api/login'], async (req, res) => {
     const count = (attempts.get(req.ip) || 0) + 1;
     attempts.set(req.ip, count);
@@ -88,8 +123,17 @@ function createHub({ db, port = 5000, origin, useDocker = false, model }) {
   app.post('/api/workspaces', async (req, res) => {
     const name = typeof req.body?.name === 'string' && req.body.name.trim();
     if (!name || name.length > 60) return res.status(400).json({ error: 'Choose a name up to 60 characters.' });
+    const { code = starter } = req.body;
+    let project;
+    try {
+      checkCode(code);
+      if ('project' in req.body) project = importProject(req.body.project);
+    } catch (err) {
+      if (err instanceof ProjectError) return res.status(400).json({ error: err.message });
+      throw err;
+    }
     const workspace = { _id: newId(), name, tenantId: req.user.id };
-    await db.createWorkspace({ ...workspace, code: starter });
+    await db.createWorkspace({ ...workspace, code: project ? '' : code, project });
     res.status(201).json(workspace);
   });
   app.post('/api/workspaces/:id/members', async (req, res) => {

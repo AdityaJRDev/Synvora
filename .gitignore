@@ -21,3 +21,7 @@ backend/data/
 frontend/playwright-report/
 frontend/test-results/
 *.sqlite*
+
+# Local desktop builds
+/release/
+/desktop/.test-data/

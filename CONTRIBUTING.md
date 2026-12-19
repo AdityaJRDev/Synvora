@@ -1,6 +1,6 @@
 # Contributing to Nexus
 
-Start with [the local setup](README.md). Keep the default path usable without paid services, external accounts, Docker or a model. Use a feature branch, describe the problem in your pull request, and include a regression test or a reproducible manual check. Include desktop and narrow-screen screenshots for interface changes. Never include real workspace content or credentials.
+Start with [the local setup](README.md) or the [Windows packaging and testing guide](docs/DESKTOP.md). Keep the default path usable without paid services, external accounts, Docker or a model. Use a feature branch, describe the problem in your pull request, and include a regression test or a reproducible manual check. Include desktop and narrow-screen screenshots for interface changes. Never include real workspace content or credentials.
 
 ## How it works
 

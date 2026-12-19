@@ -1,6 +1,6 @@
 # Nexus • Product plan through 1.0
 
-**Planning draft.** The current app is a local browser alpha. The desktop installer and team connections below are proposed work. [Engineering plan and backlog](BUILD-PLAN.md) · [Release checklist](RELEASE.md) · [Current setup](../README.md)
+**0.3 project files preview.** The Windows and browser clients can edit and export a multi-file website. In-app preview, full Windows lifecycle checks and cross-device connections remain open. [Project guide](PROJECTS.md) · [Desktop guide](DESKTOP.md) · [Engineering plan and backlog](BUILD-PLAN.md) · [Release checklist](RELEASE.md) · [Current setup](../README.md)
 
 ## What a successful project looks like
 
@@ -63,11 +63,11 @@ A free connection route must be tested on **two different home networks** as wel
 
 | Current evidence | Remaining gap |
 | --- | --- |
-| A React canvas with CodeMirror, chat and console. An Express and Socket.IO hub verifies sessions and workspace membership on join | Browser only. The hub listens on loopback. The existing two-browser test runs on one host |
-| SQLite persistence, optional MongoDB, revisions on one code field, chat history and panel positions | No project tree, multi-file migration, durable draft recovery, historical snapshots or user-facing restore |
+| A React canvas with CodeMirror, chat and console in Windows and browser clients. The Express and Socket.IO hub verifies sessions and membership on join | Loopback only. Both multi-window and two-browser tests run on one host |
+| SQLite migration, optional MongoDB, per-file revisions, project tree, tabs, archive, restore, Nexus copies and ZIP export | Durable draft recovery, historical snapshots, binary assets and broader import formats remain open |
 | QuickJS executes synchronous snippets with limits. Syntax help is built in | No complete web preview. The optional Docker shell and editor do not share one project snapshot |
 | Local accounts, owner adds an existing email, sessions end on logout or restart | Email ownership is unverified. Registration is open. No member removal, viewer role or invitation lifecycle |
-| Existing backend tests, Playwright workflow, documentation and license | Packaging, real-device collaboration, independent permission review and public release remain open |
+| Backend tests, Playwright browser and desktop checks, Windows installer, library backups and restore as a copy | Clean-PC installation and upgrade, real-device collaboration, independent permission review and public release remain open |
 
 ## Delivery order
 
@@ -112,8 +112,8 @@ If users struggle to join, recover or export, prioritize that failure before add
 - **Distribution** — public source and tested release artifacts. Use standard public-repository automation or build locally. Avoid payment cards, free trials and chargeable storage. Pursue free open-source signing where eligible. If signing is unavailable, document platform restrictions honestly.
 - **Support** — one maintainer owns release decisions. Contributors can take individual tasks with test criteria. Seek volunteer classroom pilots and platform reviewers. Do not commit to uptime or response guarantees the project cannot support.
 
-## First work session
+## Next verification
 
-Start with [A1–A3 in the build plan](BUILD-PLAN.md#first-iteration). Preserve the existing alpha, then prove the Windows packaging and two-network connection assumptions with disposable projects. Bring back install size, startup time, memory, setup steps, network results, failures and a decision on the reference connection method. Do not open the current local server to the network.
+Finish the [baseline and feasibility checks](BUILD-PLAN.md#first-iteration) on a clean Windows account and two actual networks. Record memory, setup steps, network results and failures. Keep the private-network trial independent of the current local server. Verify the upgrade with backups from older releases and trial an isolated opt-in preview of Campus events.
 
 [Technical choices, tasks and tests](BUILD-PLAN.md) · [Publication and rollback](RELEASE.md) · [Current security limitations](../SECURITY.md)

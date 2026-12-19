@@ -1,0 +1,21 @@
+.desktopWelcome .accountButton { padding: 13px }
+.dashboard .create { margin-bottom: 14px }
+.starters { display: flex; gap: 9px; flex-wrap: wrap; margin-bottom: 40px }
+.starters button { font-size: 13px; background: #18191e; font-weight: 600 }
+.starters button svg { width: 16px; color: #bfaefa }
+.starters button:first-of-type svg { color: var(--accent) }
+.desktopWelcome .accessNote { font-size: 13px; margin-top: -12px }
+.desktopWelcome .currentLibrary { margin-top: 8px; padding-top: 22px; border-top: 1px solid var(--border) }
+.currentLibrary span { font: 13px var(--mono); color: var(--muted); overflow-wrap: anywhere }
+.libraryDialog { width: min(510px,92vw); overflow-wrap: anywhere }
+.libraryDialog p { font-size: 14px }
+.libraryRows { display: grid; gap: 8px; max-height: 28vh; overflow-y: auto }
+.libraryRows .row { padding: 12px 14px; background: #121317; border-radius: 10px; min-height: 57px }
+.libraryRows strong { flex: 1; font-size: 14px }
+.activeLibrary { display: inline-flex; align-items: center; gap: 5px; color: var(--accent); font-size: 13px }
+.libraryActions { display: flex; gap: 10px; flex-wrap: wrap }
+.libraryActions button { flex: 1; padding: 12px }
+.libraryLocation { border-top: 1px solid var(--border); padding-top: 18px }
+.libraryLocation p { font: 12px/1.6 var(--mono); margin-top: 6px }
+.libraryLocation .link { display: flex }
+@media(max-width:960px) { .dashboard header .email { display: none } }

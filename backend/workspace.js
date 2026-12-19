@@ -1,4 +1,10 @@
 const { docker, javascript } = require('./runner');
+const { readProject, editProject, ProjectError } = require('./project');
+
+function script(project, id) {
+  return project.entries.find(item => !item.folder && !item.archive &&
+    (id === undefined ? item.path === 'main.js' : item.id === id));
+}
 
 async function assistant(model, question, code) {
   if (question.toLowerCase() === 'check') {
@@ -70,8 +76,11 @@ function registerWorkspace({ io, auth, db, newId, useDocker, model }) {
       });
     }
     on('snapshot', async () => {
-      const { code, revision, layout } = await db.workspace(id);
-      return { code, revision, layout, messages: await db.messages(id), model: Boolean(model), useDocker };
+      const workspace = await db.workspace(id);
+      const project = readProject(workspace);
+      const main = script(project);
+      return { project, code: main?.code, revision: main?.revision, layout: workspace.layout,
+        messages: await db.messages(id), model: Boolean(model), useDocker };
     });
     on('tile-moved', async ({ tile, x, y }) => {
       if (!['editor', 'console', 'chat'].includes(tile) ||
@@ -79,17 +88,33 @@ function registerWorkspace({ io, auth, db, newId, useDocker, model }) {
       await db.move(id, tile, { x, y });
       room.emit('tile-moved', { tile, x, y });
     });
-    on('save', async ({ code, revision }) => {
-      if (typeof code !== 'string' || code.length > 64000 || !Number.isSafeInteger(revision) || revision < 0)
-        return { error: 'Invalid file. Limit main.js to 64,000 characters.' };
-      if (!await db.save(id, revision, code)) {
-        const latest = await db.workspace(id);
-        return { conflict: true, code: latest.code, revision: latest.revision };
+    async function change(op) {
+      // Reapply independent file saves after a concurrent commit. Never rebase a tree edit.
+      for (let attempt = 0; attempt < 5; attempt++) {
+        const w = await db.workspace(id);
+        const current = readProject(w);
+        if (op.action === 'save') {
+          const file = script(current, op.id);
+          if (!file || op.revision !== file.revision) {
+            return { conflict: true, project: current, code: file?.code, revision: file?.revision };
+          }
+          op.id = file.id;
+        }
+        try {
+          const result = editProject(current, op, w.tenantId === user.id);
+          if (!await db.saveProject(id, w.project, result.project)) continue;
+          const file = script(result.project, op.id);
+          socket.to(id).emit('saved', { project: result.project });
+          return { ...result, revision: file?.revision };
+        } catch (err) {
+          if (err instanceof ProjectError) return { error: err.message };
+          throw err;
+        }
       }
-      const saved = { revision: revision + 1, code };
-      socket.to(id).emit('saved', saved);
-      return saved;
-    });
+      return { error: 'The project is busy. Save again.' };
+    }
+    on('save', ({ code, revision, fileId }) => change({ action: 'save', code, revision, id: fileId }));
+    on('project', change);
     async function post(sender, message) {
       const doc = { _id: newId(), workspaceId: id, sender, message, timestamp: new Date().toISOString() };
       await db.insertMessage(doc);
@@ -104,23 +129,25 @@ function registerWorkspace({ io, auth, db, newId, useDocker, model }) {
       thinking.add(id);
       room.emit('thinking', true);
       try {
-        const { code } = await db.workspace(id);
-        await post('Nexus Agent', await assistant(model, message.slice(6).trim(), code));
+        const main = script(readProject(await db.workspace(id)));
+        await post('Nexus Agent', main ? await assistant(model, message.slice(6).trim(), main.code)
+          : 'The agent reads main.js in the project root. Create or restore that file first.');
       } finally {
         thinking.delete(id);
         room.emit('thinking', false);
       }
     });
-    on('execute', async ({ command, revision }) => {
+    on('execute', async ({ command, revision, fileId }) => {
       if (typeof command !== 'string' || !command.trim() || command.length > 4000) return { error: 'Invalid command.' };
       if (running.has(id) || running.size >= 4) return { error: 'Runner is busy. Try again shortly.' };
       running.add(id);
       try {
-        const file = command.trim() === 'run';
-        const w = await db.workspace(id);
-        if (file && revision !== w.revision) return { error: 'File changed. Review it before running.' };
-        const source = file ? w.code : command;
-        room.emit('command', { sender: user.email, command: file ? 'run main.js · v' + revision : command });
+        const run = command.trim() === 'run';
+        const file = run && script(readProject(await db.workspace(id)), fileId);
+        if (run && (!file || revision !== file.revision || !/\.js$/i.test(file.path)))
+          return { error: 'Open a saved JavaScript file and review it before running.' };
+        const source = file ? file.code : command;
+        room.emit('command', { sender: user.email, command: file ? 'run ' + file.path + ' · v' + revision : command });
         const result = useDocker ? await docker(id, file ? 'node' : 'bash', source) : await javascript(source, !file);
         room.emit('output', result);
       } finally { running.delete(id); }

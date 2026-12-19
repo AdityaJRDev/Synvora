@@ -18,7 +18,7 @@ export function useWorkspace(workspace) {
   const [connection, setConnection] = useState(null)
   const [status, setStatus] = useState('Connecting')
   const [error, setError] = useState('')
-  const [file, setFile] = useState(null)
+  const [project, setProject] = useState(null)
   const [messages, setMessages] = useState([])
   const [layout, setLayout] = useState({})
   const [people, setPeople] = useState([])
@@ -26,8 +26,9 @@ export function useWorkspace(workspace) {
   const [thinking, setThinking] = useState(false)
   const [settings, setSettings] = useState({})
   function append(line) { setLines(prev => [...prev.slice(-99), line]) }
-  function updateFile(next) {
-    setFile(old => !old || old.revision < next.revision ? { code: next.code, revision: next.revision } : old)
+  function updateProject({ project: next }) {
+    if (!next) throw new Error('Restart the Nexus server to enable project files.')
+    setProject(old => !old || old.seq < next.seq ? next : old)
   }
   useEffect(() => {
     const socket = io({ auth: { workspace }, forceNew: true })
@@ -36,7 +37,7 @@ export function useWorkspace(workspace) {
         const snapshot = await socket.timeout(8000).emitWithAck('snapshot', {})
         if (!socket.connected) return
         if (snapshot.error) throw new Error(snapshot.error)
-        updateFile(snapshot)
+        updateProject(snapshot)
         setMessages(prev => mergeMessages(snapshot.messages, prev.filter(m =>
           m.timestamp > (snapshot.messages.at(-1)?.timestamp || ''))))
         setLayout(snapshot.layout || {})
@@ -56,7 +57,7 @@ export function useWorkspace(workspace) {
       setError(e.message)
     })
     socket.on('presence', setPeople)
-    socket.on('saved', updateFile)
+    socket.on('saved', updateProject)
     socket.on('thinking', setThinking)
     socket.on('chat-message', m => setMessages(prev => mergeMessages(prev, [m])))
     socket.on('tile-moved', ({ tile, x, y }) => setLayout(prev => ({ ...prev, [tile]: { x, y } })))
@@ -65,14 +66,15 @@ export function useWorkspace(workspace) {
     return () => { socket.removeAllListeners(); socket.disconnect() }
   }, [workspace])
 
-  async function send(event, body) {
+  async function send(event, body, report = setError) {
     try {
       if (status !== 'Live' || !connection?.connected) throw new Error('No connection. Reconnect before continuing.')
       const response = await connection.timeout(70000).emitWithAck(event, body)
       if (response.error) throw new Error(response.error)
+      if (response.project) updateProject(response)
       return response
-    } catch (e) { setError(e.message); return null }
+    } catch (e) { report(e.message); return null }
   }
-  return { status, error, setError, people, file, updateFile, messages, layout, setLayout, settings,
+  return { status, error, setError, people, project, messages, layout, setLayout, settings,
     thinking, lines, clear: () => setLines([]), send }
 }

@@ -1,0 +1,108 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { DatabaseSync } = require('node:sqlite');
+const { sqliteStore } = require('../../backend/config/db');
+const { createHub } = require('../../backend/server');
+const { readProject, editProject } = require('../../backend/project');
+const { libraries, copyLibrary } = require('../library.cjs');
+const { once } = require('node:events');
+
+function fixture(t) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'nexus-libraries-'));
+  t.after(() => {
+    for (const name of fs.readdirSync(root)) fs.unlinkSync(path.join(root, name));
+    fs.rmdirSync(root);
+  });
+  return libraries(root);
+}
+
+test('back up an open WAL database and switch to an independent copy', async t => {
+  const store = fixture(t);
+  const db = sqliteStore(store.current());
+  const original = store.active();
+  const backup = path.join(store.root, 'snapshot.backup');
+  try {
+    db.createUser({ _id: 'one', email: 'one@example.com', passwordHash: 'example' });
+    db.createWorkspace({ _id: 'w', name: 'Example', tenantId: 'one', code: '1' });
+    const save = (revision, code) => {
+      const w = db.workspace('w');
+      const { project } = editProject(readProject(w), { action: 'save', id: 'main', revision, code });
+      assert.ok(db.saveProject('w', w.project, project));
+    };
+    save(0, '2');
+    db.insertMessage({ _id: 'm', workspaceId: 'w', sender: 'one', message: 'Hello', timestamp: '2026' });
+    await copyLibrary(store.current(), backup);
+    save(1, '3');
+    await assert.rejects(copyLibrary(store.current(), backup), { code: 'EEXIST' });
+  } finally { db.close(); }
+  const name = await store.importCopy(backup);
+  assert.equal(store.active(), original);
+  assert.throws(() => store.select('../snapshot.backup'));
+  store.select(name);
+  const restored = sqliteStore(libraries(store.root).current());
+  try {
+    assert.equal(restored.workspace('w').project.entries[0].code, '2');
+    assert.equal(restored.messages('w')[0].message, 'Hello');
+  } finally { restored.close(); }
+  store.select(original);
+  const source = sqliteStore(store.current());
+  try { assert.equal(source.workspace('w').project.entries[0].code, '3'); } finally { source.close(); }
+});
+
+test('legacy library import preserves membership, chat, layout, empty text and revisions', async t => {
+  const store = fixture(t);
+  const old = sqliteStore(store.current());
+  for (const id of ['a', 'b']) old.createUser({ _id: id, email: id, passwordHash: 'example' });
+  old.createWorkspace({ _id: 'w', name: 'Lab', tenantId: 'a', code: '' });
+  old.addMember('w', 'b');
+  old.move('w', 'chat', { x: 22, y: -3 });
+  old.insertMessage({ _id: 'm', workspaceId: 'w', sender: 'a', message: 'Hi', timestamp: '2026' });
+  old.close();
+  const raw = new DatabaseSync(store.current());
+  raw.exec('ALTER TABLE workspaces DROP COLUMN project; UPDATE workspaces SET revision=8');
+  raw.close();
+  const copy = await store.importCopy(store.current());
+  store.select(copy);
+  for (let i = 0; i < 2; i++) {
+    const db = sqliteStore(store.current());
+    try {
+      const w = db.workspace('w');
+      assert.equal(w.tenantId, 'a');
+      assert.deepEqual(w.members, ['b']);
+      assert.equal(db.messages('w')[0].message, 'Hi');
+      assert.deepEqual(w.layout.chat, { x: 22, y: -3 });
+      assert.deepEqual(readProject(w).entries[0], { id: 'main', path: 'main.js', code: '', revision: 8, folder: false });
+    } finally { db.close(); }
+  }
+  assert.equal(fs.readdirSync(store.root).filter(n => n.endsWith('.pre-project.sqlite')).length, 1);
+  assert.equal(store.list().length, 2);
+});
+
+test('invalid databases never replace the active library', async t => {
+  const store = fixture(t);
+  const foreign = path.join(store.root, 'other.db');
+  new DatabaseSync(foreign).close();
+  await assert.rejects(store.importCopy(foreign), /compatible version/);
+  fs.writeFileSync(foreign, 'bad data');
+  await assert.rejects(store.importCopy(foreign));
+  assert.deepEqual(store.list(), []);
+});
+
+test('desktop access is bound to the local app session, including socket handshakes', async t => {
+  const hub = createHub({ db: sqliteStore(':memory:'), desktopKey: 'test-key' });
+  t.after(() => hub.close());
+  hub.server.listen(0, '127.0.0.1');
+  await once(hub.server, 'listening');
+  const url = 'http://127.0.0.1:' + hub.server.address().port;
+  const cookie = 'nexusDesktop=test-key';
+  assert.equal((await fetch(url + '/api/health')).status, 403);
+  assert.equal((await fetch(url + '/socket.io/?EIO=4&transport=polling')).status, 403);
+  assert.equal((await fetch(url + '/api/health', { headers: { cookie, origin: 'http://localhost:5173' } })).status, 403);
+  const enter = async () => (await fetch(url + '/api/personal', { method: 'POST', headers: { cookie } })).json();
+  const user = await enter();
+  assert.ok(user.id);
+  assert.deepEqual(await enter(), user);
+});

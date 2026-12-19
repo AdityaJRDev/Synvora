@@ -1,6 +1,10 @@
 # Security and intended use
 
-This is a local, trusted-team alpha. Keep Nexus on loopback. Do not forward its port, enable public tunnels or attach a public domain. A public source repository can be used to distribute the code without operating a public server.
+This is a local, trusted-team preview. Keep Nexus on loopback. Do not forward its port, enable public tunnels or attach a public domain. A public source repository can be used to distribute the code without operating a public server.
+
+The Windows desktop app uses a private loopback service with a temporary credential inside an isolated Electron session. It does not join the browser server on port 5000. Anyone with access to the same Windows profile can open the device workspace, switch libraries or back up all local profiles. Use separate operating system accounts for privacy. Only import trusted library files. A backup includes password hashes, source and private chat. Use JavaScript export to share code without sharing the database.
+
+The preview installer is unsigned. Verify its source and checksum, follow Windows and organizational security policies and report unexpected binaries. Do not turn off security controls to install Nexus.
 
 ## Boundaries
 

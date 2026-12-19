@@ -1,0 +1,48 @@
+appId: org.nexusworkspace.desktop
+productName: Nexus
+directories:
+  output: release
+electronDist: node_modules/electron/dist
+npmRebuild: false
+files:
+  - desktop/main.cjs
+  - desktop/preload.cjs
+  - desktop/library.cjs
+  - desktop/icon.ico
+  - backend/project.js
+  - LICENSE
+extraResources:
+  - from: LICENSE
+    to: LICENSE.nexus.txt
+  - from: .
+    to: hub
+    filter:
+      - desktop/service.cjs
+      - backend/server.js
+      - backend/auth.js
+      - backend/quickjs.js
+      - backend/runner.js
+      - backend/workspace.js
+      - backend/project.js
+      - backend/package.json
+      - backend/config/db.js
+      - backend/models/User.js
+      - backend/models/Workspace.js
+      - backend/models/ChatLog.js
+      - backend/node_modules/**/*
+      - "!backend/node_modules/.bin/**"
+      - frontend/dist/**/*
+win:
+  icon: desktop/icon.ico
+  target: nsis
+nsis:
+  oneClick: false
+  perMachine: false
+  selectPerMachineByDefault: false
+  allowToChangeInstallationDirectory: true
+  runAfterFinish: true
+  deleteAppDataOnUninstall: false
+  createStartMenuShortcut: true
+  createDesktopShortcut: true
+  artifactName: Nexus-Setup-${version}-${arch}.${ext}
+  uninstallDisplayName: Nexus Desktop
