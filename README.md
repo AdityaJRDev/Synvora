@@ -4,9 +4,23 @@
 
 A workspace for students and small teams. Edit a website across multiple files, run standalone JavaScript and collaborate with trusted teammates across computers.
 
-**0.6.0-beta.1 · Simultaneous editing for Windows and local browser installations · ISC**
+**0.8.0-beta.1 · Team website demos and personal canvas layouts · ISC**
 
-![Editing the Campus events website beside its live preview in Synvora](docs/preview.png)
+## Present a website together
+
+Open **Campus events** in a shared workspace. Choose **Preview → Present → Present saved site**. Teammates can select **Follow demo → Follow saved site** after reviewing the code. Switch between phone and full width or choose another page. Each participant runs a separate local preview. A new save ends the demo.
+
+![Following a teammate’s Campus events demo in Synvora](docs/demo.png)
+
+In **Canvas**, click **Shared layout** to switch to **My layout**. Drag a tile or focus its handle and press the arrow keys. Personal positions last until you leave the workspace. See the [team demo guide](docs/TEAMS.md#team-website-demos).
+
+## Recover your work
+
+Open **History** to name a checkpoint, compare saved versions and restore the project. Every restore saves a safety copy first. Open **Drafts** on the dashboard to recover work after closing a window, even if the team host is unavailable.
+
+![Compare a saved checkpoint with the current version](docs/history.png)
+
+Read the [recovery guide](docs/RECOVERY.md) for permissions, retention limits and how to undo a restore. Back up your library before upgrading.
 
 ## Pair two computers
 
@@ -21,7 +35,7 @@ Read the [₹0 network setup, permissions and troubleshooting guide](docs/TEAMS.
 
 ![Two editors making changes on the same line with a named cursor](docs/coedit.png)
 
-Choose **Editor** when inviting a coding partner. Both computers need Synvora 0.6. Save private drafts first. In **Co-edit**, colored cursors show where teammates are typing. Undo and redo apply to your changes. A brief network interruption can be reconciled while the window stays open. If sync cannot resume, use **Keep as draft** and export the file before leaving. See [co-editing and recovery](docs/TEAMS.md#co-editing-and-recovery).
+Choose **Editor** when inviting a coding partner. Use Synvora 0.8 on both computers. Save private drafts first. In **Co-edit**, colored cursors show where teammates are typing. Undo and redo apply to your changes. A brief network interruption can be reconciled while the window stays open. If sync cannot resume, use **Keep as draft** and export the file before leaving. See [co-editing and recovery](docs/TEAMS.md#co-editing-and-recovery).
 
 ## Try a website
 
@@ -65,7 +79,7 @@ If Synvora is already running, a second start prints the existing URL and exits.
 
 **Upgrading from Nexus?** Close the older app or server first. Synvora recognizes existing browser databases at `backend/data/nexus.sqlite` and imports earlier `.nexus.json` project copies. Existing `NEXUS_DB` and `NEXUS_RUNNER` settings remain supported when their `SYNVORA_` replacements are absent. See [desktop upgrades](docs/DESKTOP.md#upgrading-from-nexus) for library selection.
 
-Users, memberships, workspace names, saved code, chat and panel positions live in `backend/data/synvora.sqlite`. The latest 100 messages load on entry. Unsaved edits, console history and camera position are local to a tab. Sessions expire after 12 hours or a server restart. Back up the data directory with the server stopped. Keep it private.
+Users, memberships, workspace names, saved code, chat and panel positions live in `backend/data/synvora.sqlite`. The latest 100 messages load on entry. Version history stays with the host library. Draft recovery copies stay on the editing device. Console history and camera position are local to a tab. Sessions expire after 12 hours or a server restart. Back up the data directory with the server stopped. Keep it private.
 
 The console evaluates synchronous JavaScript in a fresh QuickJS worker per run. Use `console.log` for file output. No imports, filesystem, browser APIs, Node APIs, installed packages or persistent globals are provided in this mode. Use `run` or `clear` as console shortcuts. Source is limited to 64,000 characters. Output is capped at 16,000 characters.
 

@@ -1,4 +1,4 @@
-# Synvora 0.6 · Pair two computers for ₹0
+# Synvora 0.8 · Pair two computers for ₹0
 
 Use the same beta on both computers. Each person opens their own Synvora installation. Windows users can choose **Continue on this device**. Browser users [run Synvora locally](../README.md#run-the-browser-version-for-0) on their own computer and open their own loopback URL. You do not need to share a login, database, desktop credentials or the web server address.
 
@@ -33,6 +33,8 @@ Synvora offers local IPv4 addresses in 10/8, 172.16/12, 192.168/16 and 100.64/10
 | --- | --- | --- | --- |
 | See active files, member names, recent chat and live console output | Yes | Yes | Yes |
 | Chat, watch shared typing and open a private website preview | Yes | Yes | Yes |
+| Follow a saved website demo and arrange a personal canvas | Yes | Yes | Yes |
+| Present a saved website | No | Yes | Yes |
 | Share typing, create, move, edit, save and export files | No | Yes | Yes |
 | Run saved standalone JavaScript | No | QuickJS | Yes |
 | Manage guest access and archived files | No | No | Yes |
@@ -44,9 +46,23 @@ A viewer can copy visible text. Shared messages and saves persist in the host li
 - **Manual saves** still use per-file conflict checks. If a newer save arrives, use **Save a copy**, **Load theirs** or deliberately replace it after review. While someone is co-editing, manual replacement and archiving are blocked for that file.
 - **Recovery** after a brief network drop is automatic while the guest window stays open. The host holds the guest slot for up to 90 seconds. The guest retries up to ten times. Copy or export important drafts before leaving, refreshing, closing or requesting a fresh code. Revocation cannot recall existing copies.
 
+## Team website demos
+
+Try this exercise in **Campus events** with one teammate. Use version 0.8 on each device. This works with two local windows or an approved private team session. It uses the existing connection and requires no streaming service or paid account.
+
+1. Finish co-editing, wait for **Synced** and save the files you want to show. Review all pages, scripts and styles. A demo runs saved project code on each participating computer.
+2. As an editor or owner, open **Preview**. If **Load changes** appears, inspect the changes first. Choose **Present → Present saved site**. If your preview includes a private draft, it switches to the saved version and keeps the draft in the editor.
+3. As a teammate, review the code and choose **Follow demo → Follow saved site** only if you trust the whole site. You can also stay in your own preview. A late joiner sees the same choice. Viewers can follow.
+4. Ask the presenter to switch to **Phone width** and back to **Fit width**. Try a filter on one computer and check that the other computer keeps its own selection. The presenter can use the page menu to switch between saved HTML files. In-page links cannot switch pages during a demo.
+5. Choose **Leave demo** to leave independently, **Stop presenting** to finish or **End for all** as the owner. The owner can also open **Follow demo** and end the demo without running the site. **Stop preview** pauses execution locally until you restart it.
+
+The demo shares the presenter's name, a session ID, saved version, page selection and width mode. Actual width depends on the available space. No video, form input, browser console, cursor or scroll position is streamed by this feature. **Share typing**, **Co-edit** and console **Run** have separate sharing rules.
+
+One presenter can lead at a time. Any project save, including a co-edit batch, file change or restore, ends the demo. A presenter disconnect also ends it. After a follower reconnects, they must choose to follow again. To try a new version, review it and start another demo.
+
 ## Co-editing and recovery
 
-Both computers need 0.6. Invitations from 0.5 are incompatible. Upgrade both installations, then start a fresh private session. The same feature works with local accounts and desktop windows. No third-party collaboration service is required.
+Use 0.8 on both computers for team demos, checkpoints and draft recovery. Invitations from 0.5 are incompatible. Upgrade both installations, then start a fresh private session. The same feature works with local accounts and desktop windows. No third-party collaboration service is required.
 
 1. Give your teammate **Editor** access. Open the same file and save or copy any outstanding private drafts. Each writer selects **Co-edit** in the editor footer. This starts automatic saving to the host and shares your cursor on that file.
 2. Type on the same line. Names and colored cursors identify other writers. Synvora merges concurrent insertions and deletions. Check the combined code before running it. A successful merge can still contain a programming mistake.
@@ -54,9 +70,9 @@ Both computers need 0.6. Invitations from 0.5 are incompatible. Upgrade both ins
 4. Preview stays local. Select **Load changes** to review and run the updated site. Viewers can read synced text and use their own preview. They cannot co-edit or run the host's scripts.
 5. Choose **Leave co-edit** to return to manual editing. Switching files also ends co-editing for the current file. Other writers can continue.
 
-**If the network drops**, keep the window open. Edits made offline wait in memory. When the same session reconnects, the editor requests missing changes and merges pending work. The host retains up to 512 recent edits or 2 MiB of change records per open workspace, whichever limit comes first. Normal file saves, archiving, closing the last workspace connection and restarting the host can invalidate this history.
+**If the network drops**, keep the window open. Edits made offline wait in memory, with periodic recovery copies on this device. When the same session reconnects, the editor requests missing changes and merges pending work. The host retains up to 512 recent edits or 2 MiB of change records per open workspace, whichever limit comes first. Normal file saves, archiving, closing the last workspace connection and restarting the host can invalidate this history.
 
-**If recovery fails**, choose **Keep as draft**. Export the file to your computer before reloading, or use **Save a copy** when connected. Compare the result with the latest saved text. An in-flight edit may already have reached the host. Private drafts are lost when the window closes. There is no permanent version history.
+**If recovery fails**, choose **Keep as draft**. Export the file to your computer before reloading, or use **Save a copy** when connected. Compare the result with the latest saved text. An in-flight edit may already have reached the host. After closing a tab, look for **Drafts** on your local dashboard. See [history, checkpoints and offline recovery](RECOVERY.md).
 
 ## If it won't connect
 
@@ -75,6 +91,7 @@ The automated tests pair independent local services over encrypted loopback and 
 - Record app versions, OS, route, setup time and any cost. Keep invites and network identifiers out of public reports.
 - Confirm the numbers match. Decline one request, then admit a viewer and an editor with new codes.
 - Save different files, test a conflicting save, watch live typing, chat, run a script and preview the site independently.
+- Present a saved site, follow from a second computer, switch pages and check that a new save closes the demo. Confirm a viewer can follow and only an editor or host can start a demo.
 - Co-edit the same line, confirm both editors converge, undo one writer's edit and verify the other edit remains. Repeat after a brief connection interruption.
 - Interrupt the guest connection briefly, save a change on the host and verify recovery. Remove a guest and check that they receive no further updates.
 - Stop sharing. Confirm the host can reopen its saved project and an old invite fails. Record blocked routes and recovery steps.

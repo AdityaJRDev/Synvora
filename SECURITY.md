@@ -18,11 +18,21 @@ The preview installer is unsigned. Verify its source and checksum, follow Window
 - Data is stored locally in plaintext except password hashes. Protect database files, volumes, backups and browser access. Chat history is retained. There is no automatic deletion or quota. Use synthetic data and keep secrets out of code, chat, prompts and terminal commands.
 - Local model answers can be wrong. Review suggestions before applying them. The assistant receives a portion of the saved file when enabled. Do not configure a hosted model.
 
+## Team demos
+
+Only follow a demo after reviewing the entire saved website. Participants explicitly approve a saved project version. The presenter can switch between its HTML pages and width modes. Each participant runs the code in their own preview frame. A code change ends the session. Leaving or pausing stops the local frame. A personal canvas layout only changes tile positions and has no effect on permissions, shared edits or chat.
+
+## History and private drafts
+
+Historical versions include archived source and can contain earlier sensitive text. Owners can read and restore them. Editors can create checkpoints. Full library backups include retained versions. A restore may make previously removed content visible to the whole team. Inspect it first.
+
+Unsaved text can persist on the device after a restart or sign-out, including text from a guest session. Desktop drafts use a separate local SQLite database. Browser drafts use local storage. They are unencrypted and separated by account for convenience. Anyone with access to the same operating system or browser profile may be able to read them. Use separate profiles and delete unneeded copies. See [retention and recovery](docs/RECOVERY.md).
+
 ## Running a website
 
 **Co-edit** publishes changes to the workspace and saves them on the host automatically. The host keeps a bounded in-memory log for synchronization. Treat all participants with editor access as trusted writers. Co-editing broadcasts display names, file identifiers and cursor positions. Avoid entering secrets even briefly. Shared commits pause preview refresh until you explicitly load changes.
 
-Only open **Preview** for trusted code. Each user opts in locally. An authenticated workspace socket can request a short-lived, single-use frame URL. That endpoint serves the preview runtime and parser only. The editor checks the opaque frame's source and one-time proof before sending active project text over a dedicated message port. Drafts stay in that window unless the author enables Share typing. The preview has a different loopback hostname, a sandbox without same-origin privileges, a restrictive content policy and no desktop bridge. Incoming diagnostic messages are treated as text.
+Only open **Preview** for trusted code. Each user opts in locally. An authenticated workspace socket can request a short-lived, single-use frame URL. That endpoint serves the preview runtime and parser only. The editor checks the opaque frame's source and one-time proof before sending active project text over a dedicated message port. Manual drafts stay on the editing device unless the author enables Share typing or shares their changes. The preview has a different loopback hostname, a sandbox without same-origin privileges, a restrictive content policy and no desktop bridge. Incoming diagnostic messages are treated as text.
 
 The preview supports ordinary development mistakes, including a busy loop. The watchdog discards an unresponsive frame. It depends on browser process isolation and foreground timers. There is no hard per-frame memory quota or general containment guarantee for hostile code. Preview code can read the source files in its snapshot. Keep credentials out of projects and inspect changes before loading another session's version. Closing the preview removes its frame. Exported files run under the policies of the application that opens them.
 

@@ -20,11 +20,17 @@ function checkLibrary(db) {
   for (const [name, columns] of Object.entries(tables)) {
     const fields = db.prepare('PRAGMA table_xinfo(' + name + ')').all();
     const actual = fields.map(row => row.name).join(',');
-    const upgraded = name === 'workspaces' && actual === columns + ',project';
+    const upgraded = name === 'workspaces' && [',project', ',project,history', ',history', ',history,project']
+      .some(suffix => actual === columns + suffix);
     if ((!upgraded && actual !== columns) || fields.some(row => row.hidden)) {
       throw new Error('This library uses a different Synvora data format.');
     }
-    if (upgraded) {
+    if (upgraded && fields.some(row => row.name === 'history')) {
+      const { checkHistory } = require('../backend/history.js');
+      for (const row of db.prepare('SELECT history FROM workspaces WHERE history IS NOT NULL').iterate())
+        checkHistory(JSON.parse(row.history));
+    }
+    if (upgraded && fields.some(row => row.name === 'project')) {
       const { validate } = require('../backend/project.js');
       for (const row of db.prepare('SELECT project FROM workspaces WHERE project IS NOT NULL').iterate()) {
         validate(JSON.parse(row.project));

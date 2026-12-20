@@ -18,13 +18,18 @@ async function mongoStore(uri) {
       return plain(await Workspace.find({ $or: [{ tenantId: id }, { members: id }] })
         .select('name tenantId').sort({ createdAt: -1 }));
     },
-    async workspace(id) { return plain(await Workspace.findById(id)); },
+    async workspace(id) { return plain(await Workspace.findById(id).select('-history')); },
+    async versions(id) { return plain((await Workspace.findById(id).select('history')).history || []); },
+    async saveVersions(id, previous, history) {
+      const match = previous ? { 'project.seq': previous.seq } : { project: null };
+      return (await Workspace.updateOne({ _id: id, ...match }, { $set: { history } })).modifiedCount === 1;
+    },
     async addMember(id, member) {
       await Workspace.updateOne({ _id: id }, { $addToSet: { members: member } });
     },
-    async saveProject(id, previous, project) {
+    async saveProject(id, previous, project, history) {
       const match = previous ? { 'project.seq': previous.seq } : { project: null };
-      const result = await Workspace.updateOne({ _id: id, ...match }, { $set: { project } });
+      const result = await Workspace.updateOne({ _id: id, ...match }, { $set: history ? { project, history } : { project } });
       return result.modifiedCount === 1;
     },
     async move(id, tile, position) {
@@ -67,6 +72,8 @@ function sqliteStore(file) {
     }
     db.exec('ALTER TABLE workspaces ADD COLUMN project TEXT');
   }
+  if (!query('PRAGMA table_info(workspaces)').all().some(c => c.name === 'history'))
+    db.exec("ALTER TABLE workspaces ADD COLUMN history TEXT DEFAULT '[]'");
   return {
     close: () => db.close(),
     byEmail: email => query('SELECT * FROM users WHERE email=?').get(email),
@@ -76,15 +83,23 @@ function sqliteStore(file) {
     list: id => query(`SELECT _id, name, tenantId FROM workspaces WHERE tenantId=? OR
       _id IN (SELECT workspaceId FROM members WHERE userId=?) ORDER BY rowid DESC`).all(id, id),
     workspace(id) {
-      const w = query('SELECT * FROM workspaces WHERE _id=?').get(id);
+      const w = query('SELECT _id,tenantId,name,layout,code,revision,project FROM workspaces WHERE _id=?').get(id);
       if (!w) return null;
       const members = query('SELECT userId FROM members WHERE workspaceId=?').all(id).map(m => m.userId);
       return { ...w, project: JSON.parse(w.project), members, layout: JSON.parse(w.layout) };
     },
     addMember: (id, member) => query('INSERT OR IGNORE INTO members VALUES (?,?)').run(id, member),
-    saveProject: (id, previous, project) => query(
-      "UPDATE workspaces SET project=? WHERE _id=? AND json_extract(project,'$.seq') IS ?")
-      .run(JSON.stringify(project), id, previous?.seq ?? null).changes === 1,
+    versions: id => JSON.parse(query('SELECT history FROM workspaces WHERE _id=?').get(id).history || '[]'),
+    saveVersions: (id, previous, history) => query(
+      "UPDATE workspaces SET history=? WHERE _id=? AND json_extract(project,'$.seq') IS ?")
+      .run(JSON.stringify(history), id, previous?.seq ?? null).changes === 1,
+    saveProject(id, previous, project, history) {
+      const match = " WHERE _id=? AND json_extract(project,'$.seq') IS ?";
+      const args = [id, previous?.seq ?? null];
+      if (history) return query('UPDATE workspaces SET project=?,history=?' + match)
+        .run(JSON.stringify(project), JSON.stringify(history), ...args).changes === 1;
+      return query('UPDATE workspaces SET project=?' + match).run(JSON.stringify(project), ...args).changes === 1;
+    },
     move: (id, tile, pos) => query('UPDATE workspaces SET layout=json_set(layout,?,json(?)) WHERE _id=?')
       .run('$.' + tile, JSON.stringify(pos), id),
     messages: id => query('SELECT * FROM messages WHERE workspaceId=? ORDER BY rowid DESC LIMIT 100')

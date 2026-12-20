@@ -42,7 +42,11 @@ flowchart LR
 
 ## Connectivity
 
-**0.6 beta implementation.** Co-editing runs through the authenticated workspace socket and the existing private team bridge. CodeMirror's collaboration extension tracks each editor's unconfirmed transactions. The host serializes project writes, rebases incoming changes over recent edits, validates the result and persists each batch atomically before broadcasting it. A file revision counts accepted text transactions. The workspace sequence counts committed batches. Each writer can undo their own changes. The temporary log is for reconnects. Durable revision restore and shared preview selection are still planned.
+**0.8 beta implementation.** A presenter selects a page and width for one saved project version. Followers approve that snapshot locally. A new version or presenter disconnect ends the demo. Canvas users can keep tile positions private for a session. The next step is a student pilot using the [team guide](TEAMS.md#team-website-demos).
+
+**0.7 beta implementation.** Saved workspace versions persist alongside the project, with separate limits for automatic versions and named checkpoints. Restoring advances revisions and records the displaced project. Private drafts use local browser storage or a separate desktop database. See [history and recovery](RECOVERY.md).
+
+**0.6 beta implementation.** Co-editing runs through the authenticated workspace socket and the existing private team bridge. CodeMirror's collaboration extension tracks each editor's unconfirmed transactions. The host serializes project writes, rebases incoming changes over recent edits, validates the result and persists each batch atomically before broadcasting it. A file revision counts accepted text transactions. The workspace sequence counts committed batches. Each writer can undo their own changes. The temporary log is for reconnects. The 0.7 beta adds durable project history. Team preview selection arrived in 0.8.
 
 **0.5 beta implementation.** Each participant uses their own Synvora installation. The main HTTP app remains on loopback, including for browser users. A dedicated temporary Socket.IO endpoint accepts encrypted WebSockets on the owner's chosen private interface. The guest's local service verifies the host certificate against the invitation. This also works over a permitted private VPN without requiring a separate HTTPS server. See [pairing and pilot checks](TEAMS.md). Direct browser-only guest access and physical network trials remain future work.
 

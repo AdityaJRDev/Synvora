@@ -9,8 +9,10 @@ files:
   - desktop/main.cjs
   - desktop/preload.cjs
   - desktop/library.cjs
+  - desktop/drafts.cjs
   - desktop/icon.ico
   - backend/project.js
+  - backend/history.js
   - LICENSE
 extraResources:
   - from: LICENSE
@@ -24,9 +26,11 @@ extraResources:
       - backend/quickjs.js
       - backend/runner.js
       - backend/workspace.js
+      - backend/presentation.js
       - backend/team.js
       - backend/coedit.js
       - backend/project.js
+      - backend/history.js
       - backend/preview.js
       - backend/preview-runtime.js
       - backend/package.json

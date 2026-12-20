@@ -2,6 +2,8 @@ const { docker, javascript } = require('./runner');
 const { readProject, editProject, checkCode, ProjectError } = require('./project');
 const { hostControls, joinTeam } = require('./team');
 const { coediting } = require('./coedit');
+const { versionHistory } = require('./history');
+const { presentations } = require('./presentation');
 
 function script(project, id) {
   return project.entries.find(item => !item.folder && !item.archive &&
@@ -70,7 +72,9 @@ function registerWorkspace({ io, auth, db, newId, useDocker, model, issuePreview
     const { user, id, role } = socket.data;
     if (!rooms.has(id)) {
       const clients = new Set();
-      rooms.set(id, { clients, editing: coediting(db, id, clients), queue: Promise.resolve() });
+      const demo = presentations(clients, newId);
+      const history = versionHistory(db, id, demo.clear);
+      rooms.set(id, { clients, history, demo, editing: coediting(db, id, clients, history), queue: Promise.resolve() });
     }
     const shared = rooms.get(id);
     const { clients, editing } = shared;
@@ -96,6 +100,7 @@ function registerWorkspace({ io, auth, db, newId, useDocker, model, issuePreview
     editing.presence();
     socket.on('disconnect', () => {
       clients.delete(socket);
+      shared.demo.leave(socket);
       editing.leave(socket);
       room.emit('live-edit', { peer: socket.id });
       if (!clients.size) rooms.delete(id);
@@ -120,7 +125,16 @@ function registerWorkspace({ io, auth, db, newId, useDocker, model, issuePreview
       });
     }
     if (!role) on('preview-session', issuePreview);
+    on('present', payload => write(async () => shared.demo.change(socket, payload, readProject(await db.workspace(id)))));
     on('co-edit', payload => write(() => editing.sync(socket, payload)));
+    on('history', payload => write(async () => {
+      const result = await shared.history.manage(socket, payload, clients, editing);
+      if (result.restored) {
+        room.emit('saved', result, socket);
+        for (const peer of clients) room.emit('live-edit', { peer: peer.id });
+      }
+      return result;
+    }));
     on('live-edit', ({ fileId, revision, code }) => {
       const edit = { peer: socket.id, sender: user.email };
       if (fileId !== undefined) {
@@ -134,8 +148,9 @@ function registerWorkspace({ io, auth, db, newId, useDocker, model, issuePreview
       const workspace = await db.workspace(id);
       const project = readProject(workspace);
       const main = script(project);
-      return { project, code: main?.code, revision: main?.revision, layout: workspace.layout, coedit: true,
-        messages: await db.messages(id), model: !role && Boolean(model), useDocker: !role && useDocker };
+      const messages = await db.messages(id);
+      return { project, workspaceId: id, history: true, code: main?.code, revision: main?.revision, layout: workspace.layout, coedit: true,
+        presentation: shared.demo.snapshot(), messages, model: !role && Boolean(model), useDocker: !role && useDocker };
     });
     on('tile-moved', async ({ tile, x, y }) => {
       if (!['editor', 'console', 'chat'].includes(tile) ||
@@ -162,7 +177,7 @@ function registerWorkspace({ io, auth, db, newId, useDocker, model, issuePreview
           const result = editProject(current, op, w.tenantId === user.id);
           if (op.action === 'archive' && result.project.entries.some(e => e.archive && editing.active(e.id)))
             return { error: 'End co-editing before archiving this file.' };
-          if (!await db.saveProject(id, w.project, result.project)) continue;
+          if (!await shared.history.commit(socket, w, result.project, op.action)) continue;
           if (op.action === 'save') editing.forget(op.id);
           if (op.action === 'archive') {
             for (const entry of result.project.entries) if (entry.archive) editing.forget(entry.id);

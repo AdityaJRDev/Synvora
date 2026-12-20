@@ -5,6 +5,7 @@ import { LibraryButton, NewWindow, Welcome } from './components/Desktop'
 import { FileUp, Braces, ListChecks, ChartColumn, CalendarDays, FolderOpen } from 'lucide-react'
 import { campus } from './campus'
 import { JoinTeam } from './components/Team'
+import { DashboardDrafts } from './components/Drafts'
 
 const templates = [
   { ...campus, icon: <CalendarDays/> },
@@ -140,7 +141,9 @@ function Dashboard({ user, onOpen, logout }) {
       <button onClick={logout} title="Sign out"><LogOut/> Sign out</button></header>
     <main>
       <div className="eyebrow"><Layers/> SYNVORA HOME</div>
-      <div className="row homeTitle"><h1>Workspaces</h1><button onClick={() => setJoining(true)}><MessageSquare/> Join team</button></div>
+      <div className="row homeTitle"><h1>Workspaces</h1><div className="spacer"/>
+        <DashboardDrafts account={user.id} open={onOpen}/>
+        <button onClick={() => setJoining(true)}><MessageSquare/> Join team</button></div>
       {joining && <JoinTeam close={() => setJoining(false)} open={onOpen}/>}
       <p>Start with a script, explore a sample website or import a project copy.</p>
       <form className="create" onSubmit={e => { e.preventDefault(); create({ name }) }}>

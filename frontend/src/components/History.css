@@ -1,0 +1,33 @@
+.historyPanel { width: min(960px, 96vw); color: #f7f8fa; max-height: 94dvh; font-size: 14px }
+.historyPanel.compact { width: min(545px,96vw) }
+.historyPanel p { margin: 8px 0; font-size: 13px }
+.historyPanel .checkpointForm { display: flex; gap: 10px; margin: 16px 0 }
+.historyPanel input { padding: 10px 12px }
+.historyBody { display: grid; grid-template-columns: minmax(165px,28%) minmax(0,1fr); gap: 14px; margin: 16px 0; height: clamp(245px,42dvh,475px) }
+.versionList { overflow: auto; padding-right: 6px }
+.versionList button { display: grid; gap: 4px; justify-content: stretch; text-align: left; white-space: normal; overflow-wrap: anywhere;
+  width: 100%; padding: 12px; margin-bottom: 7px; font-weight: 500 }
+.versionList button[aria-pressed=true] { background: #273322; border-color: #86b95e }
+.versionList small:first-child { color: var(--accent); font: 11px var(--mono) }
+.versionList small, .versionList span { color: #b9bbca; font-size: 12px }
+.reviewVersion { display: flex; flex-direction: column; gap: 10px; background: #111317; border-radius: 10px;
+  min-height: 0; overflow: hidden; padding: 16px; overflow-wrap: anywhere }
+.reviewVersion select { font: inherit; border: 1px solid #393c42; background: #1c1e23; border-radius: 6px; padding: 9px; width: 100% }
+.reviewVersion pre { background: #16181c; border-radius: 6px; padding: 10px; font: 12px/1.6 var(--mono); flex: 1; overflow: auto; white-space: pre-wrap }
+.comparePanes { display: grid; gap: 12px; grid-template-columns: repeat(2,minmax(0,1fr)); min-height: 0; flex: 1 }
+.comparePanes section { display: flex; flex-direction: column; min-height: 0 }
+.comparePanes h3 { font-size: 13px }
+.comparePanes p { margin: 4px 0 7px; font-size: 12px }
+.comparePanes mark { color: #ffbbac; background: #522d2a }
+.comparePanes section:last-child mark { color: #d6ff9f; background: #33452a }
+.emptyHistory { align-items: center; justify-content: center; text-align: center }
+.emptyHistory svg { color: var(--accent) }
+.draftWarning { position: fixed; bottom: 10px; left: 16px; z-index: 100; background: #442126; padding: 12px }
+.workspace header { overflow-x: auto }
+.workspace header > button { flex-shrink: 0 }
+@media(max-width:700px) {
+  .historyBody { grid-template-columns: 1fr; height: auto }
+  .versionList { max-height: 170px }
+  .reviewVersion { height: 320px }
+  .historyPanel .checkpointForm,.historyActions { flex-wrap: wrap }
+}

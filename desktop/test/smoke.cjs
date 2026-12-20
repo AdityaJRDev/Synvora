@@ -104,6 +104,11 @@ async function run() {
   await page.keyboard.insertText('<h1>Project test</h1>');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+  await page.getByText('History', { exact: true }).click();
+  await page.getByLabel('Checkpoint name').fill('Desktop checkpoint');
+  await page.getByText('Save checkpoint', { exact: true }).click();
+  await expect(page.getByText('Checkpoint saved.')).toBeVisible();
+  await page.getByTitle('Close history').click();
   for (const [format, label] of [['synvora.json', 'Synvora copy (.synvora.json)'], ['zip', 'Source files (.zip)']]) {
     const target = path.join(profile, 'export.' + format);
     await app.evaluate(({ dialog }, filePath) => {
@@ -144,6 +149,9 @@ async function run() {
   await page.getByText('Desktop test').click();
   await expect(page.locator('.cm-content')).toHaveText('console.log(7 * 8)');
   await expect(page.getByText('Saved chat')).toBeVisible();
+  await page.getByText('History', { exact: true }).click();
+  await expect(page.getByText('Desktop checkpoint', { exact: true })).toBeVisible();
+  await page.getByTitle('Close history').click();
   await page.getByLabel('Open index.html', { exact: true }).click();
   await expect(page.locator('.cm-content')).toHaveText('<h1>Project test</h1>');
   await page.getByTitle('All workspaces').click();
@@ -158,6 +166,12 @@ async function run() {
   await expect(preview.locator('article')).toHaveCount(3, { timeout: 12000 });
   await preview.getByRole('combobox').selectOption('Tech');
   await expect(preview.locator('article')).toHaveCount(2);
+    await page.getByRole('button', { name: 'Present', exact: true }).click();
+    await page.getByRole('button', { name: 'Present saved site' }).click();
+    await expect(preview.locator('article')).toHaveCount(3, { timeout: 12000 });
+    await page.getByRole('button', { name: 'Stop presenting' }).click();
+    await expect(page.locator('iframe')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Preview', exact: true }).click();
   await page.getByLabel('Open main.js', { exact: true }).click();
   await page.locator('.cm-content').click();
   await page.keyboard.press('Control+a');
@@ -171,6 +185,13 @@ async function run() {
   page.once('dialog', dialog => dialog.accept());
   await page.getByTitle('All workspaces').click();
   await expect(page.getByLabel('Workspace name')).toBeVisible();
+  await expect(page.getByText('Drafts · 1', { exact: true })).toBeVisible();
+  await app.close();
+  app = null;
+  await launch();
+  await page.getByText('Drafts · 1', { exact: true }).click();
+  await expect(page.locator('dialog pre')).toContainText('const until');
+  await page.getByTitle('Close drafts').click();
   assert.deepEqual(errors, []);
   console.log('Desktop test passed:', profile);
 }

@@ -63,8 +63,8 @@ A free connection route must be tested on **two different home networks** as wel
 
 | Current evidence | Remaining gap |
 | --- | --- |
-| Separate private TLS listener, roles, shared output, co-editing with named cursors, local undo and bounded reconnect recovery | Two services tested on one machine. Physical campus and cross-home pilots, checkpoint restore and shared preview selection remain open. See [team guide](TEAMS.md) |
-| SQLite migration, optional MongoDB, per-file revisions, project tree, tabs, archive, restore, Synvora copies and ZIP export | Durable draft recovery, historical snapshots, binary assets and broader import formats remain open |
+| Separate private TLS listener, roles, shared output, co-editing with named cursors, local undo, team demos and bounded reconnect recovery | Two services tested on one machine. Physical campus and cross-home pilots remain open. See [team guide](TEAMS.md) |
+| SQLite migration, optional MongoDB, project tree, history, checkpoint restore, device drafts, Synvora copies and ZIP export | Binary assets, broader imports and additional physical device recovery tests remain open |
 | QuickJS runs standalone scripts. Website preview supports local pages, styles, modules, browser errors, responsive widths and stop/restart | Review preview isolation independently and test resource limits on low-memory devices. The optional Docker shell and editor do not share one project snapshot |
 | Local accounts and temporary remote guests. Guest invites expire and hosts can remove viewers and editors | Local email ownership is unverified. Local registration is open and persistent local members still lack a removal UI |
 | Backend tests, Playwright browser and desktop checks, Windows installer, library backups and restore as a copy | Clean-PC installation and upgrade, real-device collaboration, independent permission review and public release remain open |
@@ -80,8 +80,10 @@ The numbers below are proposed milestones. They replace the original feature ord
 | 0.3 Project files | Import, edit, rename, search, recover, archive, restore and export multiple files. Migrate an existing single-file workspace | 2–3 |
 | 0.4 Web builder | Build and run the campus events site, inspect errors, stop a failing run and open the exported result outside Synvora | 2–3 |
 | 0.5 Private team beta | Two physical devices join on campus and from different homes. Edit separate files, chat, share output, revoke access and recover from disconnects | 3–5 |
-| 0.6 Live collaboration | Concurrent editing in the same file, offline reconciliation, local undo, revision restore and shared preview selection | 3–5 |
-| 0.7 Student pilot | First-time teams finish and submit the demo unaided. Fix top blockers and verify accessibility, local help and low-resource behavior | 1–2 |
+| 0.6 Live collaboration | Concurrent editing in the same file, offline reconciliation and local undo | 3–5 |
+| 0.7 History and recovery | Compare and restore saved versions, undo restores and recover local drafts after an interruption | Beta |
+| 0.8 Team website demos | Present saved HTML pages and responsive widths, follow by choice and arrange a personal canvas | Beta |
+| Student pilot | First-time teams finish and submit the demo unaided. Fix top blockers and verify accessibility, local help and low-resource behavior | 1–2 |
 | 1.0 Release candidate and stable | Independent install, upgrade, recovery and permission checks pass. Publish reviewed Windows and source artifacts with documentation and support routes | 2–3 |
 
 **Planning estimate** — 16–26 person-weeks of focused work for the Windows and browser path, assuming one developer, reuse of the current stack and access to test machines. This is an estimate to recalibrate after the first two prototypes. Part-time work, signing approval, device access, user feedback and external review can extend elapsed time. Do not attach a shipping date before those results. A useful solo website builder arrives at 0.4. The first useful cross-device team beta is 0.5.

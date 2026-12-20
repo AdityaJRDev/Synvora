@@ -8,7 +8,12 @@ import { Explorer, ProjectDialog } from './Explorer'
 import { PanelLeft, PanelsTopLeft, LayoutGrid } from 'lucide-react'
 import { Eye } from 'lucide-react'
 import Preview from './Preview'
+import DemoDialog from './DemoDialog'
 import { ShareTeam } from './Team'
+import History from './History'
+import { WorkspaceDrafts } from './Drafts'
+import { useRecovery } from '../store/recovery'
+import { History as HistoryIcon } from 'lucide-react'
 
 const defaults = {
   editor: { x: 0, y: 0, width: 713, height: 382, title: 'Editor', icon: <CodeXml/> },
@@ -59,11 +64,33 @@ export default function Canvas({ room, user, leave }) {
   const [code, setCode] = useState('')
   const pending = state.sharing?.guests.filter(g => g.status === 'pending').length
   const name = state.guest?.name || room.name
-  const { status, error, setError, people, layout, setLayout, send } = state
+  const { status, error, setError, people, send } = state
+  const [personal, setPersonal] = useState(Boolean(room.invite))
+  const [positions, setPositions] = useState(null)
+  const layout = personal && positions ? positions : state.layout
   const model = useProject(state, state.guest?.user.id || user.id)
+  const recovery = useRecovery(user.id, room._id || state.settings.workspaceId, name, model)
+  const [showDrafts, setShowDrafts] = useState(false)
+  const [history, setHistory] = useState(false)
+  const owner = room.tenantId === user.id
   const { file, dirty, save } = model
   const [canvas, setCanvas] = useState(false)
-  const [preview, setPreview] = useState(false)
+  const [privatePreview, setPrivatePreview] = useState(false)
+  const [offer, setOffer] = useState(null)
+  const available = state.demo?.id && state.demo.seq === state.project?.seq && status === 'Live' ? state.demo : null
+  const demo = available && available.approved === state.project ? available : null
+  const preview = privatePreview || !!demo
+  function closePreview() {
+    if (demo || state.demo?.ended) state.leaveDemo()
+    setPrivatePreview(false)
+  }
+  function openDemo(id, mine) {
+    setOffer(null)
+    setCanvas(false)
+    setPrivatePreview(false)
+    if (innerWidth <= 800) setShowTree(false)
+    state.approveDemo(id, mine)
+  }
   const [jump, setJump] = useState(null)
   const pages = model.entries.filter(f => !f.archive && !f.folder && /\.html$/i.test(f.path))
   const [showTree, setShowTree] = useState(() => innerWidth > 800)
@@ -96,7 +123,7 @@ export default function Canvas({ room, user, leave }) {
   }, [layout])
 
   function start(e, id) {
-    if (room.invite && id) return
+    if (room.invite && id && !personal) return
     if (!canvas || e.button !== 0 || window.matchMedia('(max-width: 800px)').matches) return
     e.stopPropagation()
     e.currentTarget.setPointerCapture(e.pointerId)
@@ -109,21 +136,38 @@ export default function Canvas({ room, user, leave }) {
     const x = d.start.x + (e.clientX - d.x) / delta
     const y = d.start.y + (e.clientY - d.y) / delta
     if (!d.id) return setView({ x, y, scale: camera.scale })
+    d.position = place(d.id, x, y)
+  }
+  function place(id, x, y) {
     const clamp = n => Math.max(-5000, Math.min(5000, Math.round(n)))
-    d.position = { x: clamp(x), y: clamp(y) }
-    setLayout(old => ({ ...old, [d.id]: d.position }))
+    const position = { x: clamp(x), y: clamp(y) }
+    const update = personal ? setPositions : state.setLayout
+    update(old => ({ ...(old || layout), [id]: position }))
+    return position
+  }
+  function nudge(event, id) {
+    if (!canvas || (!personal && room.invite)) return
+    const delta = { ArrowUp: [0,-1], ArrowDown: [0,1], ArrowLeft: [-1,0], ArrowRight: [1,0] }[event.key]
+    if (!delta) return
+    event.preventDefault()
+    const { x, y } = layout[id] || defaults[id]
+    const step = event.shiftKey ? 50 : 10
+    const position = place(id, x + step * delta[0], y + step * delta[1])
+    if (!personal) send('tile-moved', { tile: id, ...position })
   }
   function end() {
     const d = drag.current
     drag.current = null
-    if (d?.id && d.position) send('tile-moved', { tile: d.id, ...d.position })
+    if (!personal && d?.id && d.position) send('tile-moved', { tile: d.id, ...d.position })
   }
   function zoom(factor, px = innerWidth / 2, py = (innerHeight - 64) / 2) {
     const scale = Math.max(.06, Math.min(2.5, camera.scale * factor))
     setView({ scale, x: px - (px - camera.x) * scale / camera.scale, y: py - (py - camera.y) * scale / camera.scale })
   }
   function reset() {
+    drag.current = null
     setView(fit({}))
+    if (personal) return setPositions({})
     for (const [tile, { x, y }] of Object.entries(defaults)) send('tile-moved', { tile, x, y })
   }
   const content = {
@@ -133,27 +177,48 @@ export default function Canvas({ room, user, leave }) {
   }
   return <div className={'workspace' + (canvas ? '' : ' docked') + (showTree && !canvas ? ' withTree' : '') + (preview ? ' previewing' : '')}>
     <header>
-      <button title="All workspaces" onClick={() => { if (!dirty || confirm('Discard unsaved edits in all tabs?')) leave() }}><ArrowLeft/></button>
+      <button title="All workspaces" onClick={() => {
+        if (!dirty || confirm(recovery.flush() ? 'Leave and keep unsaved edits in local Drafts?' :
+          'Local storage failed. Leave and lose unsaved edits?')) leave()
+      }}><ArrowLeft/></button>
       {!canvas && <button title="Toggle explorer" aria-pressed={showTree} onClick={() => setShowTree(!showTree)}><PanelLeft/></button>}
       <img width="25" src="/favicon.svg" alt="Synvora"/>
       <strong className="project">{name}</strong>
       {state.guest && <span className="guestRole">{state.guest.role}</span>}
       <span className={'status ' + (status === 'Live' ? 'live' : '')}><i className="dot"/>{status}</span>
       <div className="spacer"/>
+      {!!recovery.items.length && !model.viewer && file &&
+        <button onClick={() => { closePreview(); setShowDrafts(true) }}>Recover · {recovery.items.length}</button>}
+      {file && !model.viewer && state.settings.history && <button disabled={status !== 'Live'} onClick={() => setHistory(true)}>
+        <HistoryIcon/>{owner ? 'History' : 'Checkpoint'}</button>}
+      {available && !demo && (available.mine ?
+        <button onClick={state.leaveDemo}>Stop presenting</button> :
+        <button className="followDemo" title={available.presenter + ' is presenting'} onClick={() => setOffer(available)}>Follow demo</button>)}
       {file && (pages.length > 0 || preview) && <button className="previewToggle" aria-pressed={preview}
         title="Run trusted website code on this device" onClick={() => {
           setCanvas(false)
-          setPreview(!preview)
+          if (preview) closePreview()
+          else setPrivatePreview(true)
           if (innerWidth <= 800) setShowTree(false)
         }}><Eye/>Preview</button>}
-      <button className="viewToggle" onClick={() => { setPreview(false); setCanvas(!canvas) }}>{canvas ? <><PanelsTopLeft/> Editor</> : <><LayoutGrid/> Canvas</>}</button>
+      <button className="viewToggle" onClick={() => {
+        closePreview()
+        if (personal && !positions && file) setPositions(state.layout)
+        setCanvas(!canvas)
+      }}>{canvas ? <><PanelsTopLeft/> Editor</> : <><LayoutGrid/> Canvas</>}</button>
       <div className="people" title={people.join(', ')}>{people.slice(0, 4).map(p => <span className="avatar" key={p}>{p[0]}</span>)}{people.length} online</div>
       {window.synvoraDesktop && !room.invite && <NewWindow/>}
       {room.tenantId === user.id && <button onClick={() => setInvite(true)}><UserPlus/> Invite</button>}
       {room.tenantId === user.id && <button className={state.sharing ? 'hosting' : ''} disabled={status !== 'Live'}
         onClick={() => setShare(true)}>{pending ? pending + ' waiting' : state.sharing ? 'Sharing' : 'Share'}</button>}
     </header>
+    {recovery.problem && <p className="draftWarning" role="alert">Draft storage unavailable. Save or export before leaving.</p>}
+    {showDrafts && <WorkspaceDrafts recovery={recovery} model={model} close={() => setShowDrafts(false)}/>}
+    {history && <History state={state} model={model} owner={owner} close={() => setHistory(false)}/>}
     {invite && <Invite id={room._id} close={() => setInvite(false)}/>}
+    {offer && <DemoDialog offer={offer} state={state} owner={owner} close={() => setOffer(null)} open={openDemo}/>}
+    {state.demo?.ended && !error && <div className="toast" role="status">Demo ended. New saves require a fresh demo.
+      <button onClick={state.leaveDemo} title="Dismiss"><X/></button></div>}
     {share && <ShareTeam state={state} code={code} setCode={setCode} close={() => setShare(false)}/>}
     {model.dialog && <ProjectDialog model={model} name={name}/>}
     {file && !canvas && showTree && <Explorer model={model} owner={room.tenantId === user.id}
@@ -170,7 +235,9 @@ export default function Canvas({ room, user, leave }) {
             const { x, y } = layout[id] || box
             return <section key={id} className={'tile ' + id} style={{ left: x, top: y, width: box.width, height: box.height, zIndex: front === id ? 2 : 1 }}
               onPointerDownCapture={() => setFront(id)} onPointerDown={e => e.stopPropagation()}>
-              <div className="handle" onPointerDown={e => start(e, id)}>
+              <div className="handle" onPointerDown={e => start(e, id)} tabIndex={canvas && (personal || !room.invite) ? 0 : undefined}
+                title={canvas && (personal || !room.invite) ? 'Drag or use arrow keys to move. Hold Shift for larger steps.' : undefined}
+                onKeyDown={e => nudge(e, id)}>
                 {box.icon}<strong>{id === 'editor' ? file.path : box.title}</strong>
                 <small>{id === 'editor' ? file.missing ? 'Draft' : 'v' + file.revision : id === 'console' ? state.settings.useDocker ? 'Docker · Bash' : 'QuickJS' : ''}</small>
                 <div className="spacer"/><GripHorizontal/>
@@ -178,17 +245,27 @@ export default function Canvas({ room, user, leave }) {
               {content[id]}
             </section>
           })}
-          {preview && <Preview project={state.project} pages={pages} active={file.id} drafts={model.drafts}
-            connection={state.connection} close={() => setPreview(false)}
+          {preview && <Preview key={demo ? 'demo-' + demo.id : 'private'} project={state.project} pages={pages} active={file.id} drafts={model.drafts}
+            connection={state.connection} close={closePreview} owner={owner} demo={demo}
+            present={state.settings.demos && !available && !model.viewer && status === 'Live' ? setOffer : null}
+            select={(pageId, narrow) => send('present', { action: 'select', id: demo.id, seq: demo.seq, pageId, narrow })}
+            end={() => send('present', { action: 'stop', id: demo.id })}
             jump={(id, line) => { model.open(id); setJump({ id, line }) }}/>}
         </div>}
     </main>
     {canvas && <nav aria-label="Canvas controls">
+      <button aria-pressed={personal} title={personal ? 'Use the shared layout' : 'Arrange tiles just for this window'}
+        onClick={() => {
+          drag.current = null
+          if (!positions) setPositions(state.layout)
+          setPersonal(!personal)
+          setView(fit(personal ? state.layout : positions || state.layout))
+        }}>{personal ? 'My layout' : room.invite ? 'Shared · view only' : 'Shared layout'}</button>
       <button onClick={() => zoom(.85)} title="Zoom out"><Minus/></button>
       <button onClick={() => setView(fit(layout))} title="Fit canvas">{Math.round(camera.scale * 100)}%</button>
       <button onClick={() => zoom(1.15)} title="Zoom in"><Plus/></button>
       <button onClick={() => setView(fit(layout))} title="Fit all tiles"><Maximize/></button>
-      {!room.invite && <button onClick={reset} title="Reset shared layout"><RotateCcw/></button>}
+      {(personal || !room.invite) && <button onClick={reset} title={personal ? 'Reset my layout' : 'Reset shared layout'}><RotateCcw/></button>}
     </nav>}
   </div>
 }

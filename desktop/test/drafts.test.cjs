@@ -1,0 +1,31 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const os = require('node:os');
+const { randomUUID } = require('node:crypto');
+const { openDrafts } = require('../drafts.cjs');
+
+test('local recovery survives restart and separates libraries, accounts and editor windows', t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'synvora-drafts-'));
+  const file = path.join(root, 'Drafts.sqlite');
+  const account = '1'.repeat(24);
+  const slot = randomUUID() + ':main';
+  let db = openDrafts(file, 'Personal');
+  t.after(() => { db.close(); fs.unlinkSync(file); fs.rmdirSync(root); });
+  const list = () => db.access({ account, action: 'list' });
+  db.access({ action: 'save', account, slot, body: 'first' });
+  db.access({ action: 'save', account, slot, body: 'second' });
+  db.access({ action: 'save', account, slot: randomUUID() + ':main', body: 'another tab' });
+  assert.throws(() => db.access({ action: 'save', account, slot, body: 'a'.repeat(500001) }));
+  db.close();
+  db = openDrafts(file, 'Other');
+  assert.deepEqual(list(), []);
+  db.close();
+  db = openDrafts(file, 'Personal');
+  assert.equal(list().length, 2);
+  assert.equal(list().find(row => row.slot === slot).body, 'second');
+  assert.deepEqual(db.access({ account: '2'.repeat(24), action: 'list' }), []);
+  db.access({ action: 'remove', account, slot });
+  assert.equal(list()[0].body, 'another tab');
+});

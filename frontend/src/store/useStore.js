@@ -17,6 +17,15 @@ function mergeMessages(a, b) {
 }
 
 export function useWorkspace(workspace) {
+  const [demo, setDemo] = useState(null)
+  function approveDemo(id, mine) {
+    // Keep the exact saved files approved here, even if a later event reuses an ID.
+    setDemo(old => old?.id === id && old.seq === project.seq ? { ...old, approved: project, mine } : old)
+  }
+  function leaveDemo() {
+    setDemo(old => old?.ended ? null : old && { ...old, approved: null })
+    if (demo?.mine) send('present', { action: 'stop', id: demo.id })
+  }
   const [sharing, setSharing] = useState(null)
   const [guest, setGuest] = useState(null)
   const [edits, setEdits] = useState({})
@@ -46,6 +55,17 @@ export function useWorkspace(workspace) {
     const auth = workspace.invite ? { invite: workspace.invite, name: workspace.displayName } : { workspace: workspace._id }
     const socket = io({ auth, forceNew: true })
     let epoch = 0
+    function presentation(data) {
+      if (!data || typeof data.id !== 'string' || typeof data.presenter !== 'string' ||
+          typeof data.pageId !== 'string' || typeof data.narrow !== 'boolean' || !Number.isSafeInteger(data.seq)) {
+        setDemo(old => old?.approved ? { ended: true } : null)
+        return
+      }
+      const { id, seq, presenter, pageId, narrow } = data
+      setDemo(old => old?.id === id && old.seq === seq
+        ? { ...old, pageId, narrow } : { id, seq, presenter, pageId, narrow })
+    }
+    socket.on('presentation', presentation)
     socket.on('share-state', data => setSharing(data.address ? data : null))
     socket.on('team-waiting', check => setStatus('Waiting for host approval · ' + check))
     function offline(message) {
@@ -55,6 +75,7 @@ export function useWorkspace(workspace) {
       setEdits({})
       setCoauthors([])
       setSharing(null)
+      setDemo(null)
       setThinking(false)
     }
     socket.on('team-reconnecting', () => offline('Reconnecting'))
@@ -93,7 +114,9 @@ export function useWorkspace(workspace) {
         setMessages(prev => mergeMessages(snapshot.messages, prev.filter(m =>
           m.timestamp > (snapshot.messages.at(-1)?.timestamp || ''))))
         setLayout(snapshot.layout || {})
-        setSettings({ useDocker: snapshot.useDocker, model: snapshot.model, coedit: snapshot.coedit })
+        presentation(snapshot.presentation)
+        setSettings({ useDocker: snapshot.useDocker, model: snapshot.model, coedit: snapshot.coedit,
+          workspaceId: snapshot.workspaceId, history: snapshot.history, demos: snapshot.presentation !== undefined })
         setConnection(socket)
         setStatus('Live')
         setError('')
@@ -121,10 +144,10 @@ export function useWorkspace(workspace) {
       if (status !== 'Live' || !connection?.connected) throw new Error('No connection. Reconnect before continuing.')
       const response = await connection.timeout(70000).emitWithAck(event, body)
       if (response.error) throw new Error(response.error)
-      if (response.project) updateProject(response, !response.conflict)
+      if (response.project) updateProject(response, !response.conflict && !response.restored)
       return response
     } catch (e) { report(e.message); return null }
   }
   return { status, error, setError, people, project, connection, messages, layout, setLayout, settings, sharing, guest, edits,
-    coauthors, thinking, lines, clear: () => setLines([]), send }
+    demo, approveDemo, leaveDemo, coauthors, thinking, lines, clear: () => setLines([]), send }
 }

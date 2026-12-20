@@ -162,6 +162,19 @@ async function boot() {
   }
   const key = randomBytes(32).toString('hex');
   origin = await startHub(store.current(), key);
+  // Window partitions and loopback ports change on restart. Use a stable local store.
+  let recovery;
+  const library = store.active();
+  ipcMain.on('synvora:drafts', (event, request) => {
+    try {
+      if (!windows.has(BrowserWindow.fromWebContents(event.sender)) ||
+          event.senderFrame !== event.sender.mainFrame || new URL(event.senderFrame.url).origin !== origin)
+        throw new Error('Unknown window.');
+      recovery ??= require('./drafts.cjs').openDrafts(path.join(app.getPath('userData'), 'Drafts.sqlite'), library);
+      event.returnValue = recovery.access(request);
+    } catch { event.returnValue = null; }
+  });
+  app.once('quit', () => recovery?.close());
   Menu.setApplicationMenu(null);
   libraryActions(store, key);
   await createWindow(key);
@@ -196,8 +209,8 @@ async function createWindow(key) {
   win.webContents.on('will-redirect', event => event.preventDefault());
   win.webContents.on('will-prevent-unload', event => {
     const choice = dialog.showMessageBoxSync(win, {
-      type: 'warning', message: 'Close with unsaved edits?', detail: 'Your most recent edits will be lost.',
-      buttons: ['Keep editing', 'Discard edits'], defaultId: 0, cancelId: 0,
+      type: 'warning', message: 'Close with unsaved edits?', detail: 'Check Drafts on this device when you return. Save important changes first.',
+      buttons: ['Keep editing', 'Close window'], defaultId: 0, cancelId: 0,
     });
     if (choice === 1) event.preventDefault();
   });

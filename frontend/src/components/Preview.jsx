@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ChevronDown, ChevronUp, Maximize2, Minimize2, Monitor, Play, RefreshCw, Smartphone, Square, X } from 'lucide-react'
 import './Preview.css'
 
@@ -127,16 +127,40 @@ function Site({ run, connection, navigate, jump, stop, expanded, setExpanded }) 
   </>
 }
 
-export default function Preview({ project, drafts, pages, active, connection, close, jump }) {
-  const [run, setRun] = useState(() => snapshot(project, drafts,
+export default function Preview({ project, drafts, pages, active, connection, close, jump, demo, present, select, owner, end }) {
+  const [local, setRun] = useState(() => demo ? null : snapshot(project, drafts,
     pages.find(f => f.id === active) || pages.find(f => f.path === 'index.html') || pages[0], true, 1))
+  const [reload, setReload] = useState(0)
+  const [hint, setHint] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const approved = demo?.approved
+  const pageId = demo?.pageId
+  const run = useMemo(() => {
+    if (!approved) return local
+    const entry = approved.entries.find(f => !f.folder && !f.archive && f.id === pageId && /\.html$/i.test(f.path))
+    return snapshot(approved, {}, entry, false, pageId + ':' + reload)
+  }, [approved, pageId, reload, local])
   const [stopped, stop] = useState('')
-  const [narrow, setNarrow] = useState(false)
+  const [phone, setPhone] = useState(false)
+  const narrow = demo ? demo.narrow : phone
+  const locked = busy || (demo && !demo.mine)
+  async function choose(entry, width) {
+    if (!demo) {
+      if (entry !== page) restart(entry)
+      setPhone(width)
+      return
+    }
+    setBusy(true)
+    await select(entry.id, width)
+    setBusy(false)
+  }
   const [large, setLarge] = useState(false)
   const [expanded, setExpanded] = useState(false)
   const stale = project.review !== run.project.review
   const page = pages.find(p => p.id === run.id) || pages[0]
-  const pending = project !== run.project || (run.live && drafts !== run.drafts)
+  const pending = !demo && (project !== run.project || (run.live && drafts !== run.drafts))
+  // Website scripts and links cannot drive another person's preview.
+  const explainNavigation = useCallback(() => setHint(true), [])
   // A link can only switch to HTML already included in the approved snapshot.
   const follow = useCallback(path => {
     setRun(old => {
@@ -151,6 +175,7 @@ export default function Preview({ project, drafts, pages, active, connection, cl
   }, [stale, stopped, pending, run, project, drafts, page])
   function restart(entry = page, live = run.live) {
     stop('')
+    if (demo) return setReload(n => n + 1)
     setRun(snapshot(project, drafts, entry, live, run.serial + 1))
   }
   function goToSource(id, line) {
@@ -161,13 +186,13 @@ export default function Preview({ project, drafts, pages, active, connection, cl
   return <section className={'previewPanel' + (large ? ' enlarged' : '') + (narrow ? ' narrow' : '')}
     aria-label="Live website" onPointerDown={e => e.stopPropagation()}>
     <div className="previewTools">
-      <select aria-label="Preview page" value={page?.id || ''} disabled={stale || !pages.length}
-        onChange={e => restart(pages.find(f => f.id === e.target.value))}>
+      <select aria-label="Preview page" value={page?.id || ''} disabled={locked || stale || !pages.length}
+        onChange={e => choose(pages.find(f => f.id === e.target.value), narrow)}>
         {stale ? <option value={page?.id || ''}>{run.entry}</option> :
           pages.map(f => <option key={f.id} value={f.id}>{f.path}</option>)}
       </select>
-      <button title="Fit width" aria-pressed={!narrow} onClick={() => setNarrow(false)}><Monitor/></button>
-      <button title="Phone width" aria-pressed={narrow} onClick={() => setNarrow(true)}><Smartphone/></button>
+      <button title="Fit width" disabled={locked} aria-pressed={!narrow} onClick={() => choose(page, false)}><Monitor/></button>
+      <button title="Phone width" disabled={locked} aria-pressed={narrow} onClick={() => choose(page, true)}><Smartphone/></button>
       <span className="spacer"/>
       <button title="Reload preview" disabled={!page || stale} onClick={() => restart()}><RefreshCw/></button>
       {stopped ? <button title="Start preview" disabled={!page || stale} onClick={() => restart()}><Play/></button>
@@ -176,18 +201,28 @@ export default function Preview({ project, drafts, pages, active, connection, cl
         {large ? <Minimize2/> : <Maximize2/>}</button>
       <button title="Close preview" onClick={close}><X/></button>
     </div>
-    <div className="previewInfo">
+    {demo ? <div className="previewInfo demoInfo">
+      <strong><i className="dot"/>{demo.mine ? 'Presenting' : 'Following ' + demo.presenter}</strong>
+      <span>Saved v{demo.seq}</span>
+      <span className="spacer"/>
+      {owner && !demo.mine && <button onClick={end}>End for all</button>}
+      <button onClick={close}>{demo.mine ? 'Stop presenting' : 'Leave demo'}</button>
+    </div> : <div className="previewInfo">
       <button disabled={stale} aria-pressed={run.live} title="Include local drafts and refresh as you type"
         onClick={() => restart(page, !run.live)}><i className="dot"/> {run.live ? 'Live edits' : 'Saved only'}</button>
       <span>{run.modified ? 'Draft on ' : 'Saved '}v{run.project.seq}</span>
       {pending && !stale && <span>{run.live && !stopped ? 'Updating…' : 'Changes pending'}</span>}
-    </div>
+      {present && <button className="presentButton" disabled={stale || !page || pending || !!stopped}
+        onClick={() => present({ seq: project.seq, pageId: page.id, narrow })}>Present</button>}
+    </div>}
+    {demo && hint && <div className="reviewNotice" role="status">Only the presenter’s page menu switches pages during a demo.
+      <button onClick={() => setHint(false)}>Got it</button></div>}
     {stale && <div className="reviewNotice">New project version · v{project.seq}
       <button disabled={!page} onClick={() => restart()}>Load changes</button>
     </div>}
     {stopped || !run.entry ? <div className="previewNotice"><p>{!run.entry ? 'Add an HTML file to preview your site.' : stopped}</p>
       {page && !stale && <button onClick={() => restart()}><Play/>Restart preview</button>}</div> :
-      <Site key={run.serial} run={run} connection={connection} navigate={follow} jump={goToSource} stop={stop}
+      <Site key={run.serial} run={run} connection={connection} navigate={demo ? explainNavigation : follow} jump={goToSource} stop={stop}
         expanded={expanded} setExpanded={setExpanded}/>}
   </section>
 }

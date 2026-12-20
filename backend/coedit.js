@@ -29,7 +29,7 @@ function wire({ changes, clientID }) {
 
 // Keep only a bounded transform log for active workspaces. The project database
 // always contains the latest committed text even when this history expires.
-function coediting(db, id, clients) {
+function coediting(db, id, clients, history = require('./history').versionHistory(db, id)) {
   const log = [];
   let bytes = 0;
   function forget(fileId) {
@@ -92,7 +92,7 @@ function coediting(db, id, clients) {
         revision += updates.length;
         project.entries.find(f => f.id === fileId).revision = revision;
         if (!socket.connected) return {};
-        if (!await db.saveProject(id, w.project, project)) return { retry: true };
+        if (!await history.commit(socket, w, project, 'co-edit')) return { retry: true };
         const packed = updates.map(wire);
         updates.forEach((step, i) => {
           const size = Buffer.byteLength(JSON.stringify(packed[i]));

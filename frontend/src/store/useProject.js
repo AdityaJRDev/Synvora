@@ -89,6 +89,13 @@ export function useProject({ project, send, setError, guest, edits, sharing, con
   function discard(id) {
     setDrafts(old => ({ ...old, [id]: undefined }))
   }
+  function recover({ id, code, path, revision }) {
+    if (viewer || busy || sessionFile || drafts[id])
+      throw Error('Leave Co-edit and save any existing draft for this file first.')
+    setBroadcast(false)
+    setDrafts(old => ({ ...old, [id]: { code, path, revision, recovered: true } }))
+    open(id)
+  }
   function close(id) {
     if (busy || (drafts[id] && !confirm('Discard unsaved edits in this tab?'))) return
     if (id === file.id && !canSwitch()) return
@@ -146,5 +153,5 @@ export function useProject({ project, send, setError, guest, edits, sharing, con
     canCoedit: Boolean(settings.coedit && !viewer && status === 'Live' && !file?.missing),
     sessionFile, pending, setPending, startEditing, stopEditing, authors, connection, status,
     live, broadcast, setBroadcast, streams,
-    change, save, discard, open, close, ask, commit, dialog, dismiss: () => setDialog(null) }
+    change, save, discard, recover, open, close, ask, commit, dialog, dismiss: () => setDialog(null) }
 }

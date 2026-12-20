@@ -1,4 +1,4 @@
-# Project files and live preview in Synvora 0.4
+# Project files and live preview in Synvora
 
 Choose **Campus events** on the home screen to start from a working website. Use **Create workspace** for a single JavaScript starter. Either project can grow into a tree of source files.
 
@@ -9,8 +9,13 @@ Choose **Campus events** on the home screen to start from a working website. Use
 - Use the pencil beside a file or folder to rename it or move it to an existing folder. Names change across all sessions. References inside code stay as written. Update links and script paths yourself.
 - **Run** and Ctrl+Enter save and run the active standalone JavaScript file. QuickJS has no DOM or project-wide imports. The chat assistant reads the saved root `main.js`. Choose **Preview** for a website.
 - Select **Canvas** on a wide screen to rearrange the editor, console and chat. Select **Editor** to return to the file tree. Use the sidebar button to reveal the tree on a narrow screen.
+- Click **Shared layout** to make a personal copy for this window. Guests start in **My layout**. Drag a tile by its handle or focus it and press an arrow key to move by 10 units. Hold Shift for 50. **Reset my layout** restores the default positions in this window. Switch back to see the latest shared layout. Personal positions expire when you leave or reload. Only local members can change the shared layout.
 
 ## Live website preview
+
+![Editing the Campus events website beside its private preview](preview.png)
+
+To demonstrate saved pages to your team, see [Team website demos](TEAMS.md#team-website-demos).
 
 1. In a trusted project with an HTML file, click **Preview** in the top bar. The current HTML tab opens first, followed in preference by `index.html` and then the first available page. The website temporarily takes the place of team chat. Close the preview to return to chat.
 2. **Live edits** includes your local drafts across files. Pause typing for half a second to reload the page. Reloading resets page state. The version beside the control refers to the saved project, while the editor shows the current file's own revision.
@@ -27,9 +32,9 @@ If preview fails to start, use the current desktop build or restart the matching
 
 For simultaneous editing, open a saved file and choose **Co-edit** on each device. The host merges edits and saves batches automatically. Wait for **Synced** before leaving. See [co-editing and recovery](TEAMS.md#co-editing-and-recovery).
 
-Manual saving checks the selected file's revision. If a teammate saves the same file first, use **Save a copy** to keep your draft in another file, **Load theirs** to discard your changes, or **Replace with mine** to save over their latest version after co-editing ends. There is no saved revision history yet. Drafts stay in the current window only. Save each tab before leaving.
+Manual saving checks the selected file's revision. If a teammate saves the same file first, use **Save a copy** to keep your draft in another file, **Load theirs** to discard your changes, or **Replace with mine** to save over their latest version after co-editing ends. The owner can compare earlier saves in **History**. Open **Drafts** on the dashboard to inspect local recovery copies. See [history and recovery](RECOVERY.md).
 
-Use the archive icon beside a file or folder and confirm. Open **Archive** to restore a group together. Restore its parent folder first and move aside any item using the same path. Only the owner can permanently delete an archived group. Keep at least one active file. If a teammate archives a file while you edit it, the tab keeps your draft so you can save a copy.
+Use the archive icon beside a file or folder and confirm. Open **Archive** to restore a group together. Restore its parent folder first and move aside any item using the same path. Only the owner can permanently delete an archived group. Doing so removes every history entry that contains the deleted items. Keep at least one active file. If a teammate archives a file while you edit it, the tab keeps your draft so you can save a copy.
 
 ## Share a copy
 

@@ -21,7 +21,7 @@ export function JoinTeam({ close, open }) {
   const valid = version === 'synvora6' && /^[\d.]{7,15}$/.test(address) && /^\d{4,5}$/.test(port)
   function join(e) {
     e.preventDefault()
-    if (version === 'synvora5') return setError('Ask the host to upgrade to Synvora 0.6 and send a new code.')
+    if (version === 'synvora5') return setError('Ask the host to upgrade to Synvora 0.8 and send a new code.')
     if (!valid) return setError('Paste the full Synvora invite code.')
     if (!/^[\p{L}\p{M}\p{N} ._-]{1,32}$/u.test(name.trim())) return setError('Use letters, numbers, spaces, dots, dashes or underscores.')
     open({ name: 'Team session', displayName: name.trim(), invite: code.trim() })

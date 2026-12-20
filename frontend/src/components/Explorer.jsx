@@ -161,7 +161,7 @@ export function ProjectDialog({ model, name }) {
             placeholder={action === 'folder' ? 'styles' : 'styles/site.css'}/></label>
           <p>Use / between existing folders. Supported files include HTML, CSS, JS, JSON, Markdown and text.</p>
         </> : <p>{title} <strong>{item.path}</strong>{item.folder && ' and its contents'}?{' '}
-          {action === 'archive' ? 'You can restore it from the archive.' : action === 'purge' && 'This cannot be undone.'}</p>}
+          {action === 'archive' ? 'You can restore it from the archive.' : action === 'purge' && 'This also deletes every saved version and checkpoint containing this item. This cannot be undone.'}</p>}
         <button disabled={busy} className={action === 'purge' ? 'danger' : 'primary'}>{input ? action === 'move' ? 'Apply' : 'Create' : title}</button>
       </>}
       {error && <p role="alert">{error}</p>}
