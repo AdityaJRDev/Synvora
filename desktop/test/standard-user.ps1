@@ -17,8 +17,10 @@ if ($StudentSid) {
     $install = Join-Path $folder 'Programs\Synvora Student'
     $exe = Join-Path $install 'Synvora.exe'
     $library = Join-Path $roaming 'Synvora\Libraries\Synvora.sqlite'
-    $start = Join-Path ([Environment]::GetFolderPath('Programs')) 'Synvora.lnk'
-    $desktop = Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) 'Synvora.lnk'
+    # Explorer has never started in this logon. Initialize the empty shell folders
+    # Windows would normally create on the first interactive sign-in.
+    $start = Join-Path ([Environment]::GetFolderPath('Programs', 'Create')) 'Synvora.lnk'
+    $desktop = Join-Path ([Environment]::GetFolderPath('DesktopDirectory', 'Create')) 'Synvora.lnk'
     foreach ($item in $install, $library, $start, $desktop) {
         if (Test-Path -LiteralPath $item) { throw 'Expected an empty profile' }
     }
@@ -74,6 +76,7 @@ try {
     $credential = [PSCredential]::new(".\$name", $password)
     $child = Start-Process -FilePath (Join-Path $PSHOME 'pwsh.exe') -Credential $credential -LoadUserProfile -WorkingDirectory $staging.FullName -WindowStyle Hidden -ArgumentList "-NoProfile -NonInteractive -File standard-user.ps1 -StudentSid $($account.SID.Value)" -PassThru -Wait
     if ($child.ExitCode -ge 1000 -and $child.ExitCode -lt 1200) {
+        Write-Output "::error file=desktop/test/standard-user.ps1,line=$($child.ExitCode - 1000)::Standard-user verification failed at line $($child.ExitCode - 1000)"
         throw "Standard-user verification failed at script line $($child.ExitCode - 1000)"
     }
     if ($child.ExitCode -ne 0) { throw "Standard-user verification failed ($($child.ExitCode))" }
