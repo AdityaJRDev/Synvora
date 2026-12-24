@@ -12,15 +12,30 @@ if ($StudentSid) {
         $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
         throw 'Expected the disposable standard user'
     }
-    $folder = [Environment]::GetFolderPath('LocalApplicationData')
-    $roaming = [Environment]::GetFolderPath('ApplicationData')
+    # Start-Process may inherit the runner's environment. Use the SID's own profile
+    # in this process and its children, including setup's extraction directory.
+    $profileKey = "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList\$StudentSid"
+    $env:USERPROFILE = Get-ItemPropertyValue -LiteralPath $profileKey -Name ProfileImagePath
+    $env:USERNAME = $identity.Name.Split('\')[-1]
+    if ((Split-Path -Leaf $env:USERPROFILE) -ne $env:USERNAME) { throw 'Unexpected profile path' }
+    $env:APPDATA = Join-Path $env:USERPROFILE 'AppData\Roaming'
+    $env:LOCALAPPDATA = Join-Path $env:USERPROFILE 'AppData\Local'
+    $env:TEMP = Join-Path $env:LOCALAPPDATA 'Temp'
+    $env:TMP = $env:TEMP
+    $folder = $env:LOCALAPPDATA
+    $roaming = $env:APPDATA
     $install = Join-Path $folder 'Programs\Synvora Student'
     $exe = Join-Path $install 'Synvora.exe'
     $library = Join-Path $roaming 'Synvora\Libraries\Synvora.sqlite'
     # Explorer has never started in this logon. Initialize the empty shell folders
     # Windows would normally create on the first interactive sign-in.
-    $start = Join-Path ([Environment]::GetFolderPath('Programs', 'Create')) 'Synvora.lnk'
-    $desktop = Join-Path ([Environment]::GetFolderPath('DesktopDirectory', 'Create')) 'Synvora.lnk'
+    $programs = Join-Path $roaming 'Microsoft\Windows\Start Menu\Programs'
+    $desktopDir = Join-Path $env:USERPROFILE 'Desktop'
+    foreach ($directory in $programs, $desktopDir, $env:TEMP) {
+        [void][IO.Directory]::CreateDirectory($directory)
+    }
+    $start = Join-Path $programs 'Synvora.lnk'
+    $desktop = Join-Path $desktopDir 'Synvora.lnk'
     foreach ($item in $install, $library, $start, $desktop) {
         if (Test-Path -LiteralPath $item) { throw 'Expected an empty profile' }
     }
