@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowUp, Bot, Check, Download, Play, Save, Trash2 } from 'lucide-react'
 import CodeMirror from '@uiw/react-codemirror'
+import { editorAccess } from './editorAccess'
 import { javascript } from '@codemirror/lang-javascript'
 import { html } from '@codemirror/lang-html'
 import { css } from '@codemirror/lang-css'
@@ -9,6 +10,7 @@ import SharedEditor from './SharedEditor'
 import { oneDark } from '@codemirror/theme-one-dark'
 
 const languages = { js: [javascript()], html: [html()], css: [css()], json: [javascript()], text: [] }
+const setup = { foldGutter: false, highlightActiveLine: true }
 
 export function Editor({ model, reportError, jump }) {
   const { file, draft, save, change, conflict, discard, busy, runnable, ask } = model
@@ -24,13 +26,15 @@ export function Editor({ model, reportError, jump }) {
     const handle = requestAnimationFrame(() => {
       const view = editor.current
       if (!view) return
-      const anchor = view.state.doc.line(Math.min(jump.line || 1, view.state.doc.lines)).from
-      view.dispatch({ selection: { anchor }, scrollIntoView: true })
+      const match = jump.find ? view.state.doc.toString().indexOf(jump.find) : -1
+      const anchor = match >= 0 ? match : view.state.doc.line(Math.min(jump.line || 1, view.state.doc.lines)).from
+      view.dispatch({ selection: { anchor, head: match >= 0 ? anchor + jump.find.length : anchor }, scrollIntoView: true })
       view.focus()
     })
     return () => cancelAnimationFrame(handle)
   }, [jump])
   const extensions = languages[name.split('.').at(-1).toLowerCase()] || languages.text
+  const named = useMemo(() => [...extensions, editorAccess('Code editor for ' + file.path)], [extensions, file.path])
   if (model.sessionFile) return <SharedEditor key={model.sessionFile.client} model={model} editor={editor}/>
   async function exportCode() {
     if (window.synvoraDesktop) {
@@ -63,11 +67,11 @@ export function Editor({ model, reportError, jump }) {
         setWatch(watching ? null : stream.peer)
       }}>{watching ? 'Stop watching' : 'Watch live'}</button>
     </div>}
-    <div className="code"><CodeMirror key={watching ? 'watch-' + file.id : file.id} height="100%" theme={oneDark} extensions={extensions}
+    <div className="code"><CodeMirror key={watching ? 'watch-' + file.id : file.id} height="100%" theme={oneDark} extensions={named}
       onCreateEditor={view => { editor.current = view }}
       value={watching?.code ?? code} onChange={watching ? undefined : change}
       editable={!model.viewer && !watching} readOnly={busy || model.viewer || !!watching}
-      basicSetup={{ foldGutter: false, highlightActiveLine: true }}/></div>
+      basicSetup={setup}/></div>
     <footer>
       {watching ? <span>Watching unsaved changes · read only</span> : model.viewer ? <span>Viewer · read only</span> : <>
       {model.canCoedit && !draft && <button className="coStart" disabled={busy} onClick={() => model.startEditing(extensions)}

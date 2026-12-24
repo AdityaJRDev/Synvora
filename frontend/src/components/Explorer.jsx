@@ -126,7 +126,7 @@ async function exportProject(name, files, format) {
   return true
 }
 
-export function ProjectDialog({ model, name }) {
+export function ProjectDialog({ model, name, seq, exported }) {
   const { dialog: { action, item }, busy, commit, dismiss, entries, dirty } = model
   const ref = useRef(null)
   const [error, setError] = useState('')
@@ -137,7 +137,12 @@ export function ProjectDialog({ model, name }) {
   const files = entries.filter(e => !e.archive)
   async function download(format) {
     setSaving(true)
-    try { if (await exportProject(name, files, format)) dismiss() }
+    try {
+      if (await exportProject(name, files, format)) {
+        if (format === 'zip') exported(seq)
+        dismiss()
+      }
+    }
     catch (err) { setError(err.message) }
     finally { setSaving(false) }
   }

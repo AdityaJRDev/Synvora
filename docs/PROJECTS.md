@@ -13,6 +13,8 @@ Choose **Campus events** on the home screen to start from a working website. Use
 
 ## Live website preview
 
+Press **F1** outside the preview frame or open **Help and settings**. Turn on **Manual refresh** to keep typing without reloading the website. In **Manual · drafts**, use **Reload preview** when you want to run the current drafts. **Saved only** still excludes drafts. The [first website guide](FIRST-SITE.md) covers the other window settings.
+
 ![Editing the Campus events website beside its private preview](preview.png)
 
 To demonstrate saved pages to your team, see [Team website demos](TEAMS.md#team-website-demos).

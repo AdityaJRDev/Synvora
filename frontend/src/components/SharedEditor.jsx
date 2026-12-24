@@ -7,6 +7,7 @@ import { collab, getSyncedVersion, receiveUpdates, sendableUpdates } from '@code
 import { oneDark } from '@codemirror/theme-one-dark'
 import { Check, Play, Undo2, Redo2, Users } from 'lucide-react'
 import { Tabs } from './Explorer'
+import { editorAccess } from './editorAccess'
 import './SharedEditor.css'
 
 const colors = ['#80c9ff', '#ffb68f', '#d3a8ff', '#75ecc6', '#ff92bc']
@@ -48,6 +49,7 @@ function mount(parent, session, socket, setPending, setMessage) {
     parent, doc: file.code,
     extensions: [
       basicSetup({ foldGutter: false }), oneDark, language, keymap.of([indentWithTab]),
+      editorAccess('Shared code editor for ' + file.path),
       collab({ startVersion: file.revision, clientID }), cursors,
       EditorView.updateListener.of(update => {
         if (!active || !update.transactions.length) return

@@ -8,6 +8,11 @@ test('an editor reconnects with a local change and merges a same-line peer chang
   await page.getByText('Blank script', { exact: true }).click()
   await page.getByText('Co-edit', { exact: true }).click()
   await expect(page.getByText('Synced')).toBeVisible()
+  const sharedEditor = page.getByLabel('Shared code editor for main.js')
+  await sharedEditor.focus()
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Tab')
+  await expect(sharedEditor).not.toBeFocused()
   const peer = await browser.newPage()
   await peer.context().addCookies(await page.context().cookies())
   let link

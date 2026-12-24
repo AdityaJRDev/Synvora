@@ -43,6 +43,11 @@ async function run() {
   await launch();
   await promisify(execFile)(executablePath, args, { timeout: 10000, windowsHide: true });
   assert.equal(app.windows().length, 1);
+  await expect(page.getByRole('button', { name: 'Start walkthrough' })).toBeVisible();
+  await page.keyboard.press('F1');
+  await expect(page.getByLabel('Search help')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page.getByLabel('Search help')).toBeHidden();
   await page.screenshot({ path: path.join(profile, 'dashboard.png') });
   await page.getByLabel('Workspace name').fill('Desktop test');
   await page.getByText('Create workspace').click();

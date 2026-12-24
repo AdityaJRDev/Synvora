@@ -6,6 +6,8 @@ import { FileUp, Braces, ListChecks, ChartColumn, CalendarDays, FolderOpen } fro
 import { campus } from './campus'
 import { JoinTeam } from './components/Team'
 import { DashboardDrafts } from './components/Drafts'
+import Help from './components/Help'
+import { GraduationCap } from 'lucide-react'
 
 const templates = [
   { ...campus, icon: <CalendarDays/> },
@@ -99,7 +101,7 @@ function Auth({ onLogin }) {
   </main>
 }
 
-function Dashboard({ user, onOpen, logout }) {
+function Dashboard({ user, onOpen, logout, settings }) {
   const [joining, setJoining] = useState(false)
   const picker = useRef(null)
   const projectPicker = useRef(null)
@@ -111,9 +113,15 @@ function Dashboard({ user, onOpen, logout }) {
     api('workspaces').then(data => { setRooms(data); setError('') }).catch(e => setError(e.message))
   }
   useEffect(load, [])
-  async function create(project) {
+  function walkthrough() {
+    return create({ ...campus, name: 'My first website' }, true)
+  }
+  async function create(project, guided = false) {
     setBusy(true)
-    try { onOpen(await api('workspaces', { name: project.name, code: project.code, project: project.project })) }
+    try {
+      const room = await api('workspaces', { name: project.name, code: project.code, project: project.project })
+      onOpen({ ...room, guided })
+    }
     catch (e) { setError(e.message); setBusy(false) }
   }
   async function importScript(e, project = false) {
@@ -138,6 +146,7 @@ function Dashboard({ user, onOpen, logout }) {
   return <div className="dotted dashboard">
     <header><Brand/><ChevronRight/><span>Workspaces</span><div className="spacer"/><span className="email">{user.email}</span>
       {window.synvoraDesktop && <><NewWindow/><LibraryButton/></>}
+      <Help {...settings} action={walkthrough} label="Start website walkthrough" disabled={busy}/>
       <button onClick={logout} title="Sign out"><LogOut/> Sign out</button></header>
     <main>
       <div className="eyebrow"><Layers/> SYNVORA HOME</div>
@@ -158,8 +167,13 @@ function Dashboard({ user, onOpen, logout }) {
         {templates.map(t => <button key={t.name} disabled={busy} onClick={() => create(t)}>{t.icon}{t.name}</button>)}
       </div>
       {error && <p role="alert">{error}</p>}
-      <div className="row"><h3>All workspaces {rooms && ' · ' + rooms.length}</h3><button onClick={load} title="Refresh workspaces"><RefreshCw/></button></div>
-      {rooms?.length === 0 && <div className="empty"><Box/><strong>No workspaces yet</strong><p>Give your first workspace a name above.</p></div>}
+      <div className="row"><h3>{rooms?.length === 0 ? 'No workspaces yet' : 'All workspaces' + (rooms ? ' · ' + rooms.length : '')}</h3><button onClick={load} title="Refresh workspaces"><RefreshCw/></button></div>
+      {rooms?.length === 0 && <section className="firstSite">
+        <GraduationCap/>
+        <div><div className="eyebrow">GUIDED PROJECT</div><h2>Build your first website</h2>
+          <p>Rename an event, see it on the page and export your own copy.</p></div>
+        <button className="primary" disabled={busy} onClick={walkthrough}>Start walkthrough <ArrowRight/></button>
+      </section>}
       <div className="rooms">{rooms?.map(w => <button key={w._id} className="room" onClick={() => onOpen(w)}>
         <Box/><strong>{w.name}</strong><span>{w.tenantId === user.id ? 'Owner' : 'Member'}</span><ArrowUpRight/>
       </button>)}</div>
@@ -168,6 +182,8 @@ function Dashboard({ user, onOpen, logout }) {
 }
 
 export default function App() {
+  const [preferences, setPreferences] = useState({ size: '', manual: false })
+  const settings = { preferences, setPreferences }
   const [user, setUser] = useState()
   const [room, setRoom] = useState(null)
   const [error, setError] = useState('')
@@ -191,6 +207,6 @@ export default function App() {
   const loading = <div className="loading"><Brand/>{error || 'Loading workspace…'}</div>
   if (user === undefined) return loading
   if (!user) return <Auth onLogin={setUser}/>
-  if (!room) return <Dashboard user={user} onOpen={open} logout={logout}/>
-  return <Suspense fallback={loading}><Canvas user={user} room={room} leave={() => open(null)} /></Suspense>
+  if (!room) return <Dashboard user={user} onOpen={open} logout={logout} settings={settings}/>
+  return <Suspense fallback={loading}><Canvas user={user} room={room} leave={() => open(null)} settings={settings} /></Suspense>
 }

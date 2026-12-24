@@ -4,7 +4,15 @@
 
 A workspace for students and small teams. Edit a website across multiple files, run standalone JavaScript and collaborate with trusted teammates across computers.
 
-**0.8.0-beta.1 · Team website demos and personal canvas layouts · ISC**
+**0.9.0-beta.1 · Guided first website, offline help and editor settings · ISC**
+
+## Build your first website
+
+On an empty dashboard, select **Start walkthrough**. If you already have workspaces, press **F1** and select **Start website walkthrough**. Synvora creates a separate project where you rename an event, save your change, preview the site and export a ZIP.
+
+![The guided project showing a renamed event in the editor and the saved preview](docs/walkthrough.png)
+
+Choose **Help and settings** in the header to search instructions offline, increase the editor text size or switch to manual refresh. See the [student guide and pilot checklist](docs/FIRST-SITE.md).
 
 ## Present a website together
 
@@ -35,7 +43,7 @@ Read the [₹0 network setup, permissions and troubleshooting guide](docs/TEAMS.
 
 ![Two editors making changes on the same line with a named cursor](docs/coedit.png)
 
-Choose **Editor** when inviting a coding partner. Use Synvora 0.8 on both computers. Save private drafts first. In **Co-edit**, colored cursors show where teammates are typing. Undo and redo apply to your changes. A brief network interruption can be reconciled while the window stays open. If sync cannot resume, use **Keep as draft** and export the file before leaving. See [co-editing and recovery](docs/TEAMS.md#co-editing-and-recovery).
+Choose **Editor** when inviting a coding partner. Use Synvora 0.9 on both computers. Save private drafts first. In **Co-edit**, colored cursors show where teammates are typing. Undo and redo apply to your changes. A brief network interruption can be reconciled while the window stays open. If sync cannot resume, use **Keep as draft** and export the file before leaving. See [co-editing and recovery](docs/TEAMS.md#co-editing-and-recovery).
 
 ## Try a website
 

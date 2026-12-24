@@ -83,7 +83,8 @@ The numbers below are proposed milestones. They replace the original feature ord
 | 0.6 Live collaboration | Concurrent editing in the same file, offline reconciliation and local undo | 3–5 |
 | 0.7 History and recovery | Compare and restore saved versions, undo restores and recover local drafts after an interruption | Beta |
 | 0.8 Team website demos | Present saved HTML pages and responsive widths, follow by choice and arrange a personal canvas | Beta |
-| Student pilot | First-time teams finish and submit the demo unaided. Fix top blockers and verify accessibility, local help and low-resource behavior | 1–2 |
+| 0.9 Student pilot tools | Guided first website, searchable help, manual refresh and keyboard access | Beta |
+| Student pilot | First-time teams finish and submit the demo unaided. Use the [pilot checklist](FIRST-SITE.md#pilot-checklist) to verify accessibility, local help and low-resource behavior | 1–2 |
 | 1.0 Release candidate and stable | Independent install, upgrade, recovery and permission checks pass. Publish reviewed Windows and source artifacts with documentation and support routes | 2–3 |
 
 **Planning estimate** — 16–26 person-weeks of focused work for the Windows and browser path, assuming one developer, reuse of the current stack and access to test machines. This is an estimate to recalibrate after the first two prototypes. Part-time work, signing approval, device access, user feedback and external review can extend elapsed time. Do not attach a shipping date before those results. A useful solo website builder arrives at 0.4. The first useful cross-device team beta is 0.5.

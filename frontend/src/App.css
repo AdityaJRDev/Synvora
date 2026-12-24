@@ -1,4 +1,10 @@
-.workspace { height: 100dvh; overflow: hidden }
+.workspace { height: 100dvh; overflow: hidden; display: flex; flex-direction: column }
+.workspace header { flex-shrink: 0 }
+.workspaceBody { position: relative; flex: 1; min-height: 0 }
+.workspaceBody .surface { height: 100% }
+.workspaceBody .explorer { top: 0 }
+.workspace .code .cm-scroller { font-size: var(--code-size, 14px) }
+.workspace .code:focus-within { box-shadow: inset 0 0 0 2px var(--accent); outline: 1px solid var(--accent) }
 .workspace button { padding: 7px 10px; font-size: 13px; border-radius: 7px }
 .workspace button svg { width: 16px; height: 16px }
 .project { max-width: 32vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 16px }
@@ -70,5 +76,5 @@ pre { font: inherit; white-space: pre-wrap }
   .handle svg:last-child { display: none }
   .toast { width: 90% }
   footer { gap: 4px; padding: 4px; height: auto; flex-wrap: wrap }
-  .code .cm-scroller { font-size: 12px }
+  .workspace .code .cm-scroller { font-size: var(--code-size, 12px) }
 }

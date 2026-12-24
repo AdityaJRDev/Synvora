@@ -9,6 +9,8 @@ import { PanelLeft, PanelsTopLeft, LayoutGrid } from 'lucide-react'
 import { Eye } from 'lucide-react'
 import Preview from './Preview'
 import DemoDialog from './DemoDialog'
+import Help from './Help'
+import Walkthrough from './Walkthrough'
 import { ShareTeam } from './Team'
 import History from './History'
 import { WorkspaceDrafts } from './Drafts'
@@ -58,7 +60,7 @@ function Invite({ id, close }) {
   </dialog>
 }
 
-export default function Canvas({ room, user, leave }) {
+export default function Canvas({ room, user, leave, settings }) {
   const state = useWorkspace(room)
   const [share, setShare] = useState(false)
   const [code, setCode] = useState('')
@@ -76,6 +78,10 @@ export default function Canvas({ room, user, leave }) {
   const { file, dirty, save } = model
   const [canvas, setCanvas] = useState(false)
   const [privatePreview, setPrivatePreview] = useState(false)
+  const [guided, setGuided] = useState(!!room.guided)
+  const [previewed, setPreviewed] = useState(null)
+  const [exported, setExported] = useState(null)
+  const [guideRun, setGuideRun] = useState(0)
   const [offer, setOffer] = useState(null)
   const available = state.demo?.id && state.demo.seq === state.project?.seq && status === 'Live' ? state.demo : null
   const demo = available && available.approved === state.project ? available : null
@@ -83,16 +89,35 @@ export default function Canvas({ room, user, leave }) {
   function closePreview() {
     if (demo || state.demo?.ended) state.leaveDemo()
     setPrivatePreview(false)
+    setGuideRun(0)
   }
   function openDemo(id, mine) {
     setOffer(null)
     setCanvas(false)
+    setGuideRun(0)
     setPrivatePreview(false)
     if (innerWidth <= 800) setShowTree(false)
     state.approveDemo(id, mine)
   }
   const [jump, setJump] = useState(null)
   const pages = model.entries.filter(f => !f.archive && !f.folder && /\.html$/i.test(f.path))
+  const home = pages.find(p => p.path === 'index.html')
+  const script = model.entries.find(f => !f.archive && !f.folder && f.path === 'main.js')
+  const sample = owner && home && script && (room.guided || home.code.includes('id="events"'))
+  const walking = guided && sample && !canvas && !demo
+  function editTitle() {
+    model.open(script.id)
+    setJump({ id: script.id, find: 'Robotics lab', line: 3 })
+    if (innerWidth <= 800) setShowTree(false)
+  }
+  function showSite() {
+    setGuideRun(n => n + 1)
+    setPrivatePreview(true)
+    if (innerWidth <= 800) {
+      setShowTree(false)
+      requestAnimationFrame(() => document.querySelector('.previewPanel')?.scrollIntoView({ block: 'start' }))
+    }
+  }
   const [showTree, setShowTree] = useState(() => innerWidth > 800)
   const [invite, setInvite] = useState(false)
   const [front, setFront] = useState('editor')
@@ -175,7 +200,8 @@ export default function Canvas({ room, user, leave }) {
     console: <Console state={state} run={() => save(true)} />,
     chat: <Chat state={state} user={state.guest?.user || user}/>,
   }
-  return <div className={'workspace' + (canvas ? '' : ' docked') + (showTree && !canvas ? ' withTree' : '') + (preview ? ' previewing' : '')}>
+  return <div style={{ '--code-size': settings.preferences.size }}
+    className={'workspace' + (canvas ? '' : ' docked') + (showTree && !canvas ? ' withTree' : '') + (preview ? ' previewing' : '')}>
     <header>
       <button title="All workspaces" onClick={() => {
         if (!dirty || confirm(recovery.flush() ? 'Leave and keep unsaved edits in local Drafts?' :
@@ -187,6 +213,8 @@ export default function Canvas({ room, user, leave }) {
       {state.guest && <span className="guestRole">{state.guest.role}</span>}
       <span className={'status ' + (status === 'Live' ? 'live' : '')}><i className="dot"/>{status}</span>
       <div className="spacer"/>
+      <Help {...settings} action={sample && !demo && !canvas ? () => setGuided(!guided) : null}
+        label={guided ? 'Hide walkthrough' : 'Show walkthrough'}/>
       {!!recovery.items.length && !model.viewer && file &&
         <button onClick={() => { closePreview(); setShowDrafts(true) }}>Recover · {recovery.items.length}</button>}
       {file && !model.viewer && state.settings.history && <button disabled={status !== 'Live'} onClick={() => setHistory(true)}>
@@ -212,6 +240,8 @@ export default function Canvas({ room, user, leave }) {
       {room.tenantId === user.id && <button className={state.sharing ? 'hosting' : ''} disabled={status !== 'Live'}
         onClick={() => setShare(true)}>{pending ? pending + ' waiting' : state.sharing ? 'Sharing' : 'Share'}</button>}
     </header>
+    {walking && <Walkthrough model={model} script={script} seq={state.project.seq} previewed={previewed} exported={exported}
+      edit={editTitle} preview={showSite} close={() => setGuided(false)} share={() => setShare(true)}/>}
     {recovery.problem && <p className="draftWarning" role="alert">Draft storage unavailable. Save or export before leaving.</p>}
     {showDrafts && <WorkspaceDrafts recovery={recovery} model={model} close={() => setShowDrafts(false)}/>}
     {history && <History state={state} model={model} owner={owner} close={() => setHistory(false)}/>}
@@ -220,7 +250,8 @@ export default function Canvas({ room, user, leave }) {
     {state.demo?.ended && !error && <div className="toast" role="status">Demo ended. New saves require a fresh demo.
       <button onClick={state.leaveDemo} title="Dismiss"><X/></button></div>}
     {share && <ShareTeam state={state} code={code} setCode={setCode} close={() => setShare(false)}/>}
-    {model.dialog && <ProjectDialog model={model} name={name}/>}
+    {model.dialog && <ProjectDialog model={model} name={name} seq={state.project.seq} exported={setExported}/>}
+    <div className="workspaceBody">
     {file && !canvas && showTree && <Explorer model={model} owner={room.tenantId === user.id}
       onPick={() => { if (innerWidth <= 800) setShowTree(false) }}/>}
     {error && <div className="toast" role="alert">{error}<button onClick={() => setError('')} title="Dismiss"><X/></button></div>}
@@ -245,7 +276,9 @@ export default function Canvas({ room, user, leave }) {
               {content[id]}
             </section>
           })}
-          {preview && <Preview key={demo ? 'demo-' + demo.id : 'private'} project={state.project} pages={pages} active={file.id} drafts={model.drafts}
+          {preview && <Preview key={demo ? 'demo-' + demo.id : 'private-' + guideRun} project={state.project} pages={pages}
+            active={guideRun ? home?.id : file.id} drafts={model.drafts} savedOnly={!!guideRun}
+            manual={settings.preferences.manual} onReady={demo ? undefined : setPreviewed}
             connection={state.connection} close={closePreview} owner={owner} demo={demo}
             present={state.settings.demos && !available && !model.viewer && status === 'Live' ? setOffer : null}
             select={(pageId, narrow) => send('present', { action: 'select', id: demo.id, seq: demo.seq, pageId, narrow })}
@@ -253,6 +286,7 @@ export default function Canvas({ room, user, leave }) {
             jump={(id, line) => { model.open(id); setJump({ id, line }) }}/>}
         </div>}
     </main>
+    </div>
     {canvas && <nav aria-label="Canvas controls">
       <button aria-pressed={personal} title={personal ? 'Use the shared layout' : 'Arrange tiles just for this window'}
         onClick={() => {

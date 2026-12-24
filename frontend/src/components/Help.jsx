@@ -1,0 +1,79 @@
+import { useEffect, useRef, useState } from 'react'
+import { CircleHelp, Search, X } from 'lucide-react'
+import './Help.css'
+
+const topics = [
+  ['Build your first website', 'On the dashboard, choose Start walkthrough. You get a separate Campus events project to edit, preview and export. Reopen the project and choose Show walkthrough in Help to continue.'],
+  ['Save and run JavaScript', 'Ctrl+S saves the current file. Ctrl+Enter saves and runs a standalone .js file in the console. Use Preview for sites that need browser features like document or window.'],
+  ['Move around with the keyboard', 'Press F1 for help. In the editor, press Escape then Tab to move to the next control. In Canvas, focus a tile handle and use arrow keys to move it. Hold Shift for larger steps.'],
+  ['Preview a website', 'Open an HTML file and select Preview. Only run code you trust. Live edits includes local drafts. Switch to Saved only to exclude them. After teammates save, review the new files before choosing Load changes.'],
+  ['Join a team on Wi-Fi or VPN', 'Run Synvora on each computer. Connect to the same network with peer access or use an approved private VPN. The owner selects Share, starts sharing and sends a one-time invite privately. Choose Join team on your dashboard and compare the six digits before approval.'],
+  ['Co-edit the same file', 'Editors can save their drafts, open the same file and choose Co-edit. Typing saves automatically. Wait for Synced before leaving. Share typing lets teammates watch a private draft without editing it.'],
+  ['Present a demo', 'Choose Preview, then Present to show a saved website. Others can choose Follow demo after reviewing the site. A new save ends the demo. Filters and form inputs stay local.'],
+  ['Recover a draft or restore a checkpoint', 'Open Drafts on the dashboard after a crash or disconnect. In a workspace, choose Recover to inspect local copies. Owners can use History to compare versions and restore a checkpoint.'],
+  ['Export and submit your work', 'Save each file first. Select Export site from an HTML tab. Choose Source files for a ZIP, or Synvora copy for a file you can import later. Check the contents for secrets before sharing.'],
+  ['Troubleshoot a slow preview', 'Turn on Manual refresh below to avoid reloading after each pause in typing. Use Reload preview to run your latest changes. Stop preview removes the running page. Close the preview to see chat.'],
+]
+
+export default function Help({ preferences, setPreferences, action, label, disabled }) {
+  const [open, setOpen] = useState(false)
+  const [query, setQuery] = useState('')
+  const dialog = useRef(null)
+  const search = useRef(null)
+  useEffect(() => {
+    function shortcut(event) {
+      if (event.key !== 'F1' || event.altKey || event.ctrlKey || event.metaKey) return
+      event.preventDefault()
+      if (!document.querySelector('dialog[open]')) setOpen(true)
+    }
+    window.addEventListener('keydown', shortcut)
+    return () => window.removeEventListener('keydown', shortcut)
+  }, [])
+  useEffect(() => {
+    if (open) {
+      dialog.current.showModal()
+      search.current.focus()
+    }
+  }, [open])
+  function close() {
+    dialog.current.close()
+    setOpen(false)
+    setQuery('')
+  }
+  const terms = query.trim().toLowerCase().split(/\s+/)
+  const results = topics.filter(topic => terms.every(term => topic.join(' ').toLowerCase().includes(term)))
+  return <>
+    <button onClick={() => setOpen(true)} title="Help and settings (F1)" aria-label="Help and settings"><CircleHelp/></button>
+    {open && <dialog className="helpPanel" aria-labelledby="helpTitle" ref={dialog} onCancel={close}>
+      <div className="row">
+        <h2 id="helpTitle">Help and settings</h2>
+        <button title="Close help" onClick={close}><X/></button>
+      </div>
+      <label className="helpSearch">
+        <Search/><input ref={search} type="search" placeholder="Search help and shortcuts" aria-label="Search help"
+          value={query} onChange={e => setQuery(e.target.value)}/>
+      </label>
+      {!query.trim() && <>
+        <fieldset>
+          <legend>In this window</legend>
+          <label>Code size
+            <select value={preferences.size} onChange={e => setPreferences({ ...preferences, size: e.target.value })}>
+              <option value="">Default</option>
+              {[14, 16, 18, 20, 24].map(n => <option key={n} value={n + 'px'}>{n} px</option>)}
+            </select>
+          </label>
+          <label><input type="checkbox" checked={preferences.manual}
+            onChange={e => setPreferences({ ...preferences, manual: e.target.checked })}/>Manual refresh</label>
+        </fieldset>
+        {action && <button className="guideLink" disabled={disabled} onClick={() => { close(); action() }}>{label}</button>}
+      </>}
+      <div className="helpTopics">
+        {results.map(([title, text]) => <details key={title} open={!!query.trim()}>
+          <summary>{title}</summary><p>{text}</p>
+        </details>)}
+        {!results.length && <p role="status">No matches. Try “preview”, “team” or “save”.</p>}
+      </div>
+      <p className="helpFoot">Offline help · Press F1 to reopen</p>
+    </dialog>}
+  </>
+}

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 export function useProject({ project, send, setError, guest, edits, sharing, connection, status, settings, coauthors }, userId) {
   const viewer = guest?.role === 'viewer'
@@ -104,11 +104,11 @@ export function useProject({ project, send, setError, guest, edits, sharing, con
     setOpened(rest)
     if (file.id === id) select(rest.at(-1))
   }
-  function change(code) {
+  const change = useCallback(code => {
     if (viewer) return
     setDrafts(old => ({ ...old, [file.id]: code === file.code && !file.missing ? undefined :
       { code, path: file.path, revision: old[file.id]?.revision ?? file.revision, recovered: old[file.id]?.recovered } }))
-  }
+  }, [file, viewer])
   async function save(run = false, replace = false) {
     if (sessionFile && pending !== null) return setError('Wait for your changes to sync before running.')
     if (viewer || !file || busy || (conflict && !replace) || file.missing) return

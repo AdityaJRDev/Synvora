@@ -42,7 +42,9 @@ flowchart LR
 
 ## Connectivity
 
-**0.8 beta implementation.** A presenter selects a page and width for one saved project version. Followers approve that snapshot locally. A new version or presenter disconnect ends the demo. Canvas users can keep tile positions private for a session. The next step is a student pilot using the [team guide](TEAMS.md#team-website-demos).
+**0.9 beta implementation.** The [guided project](FIRST-SITE.md) follows the saved project version and uses the regular editor, sandboxed preview and source export. Help and window preferences run locally. Automated tests cover the walkthrough, keyboard navigation and manual refresh. Student observation and physical device trials remain open.
+
+**0.8 beta implementation.** A presenter selects a page and width for one saved project version. Followers approve that snapshot locally. A new version or presenter disconnect ends the demo. Canvas users can keep tile positions private for a session. See the [team guide](TEAMS.md#team-website-demos).
 
 **0.7 beta implementation.** Saved workspace versions persist alongside the project, with separate limits for automatic versions and named checkpoints. Restoring advances revisions and records the displaced project. Private drafts use local browser storage or a separate desktop database. See [history and recovery](RECOVERY.md).
 

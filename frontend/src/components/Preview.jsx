@@ -11,7 +11,7 @@ function snapshot(project, drafts, page, live, serial) {
   }
 }
 
-function Site({ run, connection, navigate, jump, stop, expanded, setExpanded }) {
+function Site({ run, connection, navigate, jump, stop, expanded, setExpanded, onReady }) {
   const frame = useRef(null)
   const output = useRef(null)
   const [logs, setLogs] = useState([])
@@ -28,6 +28,7 @@ function Site({ run, connection, navigate, jump, stop, expanded, setExpanded }) 
     let proof
     let deadline = Date.now() + 10000
     let count = 0
+    let startupError = false
     const iframe = frame.current
     let loaded = false
     function blocked() {
@@ -48,7 +49,10 @@ function Site({ run, connection, navigate, jump, stop, expanded, setExpanded }) 
       channel.onmessage = ({ data }) => {
         if (closed || !data || typeof data !== 'object') return
         if (data.type === 'heartbeat') deadline = Date.now() + 5000
-        if (data.type === 'ready') setStatus('Running')
+        if (data.type === 'ready') {
+          setStatus('Running')
+          if (!startupError && !run.modified && run.entry === 'index.html') onReady?.(run.project.seq)
+        }
         if (data.type === 'failed') setStatus('Check files')
         if (data.type === 'navigate' && typeof data.path === 'string') navigate(data.path)
         if (data.type !== 'log' || ++count > 101 || typeof data.text !== 'string' ||
@@ -57,7 +61,10 @@ function Site({ run, connection, navigate, jump, stop, expanded, setExpanded }) 
         const line = Number.isInteger(data.line) && data.line > 0 ? data.line : 0
         const log = { level: data.level, text: data.text.slice(0, 2000), item, line }
         setLogs(old => [...old, log])
-        if (log.level === 'error') setExpanded(true)
+        if (log.level === 'error') {
+          startupError = true
+          setExpanded(true)
+        }
       }
       channel.postMessage({ entry: run.entry, files: run.files })
     }
@@ -101,7 +108,7 @@ function Site({ run, connection, navigate, jump, stop, expanded, setExpanded }) 
       window.removeEventListener('message', receive)
       channel?.close()
     }
-  }, [run, connection, navigate, stop, setExpanded])
+  }, [run, connection, navigate, stop, setExpanded, onReady])
 
   return <>
     <div className="previewStage">
@@ -127,9 +134,10 @@ function Site({ run, connection, navigate, jump, stop, expanded, setExpanded }) 
   </>
 }
 
-export default function Preview({ project, drafts, pages, active, connection, close, jump, demo, present, select, owner, end }) {
+export default function Preview({ project, drafts, pages, active, connection, close, jump, demo, present, select, owner, end,
+  manual, savedOnly, onReady }) {
   const [local, setRun] = useState(() => demo ? null : snapshot(project, drafts,
-    pages.find(f => f.id === active) || pages.find(f => f.path === 'index.html') || pages[0], true, 1))
+    pages.find(f => f.id === active) || pages.find(f => f.path === 'index.html') || pages[0], !savedOnly, 1))
   const [reload, setReload] = useState(0)
   const [hint, setHint] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -169,10 +177,10 @@ export default function Preview({ project, drafts, pages, active, connection, cl
     })
   }, [])
   useEffect(() => {
-    if (stale || stopped || !pending || !run.live) return
+    if (manual || stale || stopped || !pending || !run.live) return
     const timer = setTimeout(() => setRun(snapshot(project, drafts, page, true, run.serial + 1)), 500)
     return () => clearTimeout(timer)
-  }, [stale, stopped, pending, run, project, drafts, page])
+  }, [manual, stale, stopped, pending, run, project, drafts, page])
   function restart(entry = page, live = run.live) {
     stop('')
     if (demo) return setReload(n => n + 1)
@@ -208,10 +216,10 @@ export default function Preview({ project, drafts, pages, active, connection, cl
       {owner && !demo.mine && <button onClick={end}>End for all</button>}
       <button onClick={close}>{demo.mine ? 'Stop presenting' : 'Leave demo'}</button>
     </div> : <div className="previewInfo">
-      <button disabled={stale} aria-pressed={run.live} title="Include local drafts and refresh as you type"
-        onClick={() => restart(page, !run.live)}><i className="dot"/> {run.live ? 'Live edits' : 'Saved only'}</button>
+      <button disabled={stale} aria-pressed={run.live} title="Toggle whether to include local drafts"
+        onClick={() => restart(page, !run.live)}><i className="dot"/> {run.live ? manual ? 'Manual · drafts' : 'Live edits' : 'Saved only'}</button>
       <span>{run.modified ? 'Draft on ' : 'Saved '}v{run.project.seq}</span>
-      {pending && !stale && <span>{run.live && !stopped ? 'Updating…' : 'Changes pending'}</span>}
+      {pending && !stale && <span>{run.live && !stopped && !manual ? 'Updating…' : 'Changes pending'}</span>}
       {present && <button className="presentButton" disabled={stale || !page || pending || !!stopped}
         onClick={() => present({ seq: project.seq, pageId: page.id, narrow })}>Present</button>}
     </div>}
@@ -223,6 +231,6 @@ export default function Preview({ project, drafts, pages, active, connection, cl
     {stopped || !run.entry ? <div className="previewNotice"><p>{!run.entry ? 'Add an HTML file to preview your site.' : stopped}</p>
       {page && !stale && <button onClick={() => restart()}><Play/>Restart preview</button>}</div> :
       <Site key={run.serial} run={run} connection={connection} navigate={demo ? explainNavigation : follow} jump={goToSource} stop={stop}
-        expanded={expanded} setExpanded={setExpanded}/>}
+        expanded={expanded} setExpanded={setExpanded} onReady={onReady}/>}
   </section>
 }
