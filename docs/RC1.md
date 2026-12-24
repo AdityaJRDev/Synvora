@@ -26,6 +26,8 @@ The installer payload test compared the executable, application archive and mani
 
 ## Verification before stable release
 
+See the [stable readiness record](STABLE-READINESS.md) for follow-up evidence, repeatable checks and remaining field trials.
+
 1. Run `npm test` and `npm run e2e`. Test the [Windows installer payload](DESKTOP.md#build-and-test-on-windows), including its isolated launch, backup and recovery.
 2. On a clean standard Windows account, test the installer, Finish button, both shortcuts and a second launch. On a disposable profile with a previous version, back up a project and upgrade. Reopen the project, inspect chat and history, restore a backup as a separate library and check uninstall behavior.
 3. Repeat the [team pilot](TEAMS.md#pilot-checklist) on separate computers on campus and across homes. Test a revoked guest and a reconnect with pending edits.

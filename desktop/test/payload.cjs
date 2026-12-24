@@ -17,16 +17,27 @@ async function testPayload() {
   fs.mkdirSync(base, { recursive: true });
   const temp = fs.mkdtempSync(path.join(base, 'Setup test '));
   const folder = path.join(temp, 'Synvora');
-  const extract = (...args) => execFileSync(seven, ['x', '-bd', '-y', ...args], { cwd: temp, windowsHide: true });
+  function unpack(installer, destination) {
+    fs.mkdirSync(destination);
+    const extract = (...args) => execFileSync(seven, ['x', '-bd', '-y', ...args], { cwd: destination, windowsHide: true });
+    extract(installer, '$PLUGINSDIR\\app-64.7z');
+    extract(path.join(destination, '$PLUGINSDIR/app-64.7z'), '-o' + destination);
+    return path.join(destination, 'Synvora.exe');
+  }
   try {
-    extract(setup, '$PLUGINSDIR\\app-64.7z');
-    extract(path.join(temp, '$PLUGINSDIR/app-64.7z'), '-o' + folder);
+    const args = [path.join(__dirname, 'smoke.cjs'), unpack(setup, folder)];
+    if (process.argv.includes('--upgrade')) {
+      const previous = path.join(root, 'release', 'Synvora-Setup-0.9.0-beta.1-x64.exe');
+      assert.equal(digest(previous), '0729e63218fe2100020f211172f18a37776edad404ccb545283e51557a69c410',
+        'Expected the published v0.9.0-beta.1 installer');
+      args.push(unpack(previous, path.join(temp, 'Previous Synvora')));
+    }
     for (const file of ['Synvora.exe', 'resources/app.asar', 'resources/synvora-install.json']) {
       assert.equal(digest(path.join(folder, file)), digest(path.join(root, 'release/win-unpacked', file)), file);
     }
     const count = await verify(path.join(folder, 'resources'), version);
     console.log('Verified installer payload and', count, 'application files. Launching from a path with spaces.');
-    execFileSync(process.execPath, [path.join(__dirname, 'smoke.cjs'), path.join(folder, 'Synvora.exe')],
+    execFileSync(process.execPath, args,
       { cwd: root, stdio: 'inherit', windowsHide: true });
   } finally {
     if (path.dirname(fs.realpathSync(temp)) === fs.realpathSync(base) && path.basename(temp).startsWith('Setup test ')) {

@@ -6,8 +6,10 @@ const path = require('node:path');
 const { promisify } = require('node:util');
 const { execFile } = require('node:child_process');
 const assert = require('node:assert/strict');
+const { DatabaseSync } = require('node:sqlite');
 
 const executablePath = path.resolve(process.argv[2] || 'release/win-unpacked/Synvora.exe');
+const previous = process.argv[3];
 const base = path.resolve(__dirname, '../.test-data');
 fs.mkdirSync(base, { recursive: true });
 const profile = fs.mkdtempSync(path.join(base, 'profile-'));
@@ -17,9 +19,9 @@ const errors = [];
 let app;
 let page;
 
-async function launch() {
+async function launch(binary = executablePath) {
   const start = Date.now();
-  app = await electron.launch({ executablePath, args, timeout: 30000 });
+  app = await electron.launch({ executablePath: binary, args, timeout: 30000 });
   app.process().stderr.on('data', data => {
     if (/exception|failed to load|uncaught/i.test(data)) console.error(data.toString().slice(0, 1000));
   });
@@ -33,16 +35,57 @@ async function launch() {
   const info = await page.evaluate(() => window.synvoraDesktop.info());
   console.log('Ready in', Date.now() - start, 'ms', info.version, info.current);
   assert.equal(info.root, path.join(profile, 'Libraries'));
-  assert.equal(info.version, require('../../package.json').version);
-  assert.ok(info.checkedFiles > 0, 'Packaged startup verified the installation');
+  assert.equal(info.version, binary === previous ? '0.9.0-beta.1' : require('../../package.json').version);
+  if (binary !== previous) assert.ok(info.checkedFiles > 0, 'Packaged startup verified the installation');
   assert.equal((await fetch(new URL('/api/health', page.url()))).status, 403);
   await page.screenshot({ path: path.join(profile, info.current === 'Synvora.sqlite' ? 'desktop.png' : 'restored.png') });
   await page.getByText('Continue on this device').click();
 }
 
-async function run() {
+async function checkRecovery() {
+  await app.close();
+  app = null;
   await launch();
-  await promisify(execFile)(executablePath, args, { timeout: 10000, windowsHide: true });
+  await page.getByText('Desktop test', { exact: true }).click();
+  const editor = () => page.locator('.cm-content');
+  await expect(editor()).toHaveText('console.log(7 * 8)');
+  await expect(page.getByText('Saved chat')).toBeVisible();
+  await page.getByText('History', { exact: true }).click();
+  await expect(page.getByText('Desktop checkpoint', { exact: true })).toBeVisible();
+  await page.getByTitle('Close history').click();
+  const unsaved = 'console.log("unsaved before crash")';
+  await editor().focus();
+  await page.keyboard.press('Control+a');
+  await page.keyboard.insertText(unsaved);
+  // Interrupt only this disposable renderer after the separate draft store acknowledges the edit.
+  await expect.poll(() => {
+    const db = new DatabaseSync(path.join(profile, 'Drafts.sqlite'), { readOnly: true });
+    try { return db.prepare('SELECT body FROM recovery').all().some(row => JSON.parse(row.body).code === unsaved); }
+    finally { db.close(); }
+  }).toBe(true);
+  const crashed = page.waitForEvent('crash', { timeout: 10000 });
+  await app.evaluate(({ BrowserWindow }) => {
+    const windows = BrowserWindow.getAllWindows();
+    if (windows.length !== 1) throw Error('Expected a single disposable test window');
+    windows[0].webContents.forcefullyCrashRenderer();
+  });
+  await crashed;
+  await app.close();
+  app = null;
+  await launch();
+  await page.getByText('Drafts · 1', { exact: true }).click();
+  await page.getByText('Recover as new workspace', { exact: true }).click();
+  await expect(editor()).toHaveText(unsaved);
+  await page.getByTitle('All workspaces').click();
+  await page.getByText('Desktop test', { exact: true }).click();
+  await expect(editor()).toHaveText('console.log(7 * 8)');
+  await page.getByTitle('All workspaces').click();
+  console.log('Recovered a persisted draft after a renderer crash and verified the original workspace.');
+}
+
+async function run() {
+  await launch(previous);
+  await promisify(execFile)(previous || executablePath, args, { timeout: 10000, windowsHide: true });
   assert.equal(app.windows().length, 1);
   await expect(page.getByRole('button', { name: 'Start walkthrough' })).toBeVisible();
   await page.keyboard.press('F1');
@@ -129,11 +172,15 @@ async function run() {
   // Only the OS file pickers and confirmation are stubbed. Exercise actual IPC and SQLite.
   await app.evaluate(({ dialog }, target) => {
     dialog.showSaveDialog = async () => ({ filePath: target });
-    dialog.showOpenDialog = async () => ({ filePaths: [target] });
   }, backup);
   await page.getByText('Libraries', { exact: true }).click();
   await page.getByText('Save backup').click();
   await expect(page.getByRole('status')).toContainText('Backup saved');
+  await checkRecovery();
+  await app.evaluate(({ dialog }, target) => {
+    dialog.showOpenDialog = async () => ({ filePaths: [target] });
+  }, backup);
+  await page.getByText('Libraries', { exact: true }).click();
   await page.getByText('Import a copy').click();
   await expect(page.getByRole('status')).toContainText('Imported');
   await page.screenshot({ path: path.join(profile, 'libraries.png') });
@@ -148,6 +195,9 @@ async function run() {
   app = null;
   await launch();
   assert.match((await page.evaluate(() => window.synvoraDesktop.info())).current, /^Imported /);
+  await expect(page.getByLabel('Workspace name')).toBeVisible();
+  await expect(page.getByText('Drafts · 1', { exact: true })).toHaveCount(0);
+  await expect(page.getByText('Recovered · main.js', { exact: true })).toHaveCount(0);
   await page.getByLabel('Import JavaScript file').setInputFiles(script);
   await expect(page.locator('.cm-content')).toHaveText('console.log(7 * 8)');
   await expect(page.getByLabel('Console output')).not.toContainText('56');
@@ -204,6 +254,5 @@ async function run() {
 
 run().catch(async error => {
   console.error(error, errors);
-  console.error(await page?.locator('body').innerText({ timeout: 1000 }).catch(() => 'Window unavailable'));
   process.exitCode = 1;
 }).finally(async () => { if (app) await app.close(); });

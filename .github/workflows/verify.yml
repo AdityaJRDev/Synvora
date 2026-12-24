@@ -18,7 +18,7 @@ jobs:
       - run: npm run desktop:setup
       - run: npm run desktop:dist
       - run: npm run desktop:test:payload
-      - name: Test Windows setup, shortcuts and first launch
+      - name: Test Windows setup, shortcuts, upgrade, uninstall and reinstall
         shell: pwsh
         env:
           SYNVORA_RUNNER_TYPE: ${{ runner.environment }}

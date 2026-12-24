@@ -1,9 +1,11 @@
 import { test, expect } from '@playwright/test'
+import { createServer, connect } from 'node:net'
+import { once } from 'node:events'
 
 const button = (page, name) => page.getByRole('button', { name, exact: true })
-async function register(page, port) {
+async function register(page, port, prefix = 'team') {
   await page.goto('http://127.0.0.1:' + port)
-  await page.getByLabel('Email address').fill('team-' + port + '@example.org')
+  await page.getByLabel('Email address').fill(prefix + '-' + port + '@example.org')
   await page.getByLabel('Password').fill('example-password')
   await button(page, 'Create account').click()
   await expect(button(page, 'Join team')).toBeVisible()
@@ -27,7 +29,7 @@ test('two local services pair, watch typing, save, preview, chat and stop', asyn
   await button(guest, 'Request access').click()
   await expect(guest.locator('header')).toContainText('Waiting for host approval')
   await expect(guest.locator('.cm-content')).toHaveCount(0)
-  await page.screenshot({ path: info.outputPath('approve.png') })
+  await page.screenshot({ path: info.outputPath('approve.png'), mask: [page.locator('.teamPanel')] })
   await button(page, 'Approve').click()
   await button(page, 'Close').click()
   await expect(guest.locator('header')).toContainText('2 online')
@@ -97,4 +99,99 @@ test('two local services pair, watch typing, save, preview, chat and stop', asyn
   await expect(page.locator('header')).toContainText('1 online')
   expect(errors).toEqual([])
   await guest.close()
+})
+
+// Drop only the test's loopback TCP connection. Both services keep running and
+// still perform their own TLS handshake, pairing and session resumption.
+async function interruptibleLink(invite) {
+  const fields = invite.split('~')
+  const host = '127.0.0.1'
+  expect(fields[1]).toBe(host)
+  const port = Number(fields[2])
+  const connections = new Set()
+  let offline = false
+  const relay = createServer(client => {
+    if (offline) return client.destroy()
+    const upstream = connect(port, host)
+    function close() {
+      client.destroy()
+      upstream.destroy()
+      connections.delete(close)
+    }
+    connections.add(close)
+    for (const socket of [client, upstream]) socket.on('error', close).on('close', close)
+    client.pipe(upstream).pipe(client)
+  })
+  relay.listen(0, host)
+  await once(relay, 'listening')
+  fields[2] = relay.address().port
+  function interrupt() {
+    offline = true
+    for (const close of connections) close()
+  }
+  return {
+    invite: fields.join('~'), interrupt,
+    reconnect() { offline = false },
+    close() { interrupt(); relay.close() },
+  }
+}
+
+test('a disconnected guest merges pending edits, then loses access when removed', async ({ page, browser }) => {
+  const guest = await browser.newPage()
+  let link
+  try {
+    await register(page, 5098, 'resume')
+    await register(guest, 5099, 'resume')
+    await button(page, 'Blank script').click()
+    await button(page, 'Share').click()
+    await button(page, 'Start sharing').click()
+    await page.getByLabel('Guest role').selectOption('editor')
+    await button(page, 'Create invite').click()
+    link = await interruptibleLink(await page.getByLabel(/One-time editor invite/).inputValue())
+    await button(guest, 'Join team').click()
+    await guest.getByLabel('Display name').fill('Sam')
+    await guest.getByLabel('Invite code').fill(link.invite)
+    await button(guest, 'Request access').click()
+    await expect(page.locator('.guestList')).toContainText(/\d{6}/)
+    const check = (await page.locator('.guestList').innerText()).match(/\d{6}/)[0]
+    await expect(guest.locator('header')).toContainText('Waiting for host approval · ' + check)
+    await button(page, 'Approve').click()
+    await button(page, 'Close').click()
+    for (const client of [page, guest]) {
+      await button(client, 'Co-edit').click()
+      await expect(client.getByText('Synced', { exact: true })).toBeVisible()
+      await client.locator('.cm-content').focus()
+      await client.keyboard.press('Control+End')
+    }
+    const original = await page.locator('.cm-content').textContent()
+    link.interrupt()
+    await expect(guest.getByText(/Offline · edits kept/)).toBeVisible()
+    await guest.keyboard.insertText('GUEST')
+    await page.keyboard.insertText('HOST')
+    await expect(page.locator('.cm-content')).toHaveText(original + 'HOST')
+    await expect(guest.locator('.cm-content')).toHaveText(original + 'GUEST')
+    await expect(page.getByText('Synced', { exact: true })).toBeVisible()
+    link.reconnect()
+    for (const client of [guest, page]) {
+      await expect(client.locator('.cm-content')).toHaveText(original + 'HOSTGUEST', { timeout: 15000 })
+      await expect(client.getByText('Synced', { exact: true })).toBeVisible()
+      await button(client, 'Leave co-edit').click()
+    }
+    await button(page, 'Sharing').click()
+    await button(page, 'Remove').click()
+    await expect(guest.locator('header')).toContainText('Session ended')
+    await expect(page.locator('header')).toContainText('1 online')
+    await button(page, 'Close').click()
+    await page.getByLabel('Team message', { exact: true }).fill('After removal')
+    await page.getByLabel('Team message', { exact: true }).press('Enter')
+    await expect(page.getByText('After removal')).toBeVisible()
+    await button(page, 'Sharing').click()
+    await button(page, 'Stop sharing').click()
+    await page.reload()
+    await expect(page.locator('.cm-content')).toHaveText(original + 'HOSTGUEST')
+    await expect(guest.getByText('After removal')).toHaveCount(0)
+  } finally {
+    link?.close()
+    await guest.close()
+  }
 })

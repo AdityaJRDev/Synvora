@@ -112,3 +112,30 @@ foreach ($file in $exe, $desktop, $startMenu) {
 }
 if ((Get-FileHash -LiteralPath $library).Hash -ne $before.Hash) { throw 'Uninstall changed the library' }
 Write-Output 'Uninstall removed both shortcuts and the application, and preserved the library.'
+
+# Use the published beta only after verifying its pinned digest. Seed a separate
+# test profile, so the previous version never opens the newer default library.
+$betaName = 'Synvora-Setup-0.9.0-beta.1-x64.exe'
+$beta = Join-Path $env:RUNNER_TEMP $betaName
+Invoke-WebRequest -Uri "https://github.com/AdityaJRDev/Synvora/releases/download/v0.9.0-beta.1/$betaName" -OutFile $beta
+if ((Get-FileHash -LiteralPath $beta).Hash -ne '0729e63218fe2100020f211172f18a37776edad404ccb545283e51557a69c410') {
+    throw 'Unexpected v0.9 installer digest'
+}
+function Install-SynvoraFixture($installer, $mode) {
+    $process = Start-Process -FilePath $installer -ArgumentList "/S /currentuser /D=$destination" -WindowStyle Hidden -PassThru -Wait
+    if ($process.ExitCode -ne 0) { throw "Setup failed during $mode" }
+    foreach ($link in $startMenu, $desktop) {
+        if (!(Test-Path $link) -or $shell.CreateShortcut($link).TargetPath -ne $exe) {
+            throw "Shortcut missing or incorrect during $mode"
+        }
+    }
+    node desktop/test/installed.cjs $exe $mode
+    if ($LASTEXITCODE -ne 0) { throw "Installed application failed to $mode the project" }
+}
+Install-SynvoraFixture $beta 'seed'
+Install-SynvoraFixture $setup.Path 'verify'
+Write-Output 'In-place upgrade preserved the project and chat.'
+$remove = Start-Process -FilePath $uninstaller -ArgumentList '/S' -WindowStyle Hidden -PassThru -Wait
+if ($remove.ExitCode -ne 0 -or (Test-Path -LiteralPath $exe)) { throw 'Second uninstall failed' }
+Install-SynvoraFixture $setup.Path 'verify'
+Write-Output 'Reinstall preserved the project and chat.'
