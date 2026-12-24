@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const { once } = require('node:events');
 const { io } = require('socket.io-client');
 const { randomBytes, randomUUID } = require('node:crypto');
+const { ChangeSet } = require('@codemirror/state');
 const { createHub } = require('../server');
 const { sqliteStore } = require('../config/db');
 const { privateIP, parseInvite } = require('../team');
@@ -162,6 +163,58 @@ test('two independent hubs share one workspace only after approval, with revocab
   const mismatch = other.open({ invite: changed.join('~'), name: 'River' });
   assert.match(await wait(mismatch, 'team-ended'), /verify/);
   await control('stop');
+});
+
+test('a full team receives 100 ordered edits across five independent hubs', { timeout: 30000 }, async t => {
+  const host = await device(t);
+  const room = await host.post('workspaces', { name: 'Team capacity', code: 'OK' });
+  const owner = host.open({ workspace: room._id });
+  await wait(owner, 'connect');
+  const control = (action, data) => ask(owner, 'share-control', { action, ...data });
+  assert.deepEqual(await control('start', { address: '127.0.0.1' }), {});
+  const clients = [owner];
+  for (let i = 1; i <= 4; i++) {
+    const peer = await device(t);
+    const { invitation } = await control('invite', { role: 'editor' });
+    const state = wait(owner, 'share-state');
+    const guest = peer.open({ invite: invitation, name: 'Writer ' + i });
+    const check = await wait(guest, 'team-waiting');
+    const request = (await state).guests.find(g => g.status === 'pending');
+    assert.equal(request.check, check);
+    const ready = wait(guest, 'team-ready');
+    await control('approve', { id: request.id });
+    assert.equal((await ready).role, 'editor');
+    clients.push(guest);
+  }
+  assert.match((await control('invite', { role: 'editor' })).error, /four/);
+  const ids = clients.map(() => randomUUID());
+  const events = clients.map(() => []);
+  clients.forEach((socket, i) => socket.on('co-update', update => events[i].push(update.seq)));
+  let code = 'OK';
+  for (let round = 0; round < 20; round++) {
+    // All writers append at the same position from the same base revision.
+    const inserts = clients.map((_, i) => '[' + round + '-' + i + ']');
+    const replies = await Promise.all(clients.map((socket, i) => ask(socket, 'co-edit', {
+      client: ids[i], fileId: 'main', version: round * clients.length,
+      changes: [ChangeSet.of({ from: code.length, insert: inserts[i] }, code.length).toJSON()],
+    })));
+    for (const reply of replies) assert.ok(!reply.error && !reply.retry);
+    const snapshots = await Promise.all(clients.map(socket => ask(socket, 'snapshot')));
+    const next = snapshots[0].project.entries[0].code;
+    assert.ok(next.startsWith(code));
+    for (const insert of inserts) assert.equal(next.split(insert).length, 2);
+    code = next;
+    for (const snapshot of snapshots) {
+      const file = snapshot.project.entries[0];
+      assert.equal(file.revision, (round + 1) * clients.length);
+      assert.equal(file.code, code);
+    }
+  }
+  for (const list of events) assert.deepEqual(list, Array.from({ length: 100 }, (_, i) => i + 1));
+  const ended = clients.slice(1).map(socket => wait(socket, 'team-ended'));
+  await control('stop');
+  await Promise.all(ended);
+  assert.equal((await ask(owner, 'snapshot')).project.entries[0].code, code);
 });
 
 test('an interrupted connection resumes with its own secret until the owner signs out', { timeout: 20000 }, async t => {

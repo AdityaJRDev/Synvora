@@ -45,7 +45,8 @@ test('a missing workspace bundle offers a reload without losing the saved projec
   await expect(page.locator('.cm-content')).toContainText('const answers')
 })
 
-test('retry sync recovers a failed workspace snapshot on the same connection', async ({ page }) => {
+test('retry sync recovers a failed workspace snapshot on the same connection', async ({ browser }) => {
+  const page = await browser.newPage()
   const db = storage.sqliteStore(':memory:')
   const read = db.messages
   let failures = 1
@@ -68,5 +69,8 @@ test('retry sync recovers a failed workspace snapshot on the same connection', a
     await expect(page.locator('header')).toContainText('Live')
     await expect(page.getByRole('alert')).toHaveCount(0)
     expect(page.url()).toBe(workspace)
-  } finally { await hub.close() }
+  } finally {
+    // Release the browser context and its open transports before draining this test's HTTP server.
+    try { await page.close() } finally { await hub.close() }
+  }
 })

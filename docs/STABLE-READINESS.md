@@ -20,11 +20,12 @@ All three jobs passed on [verification commit ccf3cf1](https://github.com/Aditya
 
 ### Follow-up checks
 
+- **Full team.** Five local services paired one host and four editors. The host declined an additional invite at capacity. All five received the same 100 ordered updates, agreed on the file contents after each concurrent batch and ended the session without losing the saved project.
 - **Extended outage.** The Windows and WSL team test declined an invite and rejected its reuse. A fresh editor joined and lost connectivity while typing. Once the actual retry budget ran out, the guest kept a local draft, reloaded and recovered a separate project. No unsent change reached the host.
 - **Interrupted writer.** A child process made 50 committed edits and stored a message, then began a transaction that would clear them. Terminating the child before commit left the last committed code and chat in both the original library and its backup. The test copies the library before reopening it for writes.
 - **Standalone website.** A student walkthrough exported just the HTML, CSS and JavaScript files. The local trial shut down Synvora and served the extracted content on a separate loopback port. The renamed event, filters and 390-pixel layout worked with outside page requests blocked. The regression test uses a separate browser context restricted to the static server for page requests.
 
-The expanded suite includes 21 backend, 9 desktop unit and 22 browser tests. Require all three jobs to pass on the exact commit under review. See the [latest branch run](https://github.com/AdityaJRDev/Synvora/actions/workflows/verify.yml?query=branch%3Acodex%2Fstable-verification). The crash test covers a persisted draft. It cannot establish survival of keystrokes before the draft write, disk failure or total power loss.
+The expanded suite includes 22 backend, 9 desktop unit and 22 browser tests. Require all three jobs to pass on the exact commit under review. See the [latest branch run](https://github.com/AdityaJRDev/Synvora/actions/workflows/verify.yml?query=branch%3Acodex%2Fstable-verification). The crash test covers a persisted draft. It cannot establish survival of keystrokes before the draft write, disk failure or total power loss.
 
 ## Repeat locally
 
