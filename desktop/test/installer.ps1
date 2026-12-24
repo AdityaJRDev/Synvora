@@ -22,7 +22,9 @@ $destination = Join-Path ([IO.Path]::GetTempPath()) 'Test Install\Synvora'
 $exe = Join-Path $destination 'Synvora.exe'
 $startMenu = Join-Path ([Environment]::GetFolderPath('Programs')) 'Synvora.lnk'
 $desktop = Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) 'Synvora.lnk'
-if (!$PreviewOnly -and ((Test-Path $startMenu) -or (Test-Path $destination))) { throw 'Expected a clean profile' }
+if (!$PreviewOnly -and ((Test-Path $startMenu) -or (Test-Path $desktop) -or (Test-Path $destination))) {
+    throw 'Expected a clean profile'
+}
 
 # Only interact with this wizard. Hosted Windows runners use English button labels.
 function Wait-SynvoraControl($label) {
@@ -91,5 +93,22 @@ function Test-SynvoraLaunch($source) {
     throw "$source did not open a responsive Synvora workspace"
 }
 Test-SynvoraLaunch 'Finish'
-Start-Process -FilePath $startMenu -WindowStyle Hidden
+# Launch the interactive shortcuts normally. A hidden window cannot pass the
+# visible workspace check and does not reproduce a user's shortcut launch.
+Start-Process -FilePath $startMenu -WindowStyle Normal
 Test-SynvoraLaunch 'Start menu shortcut'
+Start-Process -FilePath $desktop -WindowStyle Normal
+Test-SynvoraLaunch 'Desktop shortcut'
+
+# Exercise removal on this disposable runner only. Preserve the local library.
+$library = Join-Path $env:APPDATA 'Synvora\Libraries\Synvora.sqlite'
+if (!(Test-Path -LiteralPath $library)) { throw 'First launch did not create the local library' }
+$before = Get-FileHash -LiteralPath $library
+$uninstaller = Join-Path $destination 'Uninstall Synvora.exe'
+$remove = Start-Process -FilePath $uninstaller -ArgumentList '/S' -WindowStyle Hidden -PassThru -Wait
+if ($remove.ExitCode -ne 0) { throw 'Uninstall failed' }
+foreach ($file in $exe, $desktop, $startMenu) {
+    if (Test-Path -LiteralPath $file) { throw "Uninstall left $file behind" }
+}
+if ((Get-FileHash -LiteralPath $library).Hash -ne $before.Hash) { throw 'Uninstall changed the library' }
+Write-Output 'Uninstall removed both shortcuts and the application, and preserved the library.'

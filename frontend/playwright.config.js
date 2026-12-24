@@ -9,6 +9,8 @@ export default defineConfig({
   timeout: 45000,
   use: {
     baseURL, channel: process.env.BROWSER_CHANNEL || (process.platform === 'win32' ? 'chrome' : undefined),
+    // Match the packaged app. The editor must stay responsive while a cross-site preview stalls.
+    launchOptions: { args: ['--site-per-process'] },
     viewport: { width: 1440, height: 900 },
   },
   globalSetup: './e2e/setup.js',

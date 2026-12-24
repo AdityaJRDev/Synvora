@@ -59,6 +59,9 @@ test('retry sync recovers a failed workspace snapshot on the same connection', a
   try {
     await register(page, 'retry', 'http://127.0.0.1:' + hub.server.address().port)
     await button(page, 'Quiz scorer').click()
+    // Project creation is asynchronous. Capture the URL after entering the failed workspace.
+    await expect(button(page, 'Retry sync')).toBeVisible()
+    await expect(page).toHaveURL(/#.+$/)
     const workspace = page.url()
     await button(page, 'Retry sync').click()
     await expect(page.locator('.cm-content')).toContainText('const answers')
