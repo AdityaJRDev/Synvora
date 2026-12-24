@@ -4,6 +4,20 @@ permissions:
   contents: read
 
 jobs:
+  windows-standard-user:
+    if: github.event.repository.private == false
+    runs-on: windows-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify published RC1 as a temporary non-admin user
+        shell: pwsh
+        env:
+          SYNVORA_RUNNER_TYPE: ${{ runner.environment }}
+        run: ./desktop/test/standard-user.ps1
+
   windows-desktop:
     if: github.event.repository.private == false
     runs-on: windows-latest

@@ -1,0 +1,84 @@
+# Runs on a disposable GitHub-hosted Windows VM only. No credentials are stored.
+param([string]$StudentSid)
+$ErrorActionPreference = 'Stop'
+
+if ($StudentSid) {
+    # The hidden process reports a failing line number without logging profile data.
+    trap { exit (1000 + $_.InvocationInfo.ScriptLineNumber) }
+    # Resolve paths in the new logon session, never from the runner's environment.
+    $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
+    $principal = [Security.Principal.WindowsPrincipal]::new($identity)
+    if ($identity.User.Value -ne $StudentSid -or $identity.Name -notmatch '\\Synvora[0-9a-f]{8}$' -or
+        $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+        throw 'Expected the disposable standard user'
+    }
+    $folder = [Environment]::GetFolderPath('LocalApplicationData')
+    $roaming = [Environment]::GetFolderPath('ApplicationData')
+    $install = Join-Path $folder 'Programs\Synvora Student'
+    $exe = Join-Path $install 'Synvora.exe'
+    $library = Join-Path $roaming 'Synvora\Libraries\Synvora.sqlite'
+    $start = Join-Path ([Environment]::GetFolderPath('Programs')) 'Synvora.lnk'
+    $desktop = Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) 'Synvora.lnk'
+    foreach ($item in $install, $library, $start, $desktop) {
+        if (Test-Path -LiteralPath $item) { throw 'Expected an empty profile' }
+    }
+    $setup = Join-Path $PSScriptRoot 'Synvora-Setup.exe'
+    if ((Get-FileHash -LiteralPath $setup).Hash -ne '5d6474f126438add3ce87758a78d7639df3526a6bccc9f707e94271fd45f1909') {
+        throw 'Unexpected RC1 installer digest'
+    }
+    $env:Path = "$env:SystemRoot\System32;$env:SystemRoot"
+    $process = Start-Process -FilePath $setup -ArgumentList "/S /currentuser /D=$install" -WindowStyle Hidden -PassThru -Wait
+    if ($process.ExitCode -ne 0 -or !(Test-Path -LiteralPath $exe)) { throw 'Per-user installation failed' }
+
+    $shell = New-Object -ComObject WScript.Shell
+    foreach ($link in $start, $desktop) {
+        if (!(Test-Path -LiteralPath $link) -or $shell.CreateShortcut($link).TargetPath -ne $exe) {
+            throw 'Missing or incorrect shortcut for standard user'
+        }
+        Start-Process -FilePath $link -WindowStyle Normal
+        $window = $null
+        for ($attempt = 0; $attempt -lt 60 -and !$window; $attempt++) {
+            Start-Sleep -Milliseconds 500
+            $window = Get-Process -Name Synvora -ErrorAction SilentlyContinue |
+                Where-Object { $_.Path -eq $exe -and $_.Responding -and $_.MainWindowTitle -like 'Synvora*workspace*' } |
+                Select-Object -First 1
+        }
+        if (!$window) { throw 'No responsive standard-user window' }
+        if (!$window.CloseMainWindow() -or !$window.WaitForExit(15000)) { throw 'Failed to close window' }
+    }
+    $before = (Get-FileHash -LiteralPath $library).Hash
+    $uninstaller = Join-Path $install 'Uninstall Synvora.exe'
+    $process = Start-Process -FilePath $uninstaller -ArgumentList '/S' -WindowStyle Hidden -PassThru -Wait
+    if ($process.ExitCode -ne 0) { throw 'Per-user uninstall failed' }
+    foreach ($item in $exe, $start, $desktop) {
+        if (Test-Path -LiteralPath $item) { throw 'Uninstall left executable or shortcut' }
+    }
+    if ((Get-FileHash -LiteralPath $library).Hash -ne $before) { throw 'Uninstall changed the library' }
+    exit 0
+}
+
+if ($env:GITHUB_ACTIONS -ne 'true' -or $env:SYNVORA_RUNNER_TYPE -ne 'github-hosted' -or $env:RUNNER_OS -ne 'Windows') {
+    throw 'This test requires a disposable GitHub-hosted Windows runner.'
+}
+$name = 'Synvora' + [guid]::NewGuid().ToString('N').Substring(0, 8)
+$staging = New-Item -ItemType Directory -Path (Join-Path $env:PUBLIC $name)
+Copy-Item -LiteralPath $PSCommandPath -Destination $staging.FullName
+Invoke-WebRequest -Uri 'https://github.com/AdityaJRDev/Synvora/releases/download/v1.0.0-rc.1/Synvora-Setup-1.0.0-rc.1-x64.exe' -OutFile (Join-Path $staging.FullName 'Synvora-Setup.exe')
+$password = ConvertTo-SecureString ([guid]::NewGuid().ToString('N') + 'aA!7') -AsPlainText -Force
+$account = New-LocalUser -Name $name -Password $password
+try {
+    $users = Get-LocalGroup -SID 'S-1-5-32-545'
+    if (!(Get-LocalGroupMember -Group $users | Where-Object { $_.SID -eq $account.SID })) {
+        Add-LocalGroupMember -Group $users -Member $account
+    }
+    $credential = [PSCredential]::new(".\$name", $password)
+    $child = Start-Process -FilePath (Join-Path $PSHOME 'pwsh.exe') -Credential $credential -LoadUserProfile -WorkingDirectory $staging.FullName -WindowStyle Hidden -ArgumentList "-NoProfile -NonInteractive -File standard-user.ps1 -StudentSid $($account.SID.Value)" -PassThru -Wait
+    if ($child.ExitCode -ge 1000 -and $child.ExitCode -lt 1200) {
+        throw "Standard-user verification failed at script line $($child.ExitCode - 1000)"
+    }
+    if ($child.ExitCode -ne 0) { throw "Standard-user verification failed ($($child.ExitCode))" }
+    Write-Output 'Published RC1 passed standard-user setup, both shortcut launches, uninstall and library retention.'
+} finally {
+    Remove-LocalUser -SID $account.SID
+    $password.Dispose()
+}
