@@ -88,10 +88,21 @@ async function run() {
   await promisify(execFile)(previous || executablePath, args, { timeout: 10000, windowsHide: true });
   assert.equal(app.windows().length, 1);
   await expect(page.getByRole('button', { name: 'Start walkthrough' })).toBeVisible();
+  const zoom = factor => app.evaluate(({ BrowserWindow }, value) => {
+    BrowserWindow.getAllWindows()[0].webContents.setZoomFactor(value);
+  }, factor);
+  const normalWidth = await page.evaluate(() => innerWidth);
+  await zoom(2);
+  await expect.poll(() => page.evaluate(() => innerWidth)).toBeLessThanOrEqual(Math.ceil(normalWidth / 2));
   await page.keyboard.press('F1');
   await expect(page.getByLabel('Search help')).toBeFocused();
+  await expect(page.getByLabel('Search help')).toBeInViewport();
+  await expect(page.getByRole('dialog')).toHaveAccessibleName('Help and settings');
+  await expect(page.getByRole('dialog').evaluate(el => el.scrollWidth <= el.clientWidth)).resolves.toBe(true);
   await page.keyboard.press('Escape');
   await expect(page.getByLabel('Search help')).toBeHidden();
+  await zoom(1);
+  await expect.poll(() => page.evaluate(() => innerWidth)).toBe(normalWidth);
   await page.screenshot({ path: path.join(profile, 'dashboard.png') });
   await page.getByLabel('Workspace name').fill('Desktop test');
   await page.getByText('Create workspace').click();

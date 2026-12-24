@@ -25,7 +25,21 @@ All three jobs passed on [verification commit ccf3cf1](https://github.com/Aditya
 - **Interrupted writer.** A child process made 50 committed edits and stored a message, then began a transaction that would clear them. Terminating the child before commit left the last committed code and chat in both the original library and its backup. The test copies the library before reopening it for writes.
 - **Standalone website.** A student walkthrough exported just the HTML, CSS and JavaScript files. The local trial shut down Synvora and served the extracted content on a separate loopback port. The renamed event, filters and 390-pixel layout worked with outside page requests blocked. The regression test uses a separate browser context restricted to the static server for page requests.
 
-The expanded suite includes 22 backend, 9 desktop unit and 22 browser tests. Require all three jobs to pass on the exact commit under review. See the [latest branch run](https://github.com/AdityaJRDev/Synvora/actions/workflows/verify.yml?query=branch%3Acodex%2Fstable-verification). The crash test covers a persisted draft. It cannot establish survival of keystrokes before the draft write, disk failure or total power loss.
+The [merged verification run](https://github.com/AdityaJRDev/Synvora/actions/runs/51603978284) passed on main at `aec0e27`. The crash test covers a persisted draft. It cannot establish survival of keystrokes before the draft write, disk failure or total power loss.
+
+## Additional single-PC evidence
+
+The expanded suite has 22 backend, 9 desktop unit and 24 browser tests. Check all four [CI jobs](https://github.com/AdityaJRDev/Synvora/actions/workflows/verify.yml) for the exact commit being reviewed. The tests used the existing PC, WSL2 and standard public runners at ₹0.
+
+| Trial | What the check establishes |
+| --- | --- |
+| Published Windows installer | [RC1 under a non-admin account](https://github.com/AdityaJRDev/Synvora/actions/runs/51606673766/job/159508421212) passed. The job checked the installer SHA-256, used a new profile with empty shell folders and restricted the child process search path to Windows directories. Silent per-user installation, Start menu and desktop shortcut launches, responsive windows, shutdown, uninstall and library retention passed. The runner has development tools installed. A separate CI job checks the wizard and upgrades using a rebuild. |
+| Virtual private routes | Two Linux network namespaces used the normal private IPv4 adapter selection and team connection. Both the same subnet and separate subnets through a virtual router worked with approval, saves, chat, conflict detection and session closure. The routed trial added 40 ms in each direction. A blocked route produced an unreachable-host message. |
+| Host pause | Pausing the host process until the connection timed out also disconnected the owner in the observed run. Guest writes were denied. A new invite and approval restored access to the earlier saved edit. The test checks the guest identity if the original session survives instead. |
+| Keyboard and zoom | A 640×480 browser viewport with forced colors, reduced motion and fourfold CPU throttling completed registration, Help, the walkthrough, editing, save, preview, ZIP export and reopening the guide by keyboard. The test found an Escape issue in the published UI. The branch fix closes a populated Help search and returns focus. The packaged test checks the Help dialog at 200% zoom. |
+| Refresh behavior | With fourfold CPU throttling, three spaced edits triggered three automatic preview loads. Manual mode triggered none while typing, then one after explicit reload. Both rendered the final event title. Editor JavaScript heap samples in test logs are point measurements and exclude other processes. |
+
+Windows reported `NotSigned` for the checksum-matched public RC1 installer. The Help change is newer than that binary. Test the exact installer and source intended for distribution again before promotion. The Windows standard-user job pins the public RC1 artifact until that baseline is deliberately changed.
 
 ## Repeat locally
 
@@ -44,13 +58,19 @@ try {
 
 Use the ordinary local team suite if this route is unavailable. Record which route ran. Keep private test data, invites, addresses, logs and backup files out of public reports.
 
+### Isolated private routes on Linux
+
+From the checkout root with backend dependencies installed, run `node backend/test-support/routes.cjs` inside Linux. This separate diagnostic needs Node 22.13 or later, unprivileged user and network namespaces, `unshare`, `nsenter`, `ip`, `tc`, `sysctl`, virtual Ethernet and the netem queue discipline. It ran under Ubuntu 24.04 in WSL2. Allow several minutes for the real heartbeat timeout and retry budget. It needs no external network, LAN listener or VPN account. The router and links exist only in child namespaces. If a system blocks these features, record the test as unavailable and leave its security settings intact.
+
+The desktop and browser checks can be repeated with `npm run desktop:test:payload` after packaging, and `npm run e2e --prefix frontend -- access.spec.js` after building the frontend. The non-admin job runs on a disposable GitHub-hosted Windows machine only. It creates a random local account and removes it in a cleanup block.
+
 ## Remaining release gates
 
 | Trial | Pass criteria |
 | --- | --- |
 | Campus Wi-Fi | Two physical computers on an approved peer-enabled network complete the [team pilot](TEAMS.md#pilot-checklist). Record any blocked route separately. |
 | Different homes | Repeat the full pilot from separate homes over an approved private route at ₹0. Include a sleeping host, a reconnect with pending edits and a revoked invite. Never expose the local web port publicly. |
-| Standard Windows user | On a clean non-admin machine without developer tools, verify installer prompts, Start search, upgrade, uninstall, reinstall and backup recovery. Verify the final signed or unsigned distribution status explicitly. |
+| Standard Windows user | Check the final build interactively on a clean non-admin machine without developer tools. Record actual setup prompts, Start search indexing, upgrade, uninstall, reinstall and backup recovery. Verify the signature status of the exact installer. |
 | Student pilot | A first-time user completes the [first site pilot](FIRST-SITE.md#pilot-checklist) on lower-resource hardware. Check keyboard navigation, assistive technology, zoom, offline use after installation and the extracted ZIP outside Synvora. |
 | Release review | Complete the [release playbook](RELEASE.md), review outstanding defects, record supported combinations and repeat verification on the actual release build. Keep the RC available for rollback. |
 

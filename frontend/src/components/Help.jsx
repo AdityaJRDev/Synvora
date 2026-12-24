@@ -51,7 +51,14 @@ export default function Help({ preferences, setPreferences, action, label, disab
       </div>
       <label className="helpSearch">
         <Search/><input ref={search} type="search" placeholder="Search help and shortcuts" aria-label="Search help"
-          value={query} onChange={e => setQuery(e.target.value)}/>
+          value={query} onChange={e => setQuery(e.target.value)}
+          onKeyDown={event => {
+            // A populated search input consumes Escape before the dialog can close.
+            if (event.key === 'Escape' && !event.nativeEvent.isComposing) {
+              event.preventDefault()
+              close()
+            }
+          }}/>
       </label>
       {!query.trim() && <>
         <fieldset>

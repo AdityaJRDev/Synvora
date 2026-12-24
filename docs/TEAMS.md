@@ -46,6 +46,10 @@ A viewer can copy visible text. Shared messages and saves persist in the host li
 - **Manual saves** still use per-file conflict checks. If a newer save arrives, use **Save a copy**, **Load theirs** or deliberately replace it after review. While someone is co-editing, manual replacement and archiving are blocked for that file.
 - **Recovery** after a brief network drop is automatic while the guest window stays open. The host holds the guest slot for up to 90 seconds. The guest retries up to ten times. Copy or export important drafts before leaving, refreshing, closing or requesting a fresh code. Revocation cannot recall existing copies.
 
+## After the host wakes
+
+If the host sleeps long enough for the owner's connection to expire, sharing ends. Guests should choose **Keep as draft** for pending changes, save a separate copy of important work and confirm that local draft storage succeeded when returning to the dashboard. Check **Drafts** there. After waking, the host should reopen the saved project and start sharing again. Use a fresh invitation, compare the six digits and confirm the last saved edit before copying any recovered changes back.
+
 ## Team website demos
 
 Try this exercise in **Campus events** with one teammate. Use version 1.0 RC1 on each device. This works with two local windows or an approved private team session. It uses the existing connection and requires no streaming service or paid account.
