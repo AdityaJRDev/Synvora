@@ -1,5 +1,7 @@
 import { test, expect } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
+import { createServer } from 'node:http'
+import { once } from 'node:events'
 import { unzipSync, strFromU8 } from 'fflate'
 
 const button = (page, name) => page.getByRole('button', { name, exact: true })
@@ -11,7 +13,41 @@ async function start(page, name) {
   await expect(button(page, 'Start walkthrough')).toBeVisible()
 }
 
-test('first website uses saved edits and exports a working project', async ({ page }, info) => {
+async function verifyStandaloneExport(browser, files) {
+  const types = { 'index.html': 'text/html', 'main.js': 'application/javascript', 'styles/site.css': 'text/css' }
+  expect(Object.keys(files).filter(name => !name.endsWith('/')).sort()).toEqual(Object.keys(types))
+  for (const name of Object.keys(types)) expect(strFromU8(files[name])).not.toContain('student@example.org')
+  const server = createServer((req, res) => {
+    const name = req.url.slice(1)
+    if (!Object.hasOwn(types, name)) return res.writeHead(404).end()
+    res.writeHead(200, { 'content-type': types[name] + '; charset=utf-8' }).end(files[name])
+  })
+  const site = await browser.newPage({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' })
+  try {
+    server.listen(0, '127.0.0.1')
+    await once(server, 'listening')
+    const origin = 'http://127.0.0.1:' + server.address().port
+    const outside = []
+    await site.route('**/*', route => {
+      const url = new URL(route.request().url())
+      if (url.origin === origin) return route.continue()
+      outside.push(url.origin)
+      return route.abort()
+    })
+    await site.goto(origin + '/index.html')
+    await expect(site.getByText('Coding club')).toBeVisible()
+    await expect(site.locator('article')).toHaveCount(3)
+    await site.getByRole('combobox').selectOption('Arts')
+    await expect(site.locator('article')).toHaveText([/Acoustic night/])
+    expect(await site.evaluate(() => document.body.scrollWidth <= innerWidth)).toBe(true)
+    expect(outside).toEqual([])
+  } finally {
+    server.close()
+    await site.close()
+  }
+}
+
+test('first website uses saved edits and exports a working project', async ({ page, browser }, info) => {
   await start(page, 'student')
   await page.screenshot({ path: info.outputPath('first-site.png') })
   await button(page, 'Start walkthrough').click()
@@ -40,6 +76,7 @@ test('first website uses saved edits and exports a working project', async ({ pa
   const files = unzipSync(await readFile(await (await zip).path()))
   expect(strFromU8(files['main.js'])).toContain('"Coding club"')
   expect(strFromU8(files['index.html'])).toContain('main.js')
+  await verifyStandaloneExport(browser, files)
   await expect(guide).toContainText('Complete')
   await editor.focus()
   await page.keyboard.press('Control+End')

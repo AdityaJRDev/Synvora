@@ -16,11 +16,19 @@ The [original CI run](https://github.com/AdityaJRDev/Synvora/actions/runs/515138
 | Browser and services | Windows passed 21 backend tests, 8 desktop unit tests, lint, a production build and 21 Chrome cases. Ubuntu under WSL2 passed the original 20 browser cases. The hosted Linux checks passed, including the optional MongoDB 8 and Docker job. |
 | Cross-OS team | Windows hosted a project and Ubuntu under WSL2 joined through mirrored loopback. Two Chrome contexts on the same PC exercised pairing, preview, presentation, typing, execution, chat, concurrent changes and undo/redo. A second test interrupted only the test connection, edited the same line on both sides, observed convergence and persistence after reload, and removed the guest before a further message. |
 
-Check the [latest branch run](https://github.com/AdityaJRDev/Synvora/actions/workflows/verify.yml?query=branch%3Acodex%2Fstable-verification) for the expanded suite including the additional team test and the actual Windows beta setup → upgrade → uninstall → reinstall sequence. Require all three jobs to pass on the exact commit under review. The crash test covers a persisted draft. It cannot establish survival of keystrokes before the draft write, disk failure or total power loss.
+All three jobs passed on [verification commit ccf3cf1](https://github.com/AdityaJRDev/Synvora/actions/runs/51516317051). A disposable Windows runner installed the published beta, created a project and chat, upgraded in place, uninstalled and reinstalled the current build. The project and chat reopened at both checkpoints.
+
+### Follow-up checks
+
+- **Extended outage.** The Windows and WSL team test declined an invite and rejected its reuse. A fresh editor joined and lost connectivity while typing. Once the actual retry budget ran out, the guest kept a local draft, reloaded and recovered a separate project. No unsent change reached the host.
+- **Interrupted writer.** A child process made 50 committed edits and stored a message, then began a transaction that would clear them. Terminating the child before commit left the last committed code and chat in both the original library and its backup. The test copies the library before reopening it for writes.
+- **Standalone website.** A student walkthrough exported just the HTML, CSS and JavaScript files. The local trial shut down Synvora and served the extracted content on a separate loopback port. The renamed event, filters and 390-pixel layout worked with outside page requests blocked. The regression test uses a separate browser context restricted to the static server for page requests.
+
+The expanded suite includes 21 backend, 9 desktop unit and 22 browser tests. Require all three jobs to pass on the exact commit under review. See the [latest branch run](https://github.com/AdityaJRDev/Synvora/actions/workflows/verify.yml?query=branch%3Acodex%2Fstable-verification). The crash test covers a persisted draft. It cannot establish survival of keystrokes before the draft write, disk failure or total power loss.
 
 ## Repeat locally
 
-Use the [desktop instructions](DESKTOP.md#build-and-test-on-windows) for setup and the two-installer test. Run `npm test` followed by `npm run e2e` for the normal checks. Run suites separately because they share loopback ports 5098 and 5099.
+Use the [desktop instructions](DESKTOP.md#build-and-test-on-windows) for setup and the two-installer test. Run `npm test` followed by `npm run e2e` for the normal checks. The browser tests request free loopback ports and run with isolated in-memory databases.
 
 The optional PowerShell test below needs an existing WSL2 distribution with mirrored localhost connectivity, access to this checkout, Node 22.13 or later on Linux, and Chrome on Windows. Build first. Substitute the distribution name reported by `wsl.exe --list --quiet`. If Node is installed through a Linux version manager, set `SYNVORA_WSL_NODE` to the full Linux executable path for this shell.
 

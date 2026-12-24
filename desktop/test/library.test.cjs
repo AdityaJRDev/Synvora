@@ -9,6 +9,7 @@ const { createHub, defaultDatabase } = require('../../backend/server');
 const { readProject, editProject } = require('../../backend/project');
 const { desktopProfile, libraries, copyLibrary } = require('../library.cjs');
 const { once } = require('node:events');
+const { fork } = require('node:child_process');
 
 function fixture(t) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'synvora-libraries-'));
@@ -49,6 +50,28 @@ test('Synvora reuses Nexus libraries and keeps new profiles independent', t => {
   assert.equal(desktopProfile(root, current), current);
   for (const file of [legacyFile, freshFile, path.join(dir, 'active.json')]) fs.unlinkSync(file);
   for (const folder of [dir, old, path.dirname(freshFile), current]) fs.rmdirSync(folder);
+});
+
+test('an interrupted transaction preserves committed projects and chat in the library and backup', async t => {
+  const store = fixture(t);
+  const file = store.current();
+  const backup = path.join(store.root, 'snapshot.backup');
+  const child = fork(path.join(__dirname, 'interrupted-writer.cjs'), [file], { windowsHide: true });
+  const exit = once(child, 'exit');
+  const [state] = await Promise.race([once(child, 'message'), exit]);
+  assert.equal(state, 'transaction open');
+  assert.ok(child.kill('SIGKILL'));
+  await exit;
+  assert.ok(fs.statSync(file + '-wal').size > 0);
+  // Capture the snapshot before a writable connection can checkpoint the WAL.
+  await copyLibrary(file, backup);
+  for (const library of [file, backup]) {
+    const db = sqliteStore(library);
+    try {
+      assert.equal(db.workspace('w').project.entries[0].code, 'saved 50');
+      assert.equal(db.messages('w')[0].message, 'received');
+    } finally { db.close(); }
+  }
 });
 
 test('back up an open WAL database and switch to an independent copy', async t => {

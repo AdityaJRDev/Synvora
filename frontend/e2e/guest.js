@@ -2,8 +2,8 @@
 import process from 'node:process'
 import { startHub } from './setup.js'
 
-const hub = await startHub(5099)
-console.log('Synvora guest ready on ' + process.platform)
+const hub = await startHub()
+console.log('Synvora guest ready on ' + process.platform + ' ' + hub.port)
 process.stdin.resume()
 process.stdin.once('end', async () => {
   await hub.close()

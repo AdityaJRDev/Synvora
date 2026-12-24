@@ -1,11 +1,12 @@
 import { test, expect } from '@playwright/test'
 import { createServer, connect } from 'node:net'
 import { once } from 'node:events'
+import process from 'node:process'
 
 const button = (page, name) => page.getByRole('button', { name, exact: true })
-async function register(page, port, prefix = 'team') {
-  await page.goto('http://127.0.0.1:' + port)
-  await page.getByLabel('Email address').fill(prefix + '-' + port + '@example.org')
+async function register(page, name, url = '/') {
+  await page.goto(url)
+  await page.getByLabel('Email address').fill(name + '@example.org')
   await page.getByLabel('Password').fill('example-password')
   await button(page, 'Create account').click()
   await expect(button(page, 'Join team')).toBeVisible()
@@ -15,18 +16,15 @@ test('two local services pair, watch typing, save, preview, chat and stop', asyn
   const guest = await browser.newPage()
   const errors = []
   for (const client of [guest, page]) client.on('pageerror', e => errors.push(e.message))
-  await register(page, 5098)
-  await register(guest, 5099)
+  await register(page, 'team-host')
+  await register(guest, 'team-guest', process.env.SYNVORA_TEST_GUEST_URL)
   await button(page, 'Campus events').click()
   await button(page, 'Share').click()
   await button(page, 'Start sharing').click()
   await page.getByLabel('Guest role').selectOption('editor')
   await button(page, 'Create invite').click()
   const invitation = await page.getByLabel(/One-time editor invite/).inputValue()
-  await button(guest, 'Join team').click()
-  await guest.getByLabel('Display name').fill('Sam')
-  await guest.getByLabel('Invite code').fill(invitation)
-  await button(guest, 'Request access').click()
+  await join(guest, invitation)
   await expect(guest.locator('header')).toContainText('Waiting for host approval')
   await expect(guest.locator('.cm-content')).toHaveCount(0)
   await page.screenshot({ path: info.outputPath('approve.png'), mask: [page.locator('.teamPanel')] })
@@ -39,7 +37,7 @@ test('two local services pair, watch typing, save, preview, chat and stop', asyn
   await guest.locator('.chat .handle').press('ArrowLeft')
   await expect.poll(() => guest.locator('.chat').evaluate(el => el.offsetLeft)).toBe(719)
   await button(guest, 'Editor').click()
-  expect(guest.url()).toBe('http://127.0.0.1:5099/')
+  expect(guest.url()).toBe(process.env.SYNVORA_TEST_GUEST_URL + '/')
   await button(guest, 'Preview').click()
   await expect(guest.frameLocator('iframe').locator('article')).toHaveCount(3, { timeout: 12000 })
   await button(guest, 'Present').click()
@@ -136,22 +134,26 @@ async function interruptibleLink(invite) {
   }
 }
 
+async function join(guest, invitation) {
+  await button(guest, 'Join team').click()
+  await guest.getByLabel('Display name').fill('Sam')
+  await guest.getByLabel('Invite code').fill(invitation)
+  await button(guest, 'Request access').click()
+}
+
 test('a disconnected guest merges pending edits, then loses access when removed', async ({ page, browser }) => {
   const guest = await browser.newPage()
   let link
   try {
-    await register(page, 5098, 'resume')
-    await register(guest, 5099, 'resume')
+    await register(page, 'resume-host')
+    await register(guest, 'resume-guest', process.env.SYNVORA_TEST_GUEST_URL)
     await button(page, 'Blank script').click()
     await button(page, 'Share').click()
     await button(page, 'Start sharing').click()
     await page.getByLabel('Guest role').selectOption('editor')
     await button(page, 'Create invite').click()
     link = await interruptibleLink(await page.getByLabel(/One-time editor invite/).inputValue())
-    await button(guest, 'Join team').click()
-    await guest.getByLabel('Display name').fill('Sam')
-    await guest.getByLabel('Invite code').fill(link.invite)
-    await button(guest, 'Request access').click()
+    await join(guest, link.invite)
     await expect(page.locator('.guestList')).toContainText(/\d{6}/)
     const check = (await page.locator('.guestList').innerText()).match(/\d{6}/)[0]
     await expect(guest.locator('header')).toContainText('Waiting for host approval · ' + check)
@@ -190,6 +192,61 @@ test('a disconnected guest merges pending edits, then loses access when removed'
     await page.reload()
     await expect(page.locator('.cm-content')).toHaveText(original + 'HOSTGUEST')
     await expect(guest.getByText('After removal')).toHaveCount(0)
+  } finally {
+    link?.close()
+    await guest.close()
+  }
+})
+
+test('a declined invite stays invalid and unsent work survives exhausted reconnect attempts', async ({ page, browser }) => {
+  // Exercise the real Socket.IO retry budget with both services running.
+  test.setTimeout(100000)
+  const guest = await browser.newPage()
+  let link
+  try {
+    await register(page, 'long-outage-host')
+    await register(guest, 'long-outage-guest', process.env.SYNVORA_TEST_GUEST_URL)
+    await button(page, 'Blank script').click()
+    await button(page, 'Share').click()
+    await button(page, 'Start sharing').click()
+    await button(page, 'Create invite').click()
+    const declined = await page.getByLabel(/One-time viewer invite/).inputValue()
+    await join(guest, declined)
+    await button(page, 'Decline').click()
+    await expect(guest.getByRole('alert')).toContainText('declined')
+    await expect(guest.locator('.cm-content')).toHaveCount(0)
+    await button(guest, 'Back to workspaces').click()
+    await join(guest, declined)
+    await expect(guest.getByRole('alert')).toContainText('expired invite')
+    await expect(guest.locator('.cm-content')).toHaveCount(0)
+    await button(guest, 'Back to workspaces').click()
+
+    await page.getByLabel('Guest role').selectOption('editor')
+    await button(page, 'Create invite').click()
+    link = await interruptibleLink(await page.getByLabel(/One-time editor invite/).inputValue())
+    await join(guest, link.invite)
+    await button(page, 'Approve').click()
+    await button(page, 'Close').click()
+    await button(guest, 'Co-edit').click()
+    await expect(guest.getByText('Synced', { exact: true })).toBeVisible()
+    link.interrupt()
+    await expect(guest.getByText(/Offline · edits kept/)).toBeVisible()
+    await guest.locator('.cm-content').focus()
+    await guest.keyboard.press('Control+a')
+    await guest.keyboard.insertText('unsent field notes')
+    await expect(guest.locator('header')).toContainText('Session ended', { timeout: 65000 })
+    await expect(guest.getByRole('alert')).toContainText('Request a new invite')
+    await button(guest, 'Keep as draft').click()
+    guest.once('dialog', dialog => dialog.accept())
+    await guest.getByTitle('All workspaces').click()
+    await expect(button(guest, 'Drafts · 1')).toBeVisible()
+    await guest.reload()
+    await button(guest, 'Drafts · 1').click()
+    await button(guest, 'Recover as new workspace').click()
+    await expect(guest.locator('.cm-content')).toHaveText('unsent field notes')
+    await page.reload()
+    await expect(page.locator('.cm-content')).toBeVisible()
+    await expect(page.locator('.cm-content')).not.toContainText('unsent field notes')
   } finally {
     link?.close()
     await guest.close()
