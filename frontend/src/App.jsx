@@ -1,6 +1,6 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { Component, lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { ArrowRight, ArrowUpRight, Box, ChevronRight, CodeXml, Layers, LogOut, MessageSquare, Plus, RefreshCw, Terminal } from 'lucide-react'
-import { api } from './store/useStore'
+import { api } from './store/api'
 import { LibraryButton, NewWindow, Welcome } from './components/Desktop'
 import { FileUp, Braces, ListChecks, ChartColumn, CalendarDays, FolderOpen } from 'lucide-react'
 import { campus } from './campus'
@@ -34,6 +34,21 @@ const templates = [
 ]
 
 const Canvas = lazy(() => import('./components/Canvas'))
+
+class WorkspaceBoundary extends Component {
+  state = { failed: false }
+  static getDerivedStateFromError() { return { failed: true } }
+  render() {
+    if (!this.state.failed) return this.props.children
+    return <main className="loading">
+      <Brand/>
+      <h2>Workspace could not load</h2>
+      <p role="alert">Check the local service and reload. Look in Drafts for any unsaved edits.</p>
+      <button className="primary" onClick={() => location.reload()}>Reload workspace</button>
+      <button onClick={this.props.leave}>Back to workspaces</button>
+    </main>
+  }
+}
 
 function Brand() {
   return <div className="brand"><img src="/favicon.svg" width="32" alt="" />Synvora</div>
@@ -101,7 +116,7 @@ function Auth({ onLogin }) {
   </main>
 }
 
-function Dashboard({ user, onOpen, logout, settings }) {
+function Dashboard({ user, onOpen, logout, settings, notice }) {
   const [joining, setJoining] = useState(false)
   const picker = useRef(null)
   const projectPicker = useRef(null)
@@ -150,6 +165,7 @@ function Dashboard({ user, onOpen, logout, settings }) {
       <button onClick={logout} title="Sign out"><LogOut/> Sign out</button></header>
     <main>
       <div className="eyebrow"><Layers/> SYNVORA HOME</div>
+      {notice && <p role="alert">{notice}</p>}
       <div className="row homeTitle"><h1>Workspaces</h1><div className="spacer"/>
         <DashboardDrafts account={user.id} open={onOpen}/>
         <button onClick={() => setJoining(true)}><MessageSquare/> Join team</button></div>
@@ -204,9 +220,12 @@ export default function App() {
     setUser(null)
     open(null)
   }
-  const loading = <div className="loading"><Brand/>{error || 'Loading workspace…'}</div>
+  const loading = <div className="loading"><Brand/>{error ? <><p role="alert">{error}</p>
+    <button onClick={() => location.reload()}>Try again</button></> : 'Loading workspace…'}</div>
   if (user === undefined) return loading
   if (!user) return <Auth onLogin={setUser}/>
-  if (!room) return <Dashboard user={user} onOpen={open} logout={logout} settings={settings}/>
-  return <Suspense fallback={loading}><Canvas user={user} room={room} leave={() => open(null)} settings={settings} /></Suspense>
+  if (!room) return <Dashboard user={user} onOpen={open} logout={logout} settings={settings} notice={error}/>
+  return <WorkspaceBoundary leave={() => open(null)}>
+    <Suspense fallback={loading}><Canvas user={user} room={room} leave={() => open(null)} settings={settings} /></Suspense>
+  </WorkspaceBoundary>
 }

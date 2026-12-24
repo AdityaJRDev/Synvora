@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, CodeXml, GripHorizontal, Maximize, MessageSquare, Minus, Plus, RotateCcw, Terminal, UserPlus, X } from 'lucide-react'
-import { api, useWorkspace } from '../store/useStore'
+import { api } from '../store/api'
+import { useWorkspace } from '../store/useStore'
 import { Chat, Console, Editor } from './Tile'
 import { NewWindow } from './Desktop'
 import { useProject } from '../store/useProject'
@@ -212,6 +213,7 @@ export default function Canvas({ room, user, leave, settings }) {
       <strong className="project">{name}</strong>
       {state.guest && <span className="guestRole">{state.guest.role}</span>}
       <span className={'status ' + (status === 'Live' ? 'live' : '')}><i className="dot"/>{status}</span>
+      {status === 'Sync paused' && <button className="primary" onClick={state.retrySync}>Retry sync</button>}
       <div className="spacer"/>
       <Help {...settings} action={sample && !demo && !canvas ? () => setGuided(!guided) : null}
         label={guided ? 'Hide walkthrough' : 'Show walkthrough'}/>

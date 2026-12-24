@@ -37,9 +37,17 @@ function checkLibrary(db) {
       }
     }
   }
+  for (const row of db.prepare('SELECT layout FROM workspaces').iterate()) {
+    const layout = JSON.parse(row.layout);
+    if (!layout || typeof layout !== 'object' || Array.isArray(layout) ||
+        Object.entries(layout).some(([key, point]) =>
+          !['editor', 'console', 'chat'].includes(key) || !point ||
+          ![point.x, point.y].every(v => Number.isFinite(v) && Math.abs(v) <= 5000))) {
+      throw new Error('Invalid workspace layout in this library.');
+    }
+  }
   if (db.prepare('PRAGMA quick_check(1)').get().quick_check !== 'ok' ||
-      db.prepare('PRAGMA foreign_key_check').get() ||
-      db.prepare('SELECT 1 FROM workspaces WHERE NOT json_valid(layout) LIMIT 1').get()) {
+      db.prepare('PRAGMA foreign_key_check').get()) {
     throw new Error('This library failed its integrity check.');
   }
 }

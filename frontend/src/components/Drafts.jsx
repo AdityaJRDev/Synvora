@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { FileClock, Trash2, X } from 'lucide-react'
 import { readDrafts, removeDraft } from '../store/recovery'
-import { api } from '../store/useStore'
+import { api } from '../store/api'
 import './History.css'
 
 function Inbox({ items, close, remove, recover, dashboard }) {

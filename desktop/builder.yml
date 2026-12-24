@@ -5,7 +5,9 @@ directories:
   output: release
 electronDist: node_modules/electron/dist
 npmRebuild: false
+afterPack: desktop/after-pack.cjs
 files:
+  - desktop/installation.cjs
   - desktop/main.cjs
   - desktop/preload.cjs
   - desktop/library.cjs

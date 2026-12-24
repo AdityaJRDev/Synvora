@@ -1,6 +1,8 @@
 # Security and intended use
 
-This beta is for trusted teams. Keep the main Synvora service on loopback. Never forward ports, enable public tunnels or attach a public domain. Only enable [team sharing](docs/TEAMS.md) on a permitted private network.
+This release candidate is for trusted teams. Keep the main Synvora service on loopback. Never forward ports, enable public tunnels or attach a public domain. Only enable [team sharing](docs/TEAMS.md) on a permitted private network.
+
+The production browser service checks the HTTP Host and any supplied Origin for application and Socket.IO requests. Use a consistent local address. The development proxy uses port 5173 with the default service on port 5000. The app restricts scripts to its own origin and loads website previews in a separate sandbox. See the [Electron security guidance](https://www.electronjs.org/docs/latest/tutorial/security) and [connection policy reference](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy/connect-src).
 
 **Team sharing** starts a separate WebSocket listener on the selected IPv4 address. The guest's local service verifies the temporary TLS certificate included in the invite. Anyone who substitutes an entire invite can impersonate a host. Exchange codes over a trusted private channel and compare the six digits before approving. A guest display name is self-selected. Do not log, commit or screenshot invites.
 

@@ -2,15 +2,6 @@ import { useEffect, useRef, useState } from 'react'
 import { ChangeSet, Text } from '@codemirror/state'
 import { io } from 'socket.io-client'
 
-export async function api(path, body) {
-  const res = await fetch('/api/' + path, body === undefined ? {} : {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
-  })
-  const data = await res.json()
-  if (!res.ok) throw Object.assign(new Error(data.error), { status: res.status })
-  return data
-}
-
 function mergeMessages(a, b) {
   return Array.from(new Map([...a, ...b].map(m => [m._id, m])).values()).slice(-100)
     .map(m => m.sender === 'Nexus Agent' ? { ...m, sender: 'Synvora Agent' } : m)
@@ -41,6 +32,7 @@ export function useWorkspace(workspace) {
   const [lines, setLines] = useState([])
   const [thinking, setThinking] = useState(false)
   const [settings, setSettings] = useState({})
+  const retry = useRef(null)
   function append(line) { setLines(prev => [...prev.slice(-99), line]) }
   function updateProject({ project: next }, local = false) {
     if (!next) throw new Error('Restart the Synvora server to enable project files.')
@@ -70,6 +62,7 @@ export function useWorkspace(workspace) {
     socket.on('team-waiting', check => setStatus('Waiting for host approval · ' + check))
     function offline(message) {
       epoch++
+      retry.current = null
       setStatus(message)
       setPeople([])
       setEdits({})
@@ -103,8 +96,9 @@ export function useWorkspace(workspace) {
       else delete next[edit.peer]
       return next
     }))
-    socket.on(workspace.invite ? 'team-ready' : 'connect', async info => {
-      if (workspace.invite) setGuest(info)
+    async function refresh() {
+      if (!socket.connected) return
+      retry.current = null
       const attempt = ++epoch
       try {
         const snapshot = await socket.timeout(17000).emitWithAck('snapshot', {})
@@ -120,7 +114,16 @@ export function useWorkspace(workspace) {
         setConnection(socket)
         setStatus('Live')
         setError('')
-      } catch (e) { if (socket.connected && epoch === attempt) setError(e.message + ' Reopen the workspace to try again.') }
+      } catch (e) {
+        if (!socket.connected || epoch !== attempt) return
+        retry.current = refresh
+        setStatus('Sync paused')
+        setError(e.message + ' Check your connection and retry sync.')
+      }
+    }
+    socket.on(workspace.invite ? 'team-ready' : 'connect', info => {
+      if (workspace.invite) setGuest(info)
+      refresh()
     })
     socket.on('disconnect', () => {
       offline(socket.active ? 'Reconnecting' : 'Signed out')
@@ -136,7 +139,7 @@ export function useWorkspace(workspace) {
     socket.on('tile-moved', ({ tile, x, y }) => setLayout(prev => ({ ...prev, [tile]: { x, y } })))
     socket.on('command', data => append(data))
     socket.on('output', data => append(data))
-    return () => { socket.removeAllListeners(); socket.disconnect() }
+    return () => { epoch++; retry.current = null; socket.removeAllListeners(); socket.disconnect() }
   }, [workspace])
 
   async function send(event, body, report = setError) {
@@ -149,5 +152,11 @@ export function useWorkspace(workspace) {
     } catch (e) { report(e.message); return null }
   }
   return { status, error, setError, people, project, connection, messages, layout, setLayout, settings, sharing, guest, edits,
+    retrySync: () => {
+      if (!retry.current) return
+      setStatus('Syncing')
+      setError('')
+      retry.current()
+    },
     demo, approveDemo, leaveDemo, coauthors, thinking, lines, clear: () => setLines([]), send }
 }

@@ -4,8 +4,6 @@ const https = require('node:https');
 const { once } = require('node:events');
 const { randomBytes, randomUUID, randomInt, X509Certificate, createHash } = require('node:crypto');
 const { Server } = require('socket.io');
-const { io: connect } = require('socket.io-client');
-const { generate } = require('selfsigned');
 const { validate } = require('./project');
 
 const secret = () => randomBytes(32).toString('base64url');
@@ -138,6 +136,7 @@ function hostControls(owner, attach, loopback, sharing) {
       sharing.add(owner.data.id);
       starting = true;
       try {
+        const { generate } = require('selfsigned');
         const identity = await generate([{ name: 'commonName', value: 'Synvora' }], {
           keyType: 'ec', algorithm: 'sha256', notBeforeDate: new Date(Date.now() - 300000),
           notAfterDate: new Date(Date.now() + 86400000),
@@ -203,6 +202,7 @@ function joinTeam(local, issuePreview, loopback) {
   try { target = parseInvite(invite, loopback); }
   catch { return local.emit('team-ended', 'Invalid invite. Paste the complete code from the host.'); }
   const { host, port, cert, token } = target;
+  const { io: connect } = require('socket.io-client');
   const peer = connect('https://' + host + ':' + port, {
     transports: ['websocket'], forceNew: true, ca: cert.toString(), rejectUnauthorized: true,
     checkServerIdentity: (_, identity) => identity.raw.equals(cert.raw) ? undefined : Error('Host identity changed'),

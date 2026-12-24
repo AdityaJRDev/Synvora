@@ -9,6 +9,8 @@ export default defineConfig({
       output: {
         codeSplitting: {
           groups: [
+            // Keep the shared React runtime out of the deferred editor group.
+            { name: 'react', test: /[\\/]node_modules[\\/]react(-dom)?[\\/]/, priority: 10 },
             { name: 'parser', test: /[\\/]@lezer[\\/]/ },
             { name: 'editor', test: /[\\/](@codemirror|@uiw)[\\/]/ },
           ],
@@ -22,8 +24,8 @@ export default defineConfig({
     headers: { 'Content-Security-Policy': 'frame-src http://localhost:5173/__synvora_preview/ http://127.0.0.1:5173/__synvora_preview/' },
     proxy: {
       '/__synvora_preview/': 'http://127.0.0.1:5000',
-      '/api': 'http://127.0.0.1:5000',
-      '/socket.io': { target: 'http://127.0.0.1:5000', ws: true },
+      '/api': { target: 'http://127.0.0.1:5000', changeOrigin: false },
+      '/socket.io': { target: 'http://127.0.0.1:5000', changeOrigin: false, ws: true },
     },
   },
 })

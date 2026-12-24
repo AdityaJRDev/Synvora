@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Archive, ArrowRight, Check, Download, FolderOpen, Import, Laptop, Library, PanelsTopLeft, UserRound, X } from 'lucide-react'
-import { api } from '../store/useStore'
+import { api } from '../store/api'
 import './Desktop.css'
 
 const desktop = window.synvoraDesktop
@@ -42,7 +42,8 @@ function LibraryDialog({ close }) {
       {message.error && <p role="alert">{message.error}</p>}
       {message.notice && <p role="status">{message.notice}</p>}
       <div className="libraryLocation"><button className="link" disabled={busy} onClick={() => perform('showFolder')}><FolderOpen/> Open data folder</button>
-        <p>{info?.root}</p><p>Synvora Desktop {info?.version}</p></div>
+        <p>{info?.root}</p><p>Synvora Desktop {info?.version}</p>
+        {info?.checkedFiles > 0 && <p>{info.checkedFiles} application files verified at startup</p>}</div>
     </div>
   </dialog>
 }

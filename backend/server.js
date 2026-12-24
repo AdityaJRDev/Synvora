@@ -4,14 +4,14 @@ const http = require('node:http');
 const { once } = require('node:events');
 const express = require('express');
 const { Server } = require('socket.io');
-const { Types } = require('mongoose');
+const { randomBytes } = require('node:crypto');
 const { hash, verify, sessions } = require('./auth');
 const { sqliteStore, mongoStore } = require('./config/db');
 const { registerWorkspace } = require('./workspace');
 const { importProject, ProjectError, checkCode } = require('./project');
 const { installPreview } = require('./preview');
 
-const newId = () => new Types.ObjectId().toHexString();
+const newId = () => randomBytes(12).toString('hex');
 const starter = [
   '// Edit this file, then press Run.',
   'const team = ["Ada", "Lin", "Sam"];',
@@ -31,34 +31,30 @@ function emailOf(body) {
 function createHub({ db, port = 5000, origin, useDocker = false, model, desktopKey, teamLoopback = false }) {
   const app = express();
   const server = http.createServer(app);
-  const origins = origin ? [new URL(origin).origin] :
-    ['localhost', '127.0.0.1'].flatMap(host => ['http://' + host + ':' + port, 'http://' + host + ':5173']);
+  const configured = origin && new URL(origin);
   function allowed(req) {
-    if (!desktopKey) return !req.headers.origin || origins.includes(req.headers.origin);
-    const host = '127.0.0.1:' + server.address()?.port;
-    return req.headers.host === host &&
-      (!req.headers.origin || req.headers.origin === 'http://' + host) &&
-      req.headers.cookie?.split(/;\s*/).includes('synvoraDesktop=' + desktopKey);
+    const { host, origin: source, cookie } = req.headers;
+    const localPort = server.address()?.port;
+    if (!localPort) return false;
+    const endpoint = '127.0.0.1:' + localPort;
+    if (desktopKey) return host === endpoint && (!source || source === 'http://' + endpoint) &&
+      !!cookie?.split(/;\s*/).includes('synvoraDesktop=' + desktopKey);
+    // Validate the Host even on requests that omit Origin. The development
+    // proxy keeps the original Host for HTTP and Socket.IO.
+    const dev = localPort === 5000 && (host === '127.0.0.1:5173' || host === 'localhost:5173');
+    if (host !== endpoint && host !== 'localhost:' + localPort && !dev && host !== configured?.host) return false;
+    return !!host && (!source || source === (configured?.origin || 'http://' + host));
   }
   const io = new Server(server, {
     maxHttpBufferSize: 512 * 1024,
     allowRequest: (req, done) => done(null, allowed(req)),
   });
   const auth = sessions(io, origin?.startsWith('https:') || false);
-  const issuePreview = installPreview(app, server);
-  if (desktopKey) {
-    io.engine.use((req, res, next) => {
-      if (!allowed(req)) return res.writeHead(403).end();
-      next();
-    });
-    app.use((req, res, next) => {
-      const endpoint = '127.0.0.1:' + server.address().port;
-      res.set('Content-Security-Policy', "default-src 'self'; frame-src http://localhost:" + server.address().port +
-        "/__synvora_preview/; style-src 'self' 'unsafe-inline'; " +
-        "connect-src 'self' ws://" + endpoint + "; object-src 'none'; base-uri 'none'; frame-ancestors 'none'");
-      next();
-    });
-  }
+  const issuePreview = installPreview(app);
+  io.engine.use((req, res, next) => {
+    if (!allowed(req)) return res.writeHead(403).end();
+    next();
+  });
   const attempts = new Map();
   const cleanup = setInterval(() => attempts.clear(), 60000).unref();
   app.disable('x-powered-by');
@@ -66,6 +62,16 @@ function createHub({ db, port = 5000, origin, useDocker = false, model, desktopK
     res.set('X-Content-Type-Options', 'nosniff');
     res.set('X-Frame-Options', 'DENY');
     if (!allowed(req)) return res.sendStatus(403);
+    const other = req.hostname === 'localhost' ? '127.0.0.1' : 'localhost';
+    const ws = configured?.protocol === 'https:' ? 'wss://' : 'ws://';
+    res.set({
+      'Referrer-Policy': 'no-referrer',
+      'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), display-capture=(), usb=(), payment=()',
+      'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; " +
+        'frame-src http://' + other + ':' + server.address().port + '/__synvora_preview/; ' +
+        "connect-src 'self' " + ws + req.headers.host + "; object-src 'none'; base-uri 'none'; " +
+        "form-action 'self'; frame-ancestors 'none'",
+    });
     next();
   });
   app.post('/api/workspaces', express.json({ limit: '3200kb' }));
@@ -82,7 +88,12 @@ function createHub({ db, port = 5000, origin, useDocker = false, model, desktopK
       let user = await db.byEmail(email);
       if (!user) {
         user = { _id: newId(), email, passwordHash: 'local-only' };
-        await db.createUser(user);
+        try { await db.createUser(user); }
+        catch (error) {
+          if (error.errcode !== 2067) throw error;
+          user = await db.byEmail(email);
+          if (!user) throw error;
+        }
       }
       const profile = { id: user._id, email };
       auth.revoke(req.session?.key);
@@ -151,7 +162,9 @@ function createHub({ db, port = 5000, origin, useDocker = false, model, desktopK
     res.json({ ok: true });
   });
   app.use('/api', (req, res) => res.status(404).json({ error: 'Unknown request.' }));
-  app.use(express.static(path.join(__dirname, '../frontend/dist')));
+  const dist = path.join(__dirname, '../frontend/dist');
+  app.use('/assets', express.static(path.join(dist, 'assets'), { maxAge: '1y', immutable: true }));
+  app.use(express.static(dist, { setHeaders(res) { res.setHeader('Cache-Control', 'no-cache'); } }));
   app.use((err, req, res, next) => {
     if (res.headersSent) return next(err);
     if (err.code === 11000 || err.errcode === 2067) return res.status(409).json({ error: 'Already exists.' });

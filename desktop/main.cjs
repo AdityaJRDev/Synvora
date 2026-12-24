@@ -18,6 +18,7 @@ let child;
 let closing = false;
 let operating = false;
 let origin;
+let checkedFiles = 0;
 
 function focus(win = BrowserWindow.getFocusedWindow() || windows.values().next().value) {
   if (!win || win.isDestroyed()) return;
@@ -61,7 +62,7 @@ function libraryActions(store, key) {
   const filters = [{ name: 'Synvora SQLite library', extensions: ['sqlite'] }];
   const current = store.active();
   const actions = {
-    info: () => ({ current, libraries: store.list(), root: store.root, version: app.getVersion() }),
+    info: () => ({ current, libraries: store.list(), root: store.root, version: app.getVersion(), checkedFiles }),
     async newWindow() { await createWindow(key); },
     async exportProject(win, { data, format }) {
       const zip = format === 'zip';
@@ -147,6 +148,7 @@ function libraryActions(store, key) {
 }
 
 async function boot() {
+  if (app.isPackaged) checkedFiles = await require('./installation.cjs').verify(process.resourcesPath, app.getVersion());
   const store = libraries(path.join(app.getPath('userData'), 'Libraries'));
   try {
     store.active();
@@ -217,7 +219,18 @@ async function createWindow(key) {
   win.on('close', event => { if (operating && !closing) event.preventDefault(); });
   windows.add(win);
   win.once('closed', () => windows.delete(win));
-  await win.loadURL(origin);
+  let timer;
+  try {
+    await Promise.race([
+      win.loadURL(origin),
+      new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error('The local window did not load in 30 seconds. Restart Synvora.')), 30000);
+      }),
+    ]);
+  } catch (error) {
+    if (windows.size > 1 && !win.isDestroyed()) win.destroy();
+    throw error;
+  } finally { clearTimeout(timer); }
   focus(win);
 }
 

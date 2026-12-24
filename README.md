@@ -4,7 +4,11 @@
 
 A workspace for students and small teams. Edit a website across multiple files, run standalone JavaScript and collaborate with trusted teammates across computers.
 
-**0.9.0-beta.1 · Guided first website, offline help and editor settings · ISC**
+**1.0.0-rc.1 · Windows and browser release candidate · ISC**
+
+This candidate loads the editor only when a workspace opens, checks key Windows application files before opening the library and adds **Retry sync** for interrupted workspace loads. The local browser service also checks the request host and origin. See [RC1 verification and remaining tests](docs/RC1.md).
+
+**Before upgrading**, save your work, select **Libraries → Save backup** on desktop and close the previous version. Use matching versions on both devices. The Windows installer is unsigned.
 
 ## Build your first website
 
@@ -37,13 +41,13 @@ Read the [recovery guide](docs/RECOVERY.md) for permissions, retention limits an
 3. The teammate selects **Join team** on their own dashboard and pastes the code. Compare the six digits before the owner selects **Approve**.
 4. To type together, both editors open the same file and select **Co-edit**. Changes merge as you type and save automatically on the host. Wait for **Synced** before leaving. Select **Sharing → Stop sharing** when finished.
 
-Read the [₹0 network setup, permissions and troubleshooting guide](docs/TEAMS.md). The beta has been exercised with separate services on one computer. Physical campus and cross-home trials remain open.
+Read the [₹0 network setup, permissions and troubleshooting guide](docs/TEAMS.md). Team sharing has been exercised with separate services on one computer. Physical campus and cross-home trials remain open.
 
 ## Edit one file together
 
 ![Two editors making changes on the same line with a named cursor](docs/coedit.png)
 
-Choose **Editor** when inviting a coding partner. Use Synvora 0.9 on both computers. Save private drafts first. In **Co-edit**, colored cursors show where teammates are typing. Undo and redo apply to your changes. A brief network interruption can be reconciled while the window stays open. If sync cannot resume, use **Keep as draft** and export the file before leaving. See [co-editing and recovery](docs/TEAMS.md#co-editing-and-recovery).
+Choose **Editor** when inviting a coding partner. Use Synvora 1.0 RC1 on both computers. Save private drafts first. In **Co-edit**, colored cursors show where teammates are typing. Undo and redo apply to your changes. A brief network interruption can be reconciled while the window stays open. If sync cannot resume, use **Keep as draft** and export the file before leaving. See [co-editing and recovery](docs/TEAMS.md#co-editing-and-recovery).
 
 ## Try a website
 

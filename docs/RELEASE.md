@@ -21,12 +21,13 @@ Use this checklist for every public source release. An item stays open until its
 
 ## 3. Establish release evidence
 
-The alpha commands below are the current starting point. Add the tests for each milestone to the standard suite as they land.
+Use the browser checks below and the [Windows packaging and payload checks](DESKTOP.md#build-and-test-on-windows). See [RC1](RC1.md) for the remaining field tests.
 
 ```sh
 npm run setup
 npm test
 npm run e2e
+npm audit
 npm audit --prefix backend
 npm audit --prefix frontend
 ```

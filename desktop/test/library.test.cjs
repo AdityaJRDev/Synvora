@@ -113,6 +113,18 @@ test('legacy library import preserves membership, chat, layout, empty text and r
   assert.equal(store.list().length, 2);
 });
 
+test('malformed tile coordinates are rejected before an imported copy becomes available', async t => {
+  const store = fixture(t);
+  const file = path.join(store.root, 'broken.db');
+  const db = sqliteStore(file);
+  db.createUser({ _id: 'one', email: 'one@example.org', passwordHash: 'example' });
+  db.createWorkspace({ _id: 'w', tenantId: 'one', name: 'Sample', code: '1' });
+  db.move('w', 'chat', { x: 'unavailable', y: 0 });
+  db.close();
+  await assert.rejects(store.importCopy(file), /workspace layout/);
+  assert.deepEqual(store.list(), []);
+});
+
 test('invalid databases never replace the active library', async t => {
   const store = fixture(t);
   const foreign = path.join(store.root, 'other.db');

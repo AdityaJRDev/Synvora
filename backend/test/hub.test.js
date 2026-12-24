@@ -45,6 +45,33 @@ test('an unrelated healthy server gets a port hint and stays running', async t =
   assert.ok(server.listening);
 });
 
+test('browser service validates the listening host and origin for HTTP and realtime traffic', async t => {
+  const hub = createHub({ db: sqliteStore(':memory:') });
+  t.after(() => hub.close());
+  hub.server.listen(0, '127.0.0.1');
+  await once(hub.server, 'listening');
+  const port = hub.server.address().port;
+  const url = 'http://127.0.0.1:' + port;
+  const response = await fetch(url + '/api/health', { headers: { origin: url } });
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('cache-control'), 'no-store');
+  const csp = response.headers.get('content-security-policy');
+  assert.ok(csp.includes("script-src 'self';"));
+  assert.ok(csp.includes('frame-src http://localhost:' + port + '/__synvora_preview/;'));
+  assert.ok(csp.includes("frame-ancestors 'none'"));
+  function status(path, headers) {
+    return new Promise((resolve, reject) => {
+      http.get(url + path, { headers }, res => { res.resume(); resolve(res.statusCode); }).on('error', reject);
+    });
+  }
+  for (const path of ['/api/health', '/socket.io/?EIO=4&transport=polling']) {
+    assert.equal(await status(path, { host: 'outside.invalid' }), 403);
+    assert.equal(await status(path, { origin: 'null' }), 403);
+    assert.equal(await status(path, { origin: 'http://localhost:' + port }), 403);
+    assert.equal(await status(path, { host: 'localhost:' + port, origin: 'http://localhost:' + port }), 200);
+  }
+});
+
 test('SQLite reopens saved projects after a restart', () => {
   const dir = mkdtempSync(join(tmpdir(), 'synvora-test-'));
   const path = join(dir, 'test.sqlite');

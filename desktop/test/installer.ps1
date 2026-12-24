@@ -70,14 +70,26 @@ foreach ($link in $startMenu, $desktop) {
         throw "Missing or incorrect shortcut at $link"
     }
 }
-for ($i = 0; $i -lt 60; $i++) {
-    $window = Get-Process -Name Synvora -ErrorAction SilentlyContinue |
-        Where-Object { $_.Path -eq $exe -and $_.MainWindowTitle -like 'Synvora*workspace*' -and $_.Responding }
-    if ($window) {
-        Write-Output "Synvora launched from $exe"
-        [void]$window.CloseMainWindow()
-        return
-    }
-    Start-Sleep -Milliseconds 500
+foreach ($file in 'Synvora.exe','resources/app.asar','resources/synvora-install.json') {
+    $built = Get-FileHash -LiteralPath (Join-Path 'release/win-unpacked' $file)
+    $installed = Get-FileHash -LiteralPath (Join-Path $destination $file)
+    if ($installed.Hash -ne $built.Hash) { throw "Installed file did not match the build: $file" }
 }
-throw 'Finish did not open a responsive Synvora workspace'
+
+function Test-SynvoraLaunch($source) {
+    for ($i = 0; $i -lt 60; $i++) {
+        $window = Get-Process -Name Synvora -ErrorAction SilentlyContinue |
+            Where-Object { $_.Path -eq $exe -and $_.MainWindowTitle -like 'Synvora*workspace*' -and $_.Responding } |
+            Select-Object -First 1
+        if ($window) {
+            Write-Output "$source opened a responsive Synvora workspace"
+            if (!$window.CloseMainWindow() -or !$window.WaitForExit(15000)) { throw 'Synvora failed to close' }
+            return
+        }
+        Start-Sleep -Milliseconds 500
+    }
+    throw "$source did not open a responsive Synvora workspace"
+}
+Test-SynvoraLaunch 'Finish'
+Start-Process -FilePath $startMenu -WindowStyle Hidden
+Test-SynvoraLaunch 'Start menu shortcut'

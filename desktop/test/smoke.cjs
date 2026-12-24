@@ -34,6 +34,7 @@ async function launch() {
   console.log('Ready in', Date.now() - start, 'ms', info.version, info.current);
   assert.equal(info.root, path.join(profile, 'Libraries'));
   assert.equal(info.version, require('../../package.json').version);
+  assert.ok(info.checkedFiles > 0, 'Packaged startup verified the installation');
   assert.equal((await fetch(new URL('/api/health', page.url()))).status, 403);
   await page.screenshot({ path: path.join(profile, info.current === 'Synvora.sqlite' ? 'desktop.png' : 'restored.png') });
   await page.getByText('Continue on this device').click();

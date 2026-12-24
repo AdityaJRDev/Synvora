@@ -1,10 +1,9 @@
-const mongoose = require('mongoose');
-const User = require('../models/User');
-const Workspace = require('../models/Workspace');
-const ChatLog = require('../models/ChatLog');
-
 async function mongoStore(uri) {
   if (!uri) throw new Error('Set MONGO_URI for MongoDB mode.');
+  const mongoose = require('mongoose');
+  const User = require('../models/User');
+  const Workspace = require('../models/Workspace');
+  const ChatLog = require('../models/ChatLog');
   await mongoose.connect(uri, { serverSelectionTimeoutMS: 5000 });
   await Promise.all([User.init(), Workspace.init(), ChatLog.init()]);
   // Expose the same JSON shapes as SQLite, including string identifiers.
@@ -46,6 +45,8 @@ function sqliteStore(file) {
   const { DatabaseSync } = require('node:sqlite');
   const db = new DatabaseSync(file);
   db.exec(`
+    PRAGMA busy_timeout=1500;
+    PRAGMA trusted_schema=OFF;
     PRAGMA journal_mode=WAL;
     CREATE TABLE IF NOT EXISTS users (
       _id TEXT PRIMARY KEY, email TEXT UNIQUE NOT NULL, passwordHash TEXT NOT NULL
@@ -63,8 +64,15 @@ function sqliteStore(file) {
       sender TEXT NOT NULL, message TEXT NOT NULL, timestamp TEXT NOT NULL
     );
     CREATE INDEX IF NOT EXISTS chat ON messages (workspaceId, timestamp DESC);
+    CREATE INDEX IF NOT EXISTS recent_messages ON messages (workspaceId);
+    CREATE INDEX IF NOT EXISTS member_rooms ON members (userId, workspaceId);
   `);
-  const query = sql => db.prepare(sql);
+  // Only the fixed SQL statements below are cached. Values are always bound separately.
+  const statements = new Map();
+  function query(sql) {
+    if (!statements.has(sql)) statements.set(sql, db.prepare(sql));
+    return statements.get(sql);
+  }
   // A single atomic schema change. Unmodified rows continue to use their original source.
   if (!query('PRAGMA table_info(workspaces)').all().some(c => c.name === 'project')) {
     if (file !== ':memory:' && query('SELECT 1 FROM workspaces LIMIT 1').get()) {
@@ -75,7 +83,7 @@ function sqliteStore(file) {
   if (!query('PRAGMA table_info(workspaces)').all().some(c => c.name === 'history'))
     db.exec("ALTER TABLE workspaces ADD COLUMN history TEXT DEFAULT '[]'");
   return {
-    close: () => db.close(),
+    close: () => { statements.clear(); db.close(); },
     byEmail: email => query('SELECT * FROM users WHERE email=?').get(email),
     createUser: u => query('INSERT INTO users VALUES (?,?,?)').run(u._id, u.email, u.passwordHash),
     createWorkspace: w => query('INSERT INTO workspaces (_id,tenantId,name,code,project) VALUES (?,?,?,?,?)')

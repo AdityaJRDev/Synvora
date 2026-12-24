@@ -17,7 +17,7 @@ const policy = [
 
 // This endpoint serves only a static bootstrap to an opaque, cross-site subframe.
 // Neither the project nor desktop credentials travel in the URL or bootstrap.
-function installPreview(app, server) {
+function installPreview(app) {
   const pending = new Map();
   function issue() {
     const now = Date.now();
@@ -44,11 +44,6 @@ function installPreview(app, server) {
     const source = parser + '\n;(' + runtime + ')("' + item.proof + '")';
     res.type('html').send('<!doctype html><meta charset="utf-8"><body><script>' +
       source.replace(/<\/script/gi, '<\\/script') + '</script>');
-  });
-  app.use((req, res, next) => {
-    const other = req.hostname === 'localhost' ? '127.0.0.1' : 'localhost';
-    res.set('Content-Security-Policy', 'frame-src http://' + other + ':' + server.address().port + prefix);
-    next();
   });
   return issue;
 }

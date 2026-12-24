@@ -17,7 +17,7 @@ jobs:
           node-version: 22
       - run: npm run desktop:setup
       - run: npm run desktop:dist
-      - run: npm run desktop:test
+      - run: npm run desktop:test:payload
       - name: Test Windows setup, shortcuts and first launch
         shell: pwsh
         env:
