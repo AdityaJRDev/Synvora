@@ -2,6 +2,19 @@
 
 **RC2 remains a pre-release.** Follow the [RC2 guide](RC2.md) and record the [remaining trials](#remaining-release-gates) on a private [field sheet](FIELD-TRIALS.md). Review all four jobs for the exact candidate commit. Both Windows jobs now build that revision. One exercises installation as a standard user and the other tests upgrades from the published beta and RC1. Each runner builds its own installer. Verify the actual distribution files separately.
 
+## RC2 field validation on one PC
+
+The [published RC2 installer](https://github.com/AdityaJRDev/Synvora/releases/tag/v1.0.0-rc.2) for `eba0518` matched SHA-256 `b3769e189823658627f7436799b1434c4e88c55b6fde6ad3f92c6e9d1d5517df`. Windows reported `NotSigned`. The 25 December 2026 trials used synthetic projects, one PC, WSL2 and public Windows runners at ₹0.
+
+| Trial | Evidence and limits |
+| --- | --- |
+| [Published download](https://github.com/AdityaJRDev/Synvora/actions/runs/51726405102) | Both jobs verified the release checksum before extraction. A temporary non-admin account with a restricted PATH completed the wizard, launched from Finish and both shortcuts, closed the app, uninstalled and retained the library. A separate runner upgraded from the beta and RC1, reinstalled, imported each older backup into a separate library and checked code, chat and a named checkpoint. Automation drove setup and simulated the file picker. The runners contain developer tools. |
+| Two packaged apps | Independent services, profiles and SQLite libraries on loopback passed with 0 and 80 ms added round-trip latency. The trials exercised rejected and reused invitations, approval numbers, viewer restrictions, following a page change, a save ending the presentation, conflicts, typing, running, chat and simultaneous editing. After a connection drop the saved file contained both pending edits once, including after restarting the host. Removal prevented delivery of a later message. |
+| First website | The packaged app completed keyboard editing and export with forced colors, reduced motion, 125% zoom and fourfold CPU throttling. The accessibility tree exposed names and roles for the walkthrough, Help, search and editor. The extracted ZIP opened directly in offline Chrome at 390 px with working filters. Relaunching the app retained the edit. This checks software behavior only. |
+| Disconnected browser | In a temporary Linux namespace with only loopback, 23 of the 24 original cases passed. The manual preview test timed out before changing the setting. The dashboard could miss F1 on first paint. An immediate F1 trial reproduced this on 9 of 24 loads at fourfold CPU throttling. Registering the shortcut before paint passed all 24 attempts in the same trial. The published RC2 binary predates this correction. |
+
+The [published installer workflow](../.github/workflows/published.yml) runs on the field-validation branch and supports manual dispatch. It requires a public repository, GitHub-hosted Windows and the pinned version and hash in [published.ps1](../desktop/test/published.ps1). When testing a later published release, review both pins together. The normal [verification workflow](../.github/workflows/verify.yml) builds from the checkout. Preserve these two separate results. Repeat the [remaining trials](#remaining-release-gates) against the exact proposed Stable files.
+
 ## RC1 evidence
 
 One physical PC was available for the 24 December 2026 verification. The automated runs used synthetic accounts and projects. The remaining field checks require volunteers and existing equipment. Budget used for these checks was ₹0.

@@ -66,6 +66,23 @@ test('keyboard-only first website works with contrast mode and a constrained vie
   await expect(page.getByRole('region', { name: 'Website walkthrough' })).toContainText('Step 3 of 4')
 })
 
+test('F1 works on the first keypress as soon as the dashboard appears', async ({ page }) => {
+  const session = await page.context().newCDPSession(page)
+  await session.send('Emulation.setCPUThrottlingRate', { rate: 4 })
+  await page.goto('/')
+  await page.getByLabel('Email address').fill('early-help@example.org')
+  await page.getByLabel('Password').fill('sample-password')
+  await button(page, 'Create account').click()
+  for (let attempt = 0; attempt < 8; attempt++) {
+    if (attempt) await page.reload({ waitUntil: 'domcontentloaded' })
+    await expect(page.getByLabel('Workspace name')).toBeVisible()
+    await page.keyboard.press('F1')
+    await expect(page.getByLabel('Search help')).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('dialog')).toBeHidden()
+  }
+})
+
 test('manual preview avoids automatic reloads during edits on a throttled renderer', async ({ page }) => {
   test.setTimeout(90000)
   const session = await page.context().newCDPSession(page)
@@ -83,6 +100,7 @@ test('manual preview avoids automatic reloads during edits on a throttled render
   for (const manual of [false, true]) {
     await expect(page.getByLabel('Workspace name')).toBeVisible()
     await page.keyboard.press('F1')
+    await expect(page.getByLabel('Search help')).toBeFocused()
     await page.getByLabel('Manual refresh').setChecked(manual)
     await button(page, 'Start website walkthrough').click()
     await button(page, 'Preview').click()

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { CircleHelp, Search, X } from 'lucide-react'
 import './Help.css'
 
@@ -20,7 +20,8 @@ export default function Help({ preferences, setPreferences, action, label, disab
   const [query, setQuery] = useState('')
   const dialog = useRef(null)
   const search = useRef(null)
-  useEffect(() => {
+  // Register before paint so an immediate F1 on a newly visible screen works.
+  useLayoutEffect(() => {
     function shortcut(event) {
       if (event.key !== 'F1' || event.altKey || event.ctrlKey || event.metaKey) return
       event.preventDefault()

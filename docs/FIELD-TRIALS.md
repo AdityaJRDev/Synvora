@@ -17,6 +17,8 @@ Use one copy per session. Record the candidate version and commit below. Use a n
 
 Repeat on campus and from different homes. Use an existing, approved private route for the second trial. Follow the [team guide](TEAMS.md) and record pass, fail or blocked for each row. A blocked route remains open.
 
+After closing Synvora, reopen the existing project under **All workspaces**. The **Campus events** starter above the list creates a new copy with the original example files.
+
 | Action | Expected result | Observed |
 | --- | --- | --- |
 | Start Campus events and invite a viewer. Decline the first request. | No files shared before approval. Reusing the first invite fails. | |
