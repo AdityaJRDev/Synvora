@@ -8,16 +8,17 @@ const { version } = require('../../package.json');
 async function verifyInstalled() {
   assert.equal(process.env.GITHUB_ACTIONS, 'true');
   assert.equal(process.env.SYNVORA_RUNNER_TYPE, 'github-hosted');
-  const [, , executablePath, mode] = process.argv;
+  const [, , executablePath, mode, fromVersion] = process.argv;
+  assert.ok(Object.hasOwn(require('./baselines.json'), fromVersion));
   assert.ok(['seed', 'verify'].includes(mode));
-  const profile = path.join(process.env.RUNNER_TEMP, 'Synvora upgrade profile');
+  const profile = path.join(process.env.RUNNER_TEMP, 'Synvora upgrade profile ' + fromVersion);
   const app = await electron.launch({ executablePath, args: ['--user-data-dir=' + profile, '--team-loopback-only'] });
   try {
     const page = await app.firstWindow({ timeout: 30000 });
     page.setDefaultTimeout(15000);
     await page.getByText('Continue on this device').waitFor();
     const info = await page.evaluate(() => window.synvoraDesktop.info());
-    assert.equal(info.version, mode === 'seed' ? '0.9.0-beta.1' : version);
+    assert.equal(info.version, mode === 'seed' ? fromVersion : version);
     assert.equal(info.root, path.join(profile, 'Libraries'));
     await page.getByText('Continue on this device').click();
     if (mode === 'seed') {

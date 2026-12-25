@@ -1,4 +1,4 @@
-# Synvora Desktop 1.0.0-rc.1
+# Synvora Desktop 1.0.0-rc.2
 
 **Windows x64 · Release candidate · ISC**
 
@@ -9,7 +9,7 @@ The desktop app packages its own UI, Node runtime, QuickJS worker and SQLite dat
 ## Use the Windows build
 
 1. Obtain the installer and checksum from a trusted maintainer or build them locally. This preview has no code-signing certificate. If Windows or your organization blocks unsigned applications, use the source-based browser version on an approved device. A checksum checks file integrity. It cannot authenticate the publisher on its own.
-2. If upgrading, first save all files and use **Libraries → Save backup**, then close Synvora. Run `Synvora-Setup-1.0.0-rc.1-x64.exe`. Choose your Windows account if asked, then accept the suggested folder or browse to a dedicated folder such as `D:\Apps\Synvora`. Keep the installation separate from your source code and personal files. Click **Install**, leave **Run Synvora** checked and click **Finish**. You do not need Node, npm, Docker, MongoDB, Python or a terminal.
+2. If upgrading, first save all files and use **Libraries → Save backup**, then close Synvora. Run `Synvora-Setup-1.0.0-rc.2-x64.exe`. Choose your Windows account if asked, then accept the suggested folder or browse to a dedicated folder such as `D:\Apps\Synvora`. Keep the installation separate from your source code and personal files. Click **Install**, leave **Run Synvora** checked and click **Finish**. You do not need Node, npm, Docker, MongoDB, Python or a terminal.
 3. Select **Continue on this device** to use a shared, password-free profile on this Windows account. Or choose **Sign in or create a local account** for a named workspace identity. These identities do not prevent someone with access to the Windows account from copying the library.
 4. Open **Campus events → Preview** for a [live website](PROJECTS.md), or **Quiz scorer** for a single script. Ctrl+S saves the active file. Ctrl+Enter saves and runs a standalone script. The console handles synchronous JavaScript and has no Node or browser APIs.
 5. **Import .js** creates a workspace from a UTF-8 JavaScript file up to 64,000 characters. The import does not execute the code or modify the source. Review it before running. **Export JavaScript** saves a copy of the current editor text, including unsaved edits, under a new filename. It excludes chat and accounts.
@@ -55,15 +55,22 @@ npm run e2e
 npm run desktop:dist
 npm run desktop:test
 npm run desktop:test:payload
-Get-FileHash .\release\Synvora-Setup-1.0.0-rc.1-x64.exe -Algorithm SHA256
+Get-FileHash .\release\Synvora-Setup-1.0.0-rc.2-x64.exe -Algorithm SHA256
 ```
 
 For a quicker build without the installer, use `npm run desktop:pack`. The test launches `release/win-unpacked/Synvora.exe` with a new profile in the ignored `desktop/.test-data` directory. It exercises the real desktop executable, database and IPC. File picker responses and restart confirmation are simulated. The harness launches the second process itself. Keep the unpacked app together with its adjacent runtime and resources.
 
 Run `npm run desktop:test:payload` after building the installer. It extracts the embedded app with the 7-Zip executable supplied by the Windows build tools, compares key files against the packaged build and runs the desktop suite from a temporary path with spaces. This leaves your Windows installation and regular profile alone.
 
-To test an older library, place the [v0.9.0-beta.1 installer](https://github.com/AdityaJRDev/Synvora/releases/tag/v0.9.0-beta.1) in `release/` with its original filename and run `npm run desktop:test:payload -- --upgrade`. The test verifies the pinned beta checksum and uses a temporary profile for both extracted executables. It creates a project, message, checkpoint and backup in the beta, reopens them in the current app, interrupts the test renderer after a private draft reaches SQLite, recovers the draft as a separate project and imports the backup into a separate library. This does not run Windows setup.
+To test older libraries, place each published installer in `release/` with its original filename and run the corresponding command.
 
-On English Windows, run `./desktop/test/installer.ps1 -PreviewOnly` in PowerShell to check the folder chooser and dismiss it before installation. Full installation runs only on a disposable GitHub-hosted Windows runner. It exercises a custom folder, **Finish**, Start menu and desktop launches, file comparisons and uninstall with library retention. It then downloads the pinned beta from the public Synvora release, checks its SHA-256 before execution, installs it, creates a project and chat in a separate profile and verifies them after an in-place upgrade and a reinstall.
+| Starting version | Command |
+| --- | --- |
+| [v0.9.0-beta.1](https://github.com/AdityaJRDev/Synvora/releases/tag/v0.9.0-beta.1) | `npm run desktop:test:payload -- --upgrade` |
+| [v1.0.0-rc.1](https://github.com/AdityaJRDev/Synvora/releases/tag/v1.0.0-rc.1) | `npm run desktop:test:payload -- --from-rc1` |
+
+Each test verifies the pinned checksum and uses a temporary profile for both extracted executables. It creates a project, message, checkpoint and backup in the older version, reopens them in the current app, interrupts the test renderer after a private draft reaches SQLite, recovers the draft as a separate project and imports the backup into a separate library. This does not run Windows setup.
+
+On English Windows, run `./desktop/test/installer.ps1 -PreviewOnly` in PowerShell to check the folder chooser and dismiss it before installation. Full automated installation runs only on disposable GitHub-hosted Windows runners. The wizard job exercises a custom folder, **Finish**, Start menu and desktop launches, file comparisons and uninstall with library retention. It then downloads both older installers, checks their SHA-256 values before execution and verifies a project and chat after each upgrade and reinstall. A separate job installs the current build as a temporary standard user, checks the installed app archive and both shortcuts, then verifies library retention after uninstall.
 
 **Release checks still required.** Verify Windows setup, Start menu discovery, upgrade and uninstall on a clean standard-user account. Review code signing and build-tool advisories before public distribution. The Windows CI job builds and exercises the app on public repositories. It does not publish artifacts. See the [release checklist](RELEASE.md).

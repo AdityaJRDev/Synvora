@@ -7,12 +7,17 @@ jobs:
   windows-standard-user:
     if: github.event.repository.private == false
     runs-on: windows-latest
-    timeout-minutes: 8
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Verify published RC1 as a temporary non-admin user
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm run desktop:setup
+      - run: npm run desktop:dist
+      - name: Verify current build as a temporary non-admin user
         shell: pwsh
         env:
           SYNVORA_RUNNER_TYPE: ${{ runner.environment }}

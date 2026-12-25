@@ -1,8 +1,10 @@
 # Synvora 1.0 stable readiness
 
-**Decision for RC1 — keep the pre-release label.** One physical PC was available for the 24 December 2026 verification. The automated runs used synthetic accounts and projects. The remaining field checks require volunteers and existing equipment. Budget used for these checks was ₹0.
+**RC2 remains a pre-release.** Follow the [RC2 guide](RC2.md) and record the [remaining trials](#remaining-release-gates) on a private [field sheet](FIELD-TRIALS.md). Review all four jobs for the exact candidate commit. Both Windows jobs now build that revision. One exercises installation as a standard user and the other tests upgrades from the published beta and RC1. Each runner builds its own installer. Verify the actual distribution files separately.
 
-## Evidence
+## RC1 evidence
+
+One physical PC was available for the 24 December 2026 verification. The automated runs used synthetic accounts and projects. The remaining field checks require volunteers and existing equipment. Budget used for these checks was ₹0.
 
 The [published candidate](https://github.com/AdityaJRDev/Synvora/releases/tag/v1.0.0-rc.1) is commit `7034218`. The local Windows x64 installer matched the published SHA-256 `5d6474f126438add3ce87758a78d7639df3526a6bccc9f707e94271fd45f1909`. The [previous beta](https://github.com/AdityaJRDev/Synvora/releases/tag/v0.9.0-beta.1) matched `0729e63218fe2100020f211172f18a37776edad404ccb545283e51557a69c410`.
 
@@ -27,9 +29,9 @@ All three jobs passed on [verification commit ccf3cf1](https://github.com/Aditya
 
 The [merged verification run](https://github.com/AdityaJRDev/Synvora/actions/runs/51603978284) passed on main at `aec0e27`. The crash test covers a persisted draft. It cannot establish survival of keystrokes before the draft write, disk failure or total power loss.
 
-## Additional single-PC evidence
+## Additional single-PC evidence before RC2
 
-The expanded suite has 22 backend, 9 desktop unit and 24 browser tests. Check all four [CI jobs](https://github.com/AdityaJRDev/Synvora/actions/workflows/verify.yml) for the exact commit being reviewed. The tests used the existing PC, WSL2 and standard public runners at ₹0.
+The suite at this stage had 22 backend, 9 desktop unit and 24 browser tests. Check all four [CI jobs](https://github.com/AdityaJRDev/Synvora/actions/workflows/verify.yml) for the exact commit being reviewed. The tests used the existing PC, WSL2 and standard public runners at ₹0.
 
 | Trial | What the check establishes |
 | --- | --- |
@@ -39,7 +41,7 @@ The expanded suite has 22 backend, 9 desktop unit and 24 browser tests. Check al
 | Keyboard and zoom | A 640×480 browser viewport with forced colors, reduced motion and fourfold CPU throttling completed registration, Help, the walkthrough, editing, save, preview, ZIP export and reopening the guide by keyboard. The test found an Escape issue in the published UI. The branch fix closes a populated Help search and returns focus. The packaged test checks the Help dialog at 200% zoom. |
 | Refresh behavior | With fourfold CPU throttling, three spaced edits triggered three automatic preview loads. Manual mode triggered none while typing, then one after explicit reload. Both rendered the final event title. Editor JavaScript heap samples in test logs are point measurements and exclude other processes. |
 
-Windows reported `NotSigned` for the checksum-matched public RC1 installer. The Help change is newer than that binary. Test the exact installer and source intended for distribution again before promotion. The Windows standard-user job pins the public RC1 artifact until that baseline is deliberately changed.
+Windows reported `NotSigned` for the checksum-matched public RC1 installer. The Help change is newer than that binary. Test the exact installer and source intended for distribution again before promotion.
 
 ## Repeat locally
 

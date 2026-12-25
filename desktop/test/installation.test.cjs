@@ -4,6 +4,17 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const os = require('node:os');
 const { record, required, verify } = require('../installation.cjs');
+const { version } = require('../../package.json');
+
+test('desktop, hub and browser manifests and locks agree on the release version', () => {
+  for (const dir of ['.', 'backend', 'frontend']) {
+    const root = path.resolve(__dirname, '../..', dir);
+    const lock = require(path.join(root, 'package-lock.json'));
+    assert.equal(require(path.join(root, 'package.json')).version, version, dir);
+    assert.equal(lock.version, version, dir);
+    assert.equal(lock.packages[''].version, version, dir);
+  }
+});
 
 test('packaging and startup reject missing assets, stale versions and damaged files', async t => {
   const resources = await fs.mkdtemp(path.join(os.tmpdir(), 'synvora-setup-'));
@@ -13,7 +24,6 @@ test('packaging and startup reject missing assets, stale versions and damaged fi
     await fs.mkdir(path.dirname(target), { recursive: true });
     await fs.writeFile(target, body);
   }
-  const version = '1.0.0-rc.1';
   for (const file of required) await write(file, '{}');
   await write('backend/package.json', JSON.stringify({ version }));
   await write('frontend/dist/index.html', '<script src="/assets/index-build.js"></script>');

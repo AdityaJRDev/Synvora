@@ -4,9 +4,9 @@
 
 A workspace for students and small teams. Edit a website across multiple files, run standalone JavaScript and collaborate with trusted teammates across computers.
 
-**1.0.0-rc.1 · Windows and browser release candidate · ISC**
+**1.0.0-rc.2 · Windows and browser release candidate · ISC**
 
-This candidate loads the editor only when a workspace opens, checks key Windows application files before opening the library and adds **Retry sync** for interrupted workspace loads. The local browser service also checks the request host and origin. See [RC1 verification and remaining tests](docs/RC1.md).
+RC2 fixes keyboard focus after searching Help. It also expands testing for Windows upgrades, simultaneous editing, interrupted connections and draft recovery. See the [RC2 upgrade guide and release notes](docs/RC2.md) and [remaining field trials](docs/STABLE-READINESS.md#remaining-release-gates).
 
 **Before upgrading**, save your work, select **Libraries → Save backup** on desktop and close the previous version. Use matching versions on both devices. The Windows installer is unsigned.
 
@@ -47,7 +47,7 @@ Read the [₹0 network setup, permissions and troubleshooting guide](docs/TEAMS.
 
 ![Two editors making changes on the same line with a named cursor](docs/coedit.png)
 
-Choose **Editor** when inviting a coding partner. Use Synvora 1.0 RC1 on both computers. Save private drafts first. In **Co-edit**, colored cursors show where teammates are typing. Undo and redo apply to your changes. A brief network interruption can be reconciled while the window stays open. If sync cannot resume, use **Keep as draft** and export the file before leaving. See [co-editing and recovery](docs/TEAMS.md#co-editing-and-recovery).
+Choose **Editor** when inviting a coding partner. Use Synvora 1.0 RC2 on both computers. Save private drafts first. In **Co-edit**, colored cursors show where teammates are typing. Undo and redo apply to your changes. A brief network interruption can be reconciled while the window stays open. If sync cannot resume, use **Keep as draft** and export the file before leaving. See [co-editing and recovery](docs/TEAMS.md#co-editing-and-recovery).
 
 ## Try a website
 

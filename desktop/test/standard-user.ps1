@@ -1,5 +1,5 @@
 # Runs on a disposable GitHub-hosted Windows VM only. No credentials are stored.
-param([string]$StudentSid)
+param([string]$StudentSid, [string]$ExpectedHash, [string]$ExpectedAppHash)
 $ErrorActionPreference = 'Stop'
 
 if ($StudentSid) {
@@ -40,12 +40,15 @@ if ($StudentSid) {
         if (Test-Path -LiteralPath $item) { throw 'Expected an empty profile' }
     }
     $setup = Join-Path $PSScriptRoot 'Synvora-Setup.exe'
-    if ((Get-FileHash -LiteralPath $setup).Hash -ne '5d6474f126438add3ce87758a78d7639df3526a6bccc9f707e94271fd45f1909') {
-        throw 'Unexpected RC1 installer digest'
+    if ((Get-FileHash -LiteralPath $setup).Hash -ne $ExpectedHash) {
+        throw 'Staged installer differs from the current build'
     }
     $env:Path = "$env:SystemRoot\System32;$env:SystemRoot"
     $process = Start-Process -FilePath $setup -ArgumentList "/S /currentuser /D=$install" -WindowStyle Hidden -PassThru -Wait
     if ($process.ExitCode -ne 0 -or !(Test-Path -LiteralPath $exe)) { throw 'Per-user installation failed' }
+    if ((Get-FileHash -LiteralPath (Join-Path $install 'resources/app.asar')).Hash -ne $ExpectedAppHash) {
+        throw 'Installed application differs from the current build'
+    }
 
     $shell = New-Object -ComObject WScript.Shell
     foreach ($link in $start, $desktop) {
@@ -80,7 +83,11 @@ if ($env:GITHUB_ACTIONS -ne 'true' -or $env:SYNVORA_RUNNER_TYPE -ne 'github-host
 $name = 'Synvora' + [guid]::NewGuid().ToString('N').Substring(0, 8)
 $staging = New-Item -ItemType Directory -Path (Join-Path $env:PUBLIC $name)
 Copy-Item -LiteralPath $PSCommandPath -Destination $staging.FullName
-Invoke-WebRequest -Uri 'https://github.com/AdityaJRDev/Synvora/releases/download/v1.0.0-rc.1/Synvora-Setup-1.0.0-rc.1-x64.exe' -OutFile (Join-Path $staging.FullName 'Synvora-Setup.exe')
+$version = (Get-Content -Raw package.json | ConvertFrom-Json).version
+$build = Resolve-Path "release/Synvora-Setup-$version-x64.exe"
+$digest = (Get-FileHash -LiteralPath $build.Path).Hash
+$appDigest = (Get-FileHash -LiteralPath 'release/win-unpacked/resources/app.asar').Hash
+Copy-Item -LiteralPath $build.Path -Destination (Join-Path $staging.FullName 'Synvora-Setup.exe')
 $password = ConvertTo-SecureString ([guid]::NewGuid().ToString('N') + 'aA!7') -AsPlainText -Force
 $account = New-LocalUser -Name $name -Password $password
 try {
@@ -89,13 +96,14 @@ try {
         Add-LocalGroupMember -Group $users -Member $account
     }
     $credential = [PSCredential]::new(".\$name", $password)
-    $child = Start-Process -FilePath (Join-Path $PSHOME 'pwsh.exe') -Credential $credential -LoadUserProfile -WorkingDirectory $staging.FullName -WindowStyle Hidden -ArgumentList "-NoProfile -NonInteractive -File standard-user.ps1 -StudentSid $($account.SID.Value)" -PassThru -Wait
+    $arguments = "-NoProfile -NonInteractive -File standard-user.ps1 -StudentSid $($account.SID.Value) -ExpectedHash $digest -ExpectedAppHash $appDigest"
+    $child = Start-Process -FilePath (Join-Path $PSHOME 'pwsh.exe') -Credential $credential -LoadUserProfile -WorkingDirectory $staging.FullName -WindowStyle Hidden -ArgumentList $arguments -PassThru -Wait
     if ($child.ExitCode -ge 1000 -and $child.ExitCode -lt 1200) {
         Write-Output "::error file=desktop/test/standard-user.ps1,line=$($child.ExitCode - 1000)::Standard-user verification failed at line $($child.ExitCode - 1000)"
         throw "Standard-user verification failed at script line $($child.ExitCode - 1000)"
     }
     if ($child.ExitCode -ne 0) { throw "Standard-user verification failed ($($child.ExitCode))" }
-    Write-Output 'Published RC1 passed standard-user setup, both shortcut launches, uninstall and library retention.'
+    Write-Output "Synvora $version passed standard-user setup, both shortcut launches, uninstall and library retention."
 } finally {
     Remove-LocalUser -SID $account.SID
     $password.Dispose()

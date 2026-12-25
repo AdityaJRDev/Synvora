@@ -26,11 +26,14 @@ async function testPayload() {
   }
   try {
     const args = [path.join(__dirname, 'smoke.cjs'), unpack(setup, folder)];
-    if (process.argv.includes('--upgrade')) {
-      const previous = path.join(root, 'release', 'Synvora-Setup-0.9.0-beta.1-x64.exe');
-      assert.equal(digest(previous), '0729e63218fe2100020f211172f18a37776edad404ccb545283e51557a69c410',
-        'Expected the published v0.9.0-beta.1 installer');
-      args.push(unpack(previous, path.join(temp, 'Previous Synvora')));
+    const flags = process.argv.slice(2);
+    if (flags.length) {
+      assert.ok(flags.length === 1 && ['--upgrade', '--from-rc1'].includes(flags[0]),
+        'Choose one upgrade path using --upgrade or --from-rc1');
+      const from = flags[0] === '--upgrade' ? '0.9.0-beta.1' : '1.0.0-rc.1';
+      const previous = path.join(root, 'release', 'Synvora-Setup-' + from + '-x64.exe');
+      assert.equal(digest(previous), require('./baselines.json')[from], 'Expected the published v' + from + ' installer');
+      args.push(unpack(previous, path.join(temp, 'Previous Synvora')), from);
     }
     for (const file of ['Synvora.exe', 'resources/app.asar', 'resources/synvora-install.json']) {
       assert.equal(digest(path.join(folder, file)), digest(path.join(root, 'release/win-unpacked', file)), file);

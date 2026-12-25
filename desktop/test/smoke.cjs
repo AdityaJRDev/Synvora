@@ -10,6 +10,7 @@ const { DatabaseSync } = require('node:sqlite');
 
 const executablePath = path.resolve(process.argv[2] || 'release/win-unpacked/Synvora.exe');
 const previous = process.argv[3];
+const previousVersion = process.argv[4];
 const base = path.resolve(__dirname, '../.test-data');
 fs.mkdirSync(base, { recursive: true });
 const profile = fs.mkdtempSync(path.join(base, 'profile-'));
@@ -35,8 +36,10 @@ async function launch(binary = executablePath) {
   const info = await page.evaluate(() => window.synvoraDesktop.info());
   console.log('Ready in', Date.now() - start, 'ms', info.version, info.current);
   assert.equal(info.root, path.join(profile, 'Libraries'));
-  assert.equal(info.version, binary === previous ? '0.9.0-beta.1' : require('../../package.json').version);
-  if (binary !== previous) assert.ok(info.checkedFiles > 0, 'Packaged startup verified the installation');
+  assert.equal(info.version, binary === previous ? previousVersion : require('../../package.json').version);
+  if (binary !== previous || previousVersion !== '0.9.0-beta.1') {
+    assert.ok(info.checkedFiles > 0, 'Packaged startup verified the installation');
+  }
   assert.equal((await fetch(new URL('/api/health', page.url()))).status, 403);
   await page.screenshot({ path: path.join(profile, info.current === 'Synvora.sqlite' ? 'desktop.png' : 'restored.png') });
   await page.getByText('Continue on this device').click();

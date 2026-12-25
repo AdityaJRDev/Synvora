@@ -6,7 +6,7 @@ Use this checklist for every public source release. An item stays open until its
 
 ## 1. Preserve the current project
 
-- [ ] Inspect the working tree, including untracked source. The reviewed alpha currently contains work that has not reached main's commit history. A fresh clone must include the server modules, tests, lockfiles, workflow, license and guides.
+- [ ] Inspect the working tree, including untracked source. A fresh clone must include the server modules, tests, lockfiles, workflow, license and guides. Confirm the version matches across all three packages and lockfiles.
 - [ ] Keep a private copy of the old installation. Stop the server before copying its full SQLite data directory, including associated files. If other storage is enabled, back it up separately. Test the restore on a separate installation. Never check these backups into Git.
 - [ ] Record an anonymized test fixture from the old schema using generated accounts and sample projects. Do not copy a user's actual database into fixtures.
 - [ ] Review the running version, pending changes and schema before an upgrade. A second successful start can point at an older running process. Verify the version on the responding server and show it in the UI before the first beta.
@@ -21,7 +21,7 @@ Use this checklist for every public source release. An item stays open until its
 
 ## 3. Establish release evidence
 
-Use the browser checks below and the [Windows packaging and payload checks](DESKTOP.md#build-and-test-on-windows). See [RC1](RC1.md) for the remaining field tests.
+Use the browser checks below and the [Windows packaging and payload checks](DESKTOP.md#build-and-test-on-windows). Follow the [remaining field tests](STABLE-READINESS.md#remaining-release-gates) with a private copy of the [trial sheet](FIELD-TRIALS.md).
 
 ```sh
 npm run setup
