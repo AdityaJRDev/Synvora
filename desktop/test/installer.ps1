@@ -5,17 +5,7 @@ if (!$PreviewOnly -and ($env:GITHUB_ACTIONS -ne 'true' -or $env:SYNVORA_RUNNER_T
     throw 'This test installs Synvora and requires a fresh GitHub-hosted Windows runner.'
 }
 
-Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
-Add-Type -TypeDefinition @'
-using System;
-using System.Runtime.InteropServices;
-public static class SynvoraWizard {
-    [DllImport("user32.dll", EntryPoint="SendMessageW")]
-    private static extern IntPtr SendMessage(IntPtr window, uint message, IntPtr w, IntPtr l);
-    public static void Click(IntPtr button) { SendMessage(button, 0x00F5, IntPtr.Zero, IntPtr.Zero); }
-    public static bool Checked(IntPtr box) { return SendMessage(box, 0x00F0, IntPtr.Zero, IntPtr.Zero).ToInt32() == 1; }
-}
-'@
+. (Join-Path $PSScriptRoot 'wizard.ps1')
 $version = (Get-Content -Raw package.json | ConvertFrom-Json).version
 $setup = Resolve-Path "release/Synvora-Setup-$version-x64.exe"
 $destination = Join-Path ([IO.Path]::GetTempPath()) 'Test Install\Synvora'
@@ -26,45 +16,9 @@ if (!$PreviewOnly -and ((Test-Path $startMenu) -or (Test-Path $desktop) -or (Tes
     throw 'Expected a clean profile'
 }
 
-# Only interact with this wizard. Hosted Windows runners use English button labels.
-function Wait-SynvoraControl($label) {
-    $deadline = (Get-Date).AddSeconds(90)
-    do {
-        Start-Sleep -Milliseconds 300
-        $wizard.Refresh()
-        if ($wizard.HasExited) { throw "Setup exited before $label" }
-        if ($wizard.MainWindowHandle -eq [IntPtr]::Zero) { continue }
-        $window = [Windows.Automation.AutomationElement]::FromHandle($wizard.MainWindowHandle)
-        $controls = $window.FindAll([Windows.Automation.TreeScope]::Descendants, [Windows.Automation.Condition]::TrueCondition)
-        foreach ($control in $controls) {
-            $info = $control.Current
-            if ($info.NativeWindowHandle -and $info.IsEnabled -and !$info.IsOffscreen -and
-                ($info.Name -replace '&','') -match $label) {
-                return [IntPtr]$info.NativeWindowHandle
-            }
-        }
-    } while ((Get-Date) -lt $deadline)
-    throw "Synvora setup did not show $label"
-}
-
 $wizard = Start-Process -FilePath $setup.Path -ArgumentList "/currentuser /D=$destination" -PassThru
-try {
-    [void](Wait-SynvoraControl '^Choose Install Location$')
-    [void](Wait-SynvoraControl '^Browse')
-    $install = Wait-SynvoraControl '^Install$'
-    Write-Output 'Verified the folder chooser, Browse and Install buttons.'
-} finally {
-    if ($PreviewOnly -and !$wizard.HasExited) { [void]$wizard.CloseMainWindow() }
-}
+Complete-SynvoraWizard $wizard -PreviewOnly:$PreviewOnly
 if ($PreviewOnly) { return }
-[SynvoraWizard]::Click($install)
-$launch = Wait-SynvoraControl '^Run Synvora'
-if (![SynvoraWizard]::Checked($launch)) {
-    throw 'Run Synvora must be checked by default'
-}
-$finish = Wait-SynvoraControl '^Finish$'
-[SynvoraWizard]::Click($finish)
-if (!$wizard.WaitForExit(30000) -or $wizard.ExitCode -ne 0) { throw 'Setup failed to finish' }
 
 $shell = New-Object -ComObject WScript.Shell
 foreach ($link in $startMenu, $desktop) {
@@ -99,6 +53,21 @@ Start-Process -FilePath $startMenu -WindowStyle Normal
 Test-SynvoraLaunch 'Start menu shortcut'
 Start-Process -FilePath $desktop -WindowStyle Normal
 Test-SynvoraLaunch 'Desktop shortcut'
+
+# Observe the application catalog separately from .lnk creation. Hosted Server
+# images may have no interactive search service, so record an inconclusive probe.
+try {
+    $apps = (New-Object -ComObject Shell.Application).NameSpace('shell:AppsFolder')
+    $found = $false
+    for ($i = 0; $i -lt 10 -and !$found; $i++) {
+        $found = [bool]($apps.Items() | Where-Object { $_.Name -eq 'Synvora' })
+        if (!$found) { Start-Sleep -Seconds 1 }
+    }
+    if ($found) { Write-Output 'Synvora appeared in the Windows application catalog.' }
+    else { Write-Output '::warning::Synvora was not observed in the application catalog. Check Start search manually.' }
+} catch {
+    Write-Output '::warning::Application catalog unavailable. Check Start search manually.'
+}
 
 # Exercise removal on this disposable runner only. Preserve the local library.
 $library = Join-Path $env:APPDATA 'Synvora\Libraries\Synvora.sqlite'
@@ -136,7 +105,7 @@ foreach ($baseline in $baselines.PSObject.Properties) {
     }
     Install-SynvoraFixture $previous 'seed' $fromVersion
     foreach ($phase in 'upgrade', 'reinstall') {
-        Install-SynvoraFixture $setup.Path 'verify' $fromVersion
+        Install-SynvoraFixture $setup.Path $phase $fromVersion
         Write-Output "Verified project and chat after $phase from v$fromVersion to v$version."
         $remove = Start-Process -FilePath $uninstaller -ArgumentList '/S' -WindowStyle Hidden -PassThru -Wait
         if ($remove.ExitCode -ne 0 -or (Test-Path -LiteralPath $exe)) { throw "Uninstall failed after $phase" }

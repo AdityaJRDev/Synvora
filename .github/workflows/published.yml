@@ -1,0 +1,45 @@
+name: Verify published Windows installer
+on:
+  workflow_dispatch:
+  push:
+    branches: [codex/rc2-field-validation]
+permissions:
+  contents: read
+
+jobs:
+  published:
+    if: github.event.repository.private == false
+    runs-on: windows-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        trial: [standard-user, upgrades]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify and extract the published release
+        shell: pwsh
+        env:
+          SYNVORA_RUNNER_TYPE: ${{ runner.environment }}
+        run: ./desktop/test/published.ps1
+      - name: Run setup wizard and shortcuts under a temporary standard account
+        if: matrix.trial == 'standard-user'
+        shell: pwsh
+        env:
+          SYNVORA_RUNNER_TYPE: ${{ runner.environment }}
+        run: ./desktop/test/standard-user.ps1 -UseWizard
+      - uses: actions/setup-node@v4
+        if: matrix.trial == 'upgrades'
+        with:
+          node-version: 22
+      - name: Install test driver
+        if: matrix.trial == 'upgrades'
+        run: npm ci --prefix frontend
+      - name: Install, upgrade, reinstall and restore pre-upgrade backups
+        if: matrix.trial == 'upgrades'
+        shell: pwsh
+        env:
+          SYNVORA_RUNNER_TYPE: ${{ runner.environment }}
+        run: ./desktop/test/installer.ps1

@@ -1,5 +1,5 @@
 # Runs on a disposable GitHub-hosted Windows VM only. No credentials are stored.
-param([string]$StudentSid, [string]$ExpectedHash, [string]$ExpectedAppHash)
+param([string]$StudentSid, [string]$ExpectedHash, [string]$ExpectedAppHash, [switch]$UseWizard)
 $ErrorActionPreference = 'Stop'
 
 if ($StudentSid) {
@@ -44,18 +44,19 @@ if ($StudentSid) {
         throw 'Staged installer differs from the current build'
     }
     $env:Path = "$env:SystemRoot\System32;$env:SystemRoot"
-    $process = Start-Process -FilePath $setup -ArgumentList "/S /currentuser /D=$install" -WindowStyle Hidden -PassThru -Wait
+    if ($UseWizard) {
+        . (Join-Path $PSScriptRoot 'wizard.ps1')
+        $process = Start-Process -FilePath $setup -ArgumentList "/currentuser /D=$install" -WindowStyle Normal -PassThru
+        Complete-SynvoraWizard $process
+    } else {
+        $process = Start-Process -FilePath $setup -ArgumentList "/S /currentuser /D=$install" -WindowStyle Hidden -PassThru -Wait
+    }
     if ($process.ExitCode -ne 0 -or !(Test-Path -LiteralPath $exe)) { throw 'Per-user installation failed' }
     if ((Get-FileHash -LiteralPath (Join-Path $install 'resources/app.asar')).Hash -ne $ExpectedAppHash) {
         throw 'Installed application differs from the current build'
     }
 
-    $shell = New-Object -ComObject WScript.Shell
-    foreach ($link in $start, $desktop) {
-        if (!(Test-Path -LiteralPath $link) -or $shell.CreateShortcut($link).TargetPath -ne $exe) {
-            throw 'Missing or incorrect shortcut for standard user'
-        }
-        Start-Process -FilePath $link -WindowStyle Normal
+    function Test-StudentWindow {
         $window = $null
         for ($attempt = 0; $attempt -lt 60 -and !$window; $attempt++) {
             Start-Sleep -Milliseconds 500
@@ -65,6 +66,20 @@ if ($StudentSid) {
         }
         if (!$window) { throw 'No responsive standard-user window' }
         if (!$window.CloseMainWindow() -or !$window.WaitForExit(15000)) { throw 'Failed to close window' }
+        for ($i = 0; $i -lt 30; $i++) {
+            if (!(Get-Process -Name Synvora -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe })) { return }
+            Start-Sleep -Milliseconds 500
+        }
+        throw 'A Synvora process stayed open after closing the window'
+    }
+    if ($UseWizard) { Test-StudentWindow }
+    $shell = New-Object -ComObject WScript.Shell
+    foreach ($link in $start, $desktop) {
+        if (!(Test-Path -LiteralPath $link) -or $shell.CreateShortcut($link).TargetPath -ne $exe) {
+            throw 'Missing or incorrect shortcut for standard user'
+        }
+        Start-Process -FilePath $link -WindowStyle Normal
+        Test-StudentWindow
     }
     $before = (Get-FileHash -LiteralPath $library).Hash
     $uninstaller = Join-Path $install 'Uninstall Synvora.exe'
@@ -83,6 +98,9 @@ if ($env:GITHUB_ACTIONS -ne 'true' -or $env:SYNVORA_RUNNER_TYPE -ne 'github-host
 $name = 'Synvora' + [guid]::NewGuid().ToString('N').Substring(0, 8)
 $staging = New-Item -ItemType Directory -Path (Join-Path $env:PUBLIC $name)
 Copy-Item -LiteralPath $PSCommandPath -Destination $staging.FullName
+if ($UseWizard) {
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'wizard.ps1') -Destination $staging.FullName
+}
 $version = (Get-Content -Raw package.json | ConvertFrom-Json).version
 $build = Resolve-Path "release/Synvora-Setup-$version-x64.exe"
 $digest = (Get-FileHash -LiteralPath $build.Path).Hash
@@ -97,6 +115,7 @@ try {
     }
     $credential = [PSCredential]::new(".\$name", $password)
     $arguments = "-NoProfile -NonInteractive -File standard-user.ps1 -StudentSid $($account.SID.Value) -ExpectedHash $digest -ExpectedAppHash $appDigest"
+    if ($UseWizard) { $arguments += ' -UseWizard' }
     $child = Start-Process -FilePath (Join-Path $PSHOME 'pwsh.exe') -Credential $credential -LoadUserProfile -WorkingDirectory $staging.FullName -WindowStyle Hidden -ArgumentList $arguments -PassThru -Wait
     if ($child.ExitCode -ge 1000 -and $child.ExitCode -lt 1200) {
         Write-Output "::error file=desktop/test/standard-user.ps1,line=$($child.ExitCode - 1000)::Standard-user verification failed at line $($child.ExitCode - 1000)"
