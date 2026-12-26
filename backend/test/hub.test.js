@@ -27,7 +27,28 @@ test('a duplicate start reports the live Synvora URL and exits successfully', as
   await once(hub.server, 'listening');
   const { stdout } = await startOn(hub.server);
   assert.ok(stdout.includes('already running at http://127.0.0.1:' + hub.server.address().port));
+  assert.ok(stdout.includes('version ' + require('../package.json').version));
   assert.ok(hub.server.listening);
+});
+
+test('a different or unidentified Synvora version cannot masquerade as the new build', async t => {
+  let version = '1.0.0-rc.2';
+  const server = http.createServer((req, res) => res.end(JSON.stringify({ ok: true, service: 'synvora-workspace', version })));
+  t.after(() => server.close());
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  for (const value of ['1.0.0-rc.2', undefined, 'unsafe\ntext']) {
+    version = value;
+    await assert.rejects(startOn(server), error => {
+      assert.equal(error.code, 1);
+      assert.ok(error.stderr.includes('version ' + (value === '1.0.0-rc.2' ? value : 'unknown')));
+      assert.ok(error.stderr.includes('This checkout is ' + require('../package.json').version));
+      assert.match(error.stderr, /Ctrl\+C/);
+      assert.doesNotMatch(error.stderr, /unsafe/);
+      return true;
+    });
+    assert.ok(server.listening);
+  }
 });
 
 test('an unrelated healthy server gets a port hint and stays running', async t => {

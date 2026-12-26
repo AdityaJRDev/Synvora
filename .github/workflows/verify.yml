@@ -17,16 +17,16 @@ jobs:
           node-version: 22
       - run: npm run desktop:setup
       - run: npm run desktop:dist
-      - name: Verify current build as a temporary non-admin user
+      - name: Verify current setup wizard as a temporary non-admin user
         shell: pwsh
         env:
           SYNVORA_RUNNER_TYPE: ${{ runner.environment }}
-        run: ./desktop/test/standard-user.ps1
+        run: ./desktop/test/standard-user.ps1 -UseWizard
 
   windows-desktop:
     if: github.event.repository.private == false
     runs-on: windows-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
         with:

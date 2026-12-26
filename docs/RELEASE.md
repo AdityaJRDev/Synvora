@@ -19,6 +19,14 @@ Use this checklist for every public source release. An item stays open until its
 - [ ] Check project name, screenshots and examples for accidental personal or proprietary material. Use synthetic identities. Provide setup, uninstall, upgrade, backup, restore, rollback, issue reporting and private security reporting instructions.
 - [ ] Build from the reviewed revision in an empty directory using locked dependencies. Keep distribution artifacts separate from private workspaces. Inspect the archive file list, record a checksum and test the actual extracted archive.
 
+### Prepare local release files
+
+From the clean, reviewed Git checkout, run `npm run release:source`. It checks common private paths in the committed tree and writes a versioned ZIP and SHA-256 file in `release/`. Review the contents separately for secrets and permissions. Extract the ZIP into a fresh folder and run the [Windows build and tests](DESKTOP.md#build-and-test-on-windows) there. Include all three upgrade tests.
+
+Copy the tested installer back to the original checkout's `release/` folder and run `npm run release:check` there. It compares the ZIP against a new archive from HEAD and checks the source checksum. It records the installer's SHA-256 on the first run and compares it on later runs. Repeat on the same machine with the same Git settings. A conflict stops preparation. Preserve earlier artifacts separately before rebuilding. A digest alone cannot verify the publisher or prove that an installer was compiled from a specific commit.
+
+After a reviewed release is published, run **Verify published Windows installer** manually in Actions on the release tag. Provide the independently verified local installer SHA-256, without the filename. Both download jobs compare the hosted installer and checksum file against that input. Keep this separate from the regular CI rebuild results.
+
 ## 3. Establish release evidence
 
 Use the browser checks below and the [Windows packaging and payload checks](DESKTOP.md#build-and-test-on-windows). Follow the [remaining field tests](STABLE-READINESS.md#remaining-release-gates) with a private copy of the [trial sheet](FIELD-TRIALS.md).

@@ -10,6 +10,7 @@ const { sqliteStore, mongoStore } = require('./config/db');
 const { registerWorkspace } = require('./workspace');
 const { importProject, ProjectError, checkCode } = require('./project');
 const { installPreview } = require('./preview');
+const { version } = require('./package.json');
 
 const newId = () => randomBytes(12).toString('hex');
 const starter = [
@@ -80,7 +81,7 @@ function createHub({ db, port = 5000, origin, useDocker = false, model, desktopK
     req.session = auth.get(req);
     next();
   });
-  app.get('/api/health', (_, res) => res.json({ ok: true, service: 'synvora-workspace', version: require('./package.json').version }));
+  app.get('/api/health', (_, res) => res.json({ ok: true, service: 'synvora-workspace', version }));
   if (desktopKey) {
     // Reserved identifier cannot be used via email login or invitation.
     app.post('/api/personal', async (req, res) => {
@@ -184,16 +185,18 @@ function createHub({ db, port = 5000, origin, useDocker = false, model, desktopK
   };
 }
 
-async function isSynvora(url) {
+async function runningVersion(url) {
   const options = { signal: AbortSignal.timeout(2000), redirect: 'error' };
   try {
     const response = await fetch(url + '/api/health', options);
-    if (!response.ok) return false;
+    if (!response.ok) return null;
     const health = await response.json();
-    if (health?.ok !== true) return false;
-    return health.service === 'synvora-workspace';
+    if (health?.ok !== true || health.service !== 'synvora-workspace') return null;
+    // Never print arbitrary text supplied by an unrelated service on this port.
+    return typeof health.version === 'string' && /^\d+\.\d+\.\d+(-[\w.-]+)?$/.test(health.version) &&
+      health.version.length <= 64 ? health.version : 'unknown';
   } catch {
-    return false;
+    return null;
   }
 }
 
@@ -221,16 +224,21 @@ async function main() {
   } catch (err) {
     await hub.close();
     if (err.code !== 'EADDRINUSE') throw err;
-    if (await isSynvora(url)) {
-      console.log('Synvora is already running at ' + url);
+    const running = await runningVersion(url);
+    if (running === version) {
+      console.log('Synvora is already running at ' + url + ' (version ' + version + ')');
       console.log('Open that URL. To apply backend changes, restart the original server.');
       return;
+    }
+    if (running) {
+      throw new Error('Synvora is running at ' + url + ' (version ' + running + '). This checkout is ' +
+        version + '. Save your work, stop the original server with Ctrl+C, then run npm start again.');
     }
     const alternative = Number(PORT) === 5100 ? 5101 : 5100;
     throw new Error('Port ' + PORT + ' is busy and Synvora could not be verified. ' +
       'To use another port in PowerShell, run $env:PORT="' + alternative + '"; npm start');
   }
-  console.log('Synvora http://127.0.0.1:' + hub.server.address().port, SYNVORA_DB, SYNVORA_RUNNER);
+  console.log('Synvora http://127.0.0.1:' + hub.server.address().port, 'version', version, SYNVORA_DB, SYNVORA_RUNNER);
   for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => hub.close());
 }
 

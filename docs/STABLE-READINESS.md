@@ -1,6 +1,6 @@
 # Synvora 1.0 stable readiness
 
-**RC2 remains a pre-release.** Follow the [RC2 guide](RC2.md) and record the [remaining trials](#remaining-release-gates) on a private [field sheet](FIELD-TRIALS.md). Review all four jobs for the exact candidate commit. Both Windows jobs now build that revision. One exercises installation as a standard user and the other tests upgrades from the published beta and RC1. Each runner builds its own installer. Verify the actual distribution files separately.
+**1.0.0 is under validation.** The published RC2 remains a pre-release. Follow the [upgrade guide](V1.md) and record the [remaining trials](#remaining-release-gates) on a private [field sheet](FIELD-TRIALS.md). Review all four jobs for the exact candidate commit. Both Windows jobs now build that revision. One exercises installation as a standard user and the other tests upgrades from the published beta, RC1 and RC2. Each runner builds its own installer. Verify the actual distribution files separately.
 
 ## RC2 field validation on one PC
 
@@ -13,7 +13,7 @@ The [published RC2 installer](https://github.com/AdityaJRDev/Synvora/releases/ta
 | First website | The packaged app completed keyboard editing and export with forced colors, reduced motion, 125% zoom and fourfold CPU throttling. The accessibility tree exposed names and roles for the walkthrough, Help, search and editor. The extracted ZIP opened directly in offline Chrome at 390 px with working filters. Relaunching the app retained the edit. This checks software behavior only. |
 | Disconnected browser | In a temporary Linux namespace with only loopback, 23 of the 24 original cases passed. The manual preview test timed out before changing the setting. The dashboard could miss F1 on first paint. An immediate F1 trial reproduced this on 9 of 24 loads at fourfold CPU throttling. Registering the shortcut before paint passed all 24 attempts in the same trial. The published RC2 binary predates this correction. |
 
-The [published installer workflow](../.github/workflows/published.yml) runs on the field-validation branch and supports manual dispatch. It requires a public repository, GitHub-hosted Windows and the pinned version and hash in [published.ps1](../desktop/test/published.ps1). When testing a later published release, review both pins together. The normal [verification workflow](../.github/workflows/verify.yml) builds from the checkout. Preserve these two separate results. Repeat the [remaining trials](#remaining-release-gates) against the exact proposed Stable files.
+The [published installer workflow](../.github/workflows/published.yml) now runs manually after publication. Select the reviewed release tag and supply the SHA-256 of the independently tested local installer. The [download check](../desktop/test/published.ps1) requires the version in that checkout and verifies both the downloaded checksum and installer before extraction. The normal [verification workflow](../.github/workflows/verify.yml) builds from the checkout. Preserve these two separate results. Repeat the [remaining trials](#remaining-release-gates) against the exact proposed Stable files.
 
 ## RC1 evidence
 
@@ -58,7 +58,7 @@ Windows reported `NotSigned` for the checksum-matched public RC1 installer. The 
 
 ## Repeat locally
 
-Use the [desktop instructions](DESKTOP.md#build-and-test-on-windows) for setup and the two-installer test. Run `npm test` followed by `npm run e2e` for the normal checks. The browser tests request free loopback ports and run with isolated in-memory databases.
+Use the [desktop instructions](DESKTOP.md#build-and-test-on-windows) for setup and the installer upgrade tests. Run `npm test` followed by `npm run e2e` for the normal checks. The browser tests request free loopback ports and run with isolated in-memory databases.
 
 The optional PowerShell test below needs an existing WSL2 distribution with mirrored localhost connectivity, access to this checkout, Node 22.13 or later on Linux, and Chrome on Windows. Build first. Substitute the distribution name reported by `wsl.exe --list --quiet`. If Node is installed through a Linux version manager, set `SYNVORA_WSL_NODE` to the full Linux executable path for this shell.
 

@@ -1,8 +1,11 @@
 name: Verify published Windows installer
 on:
   workflow_dispatch:
-  push:
-    branches: [codex/rc2-field-validation]
+    inputs:
+      installer_sha256:
+        description: SHA-256 from the independently verified local release build
+        required: true
+        type: string
 permissions:
   contents: read
 
@@ -23,6 +26,7 @@ jobs:
         shell: pwsh
         env:
           SYNVORA_RUNNER_TYPE: ${{ runner.environment }}
+          SYNVORA_EXPECTED_SHA256: ${{ inputs.installer_sha256 }}
         run: ./desktop/test/published.ps1
       - name: Run setup wizard and shortcuts under a temporary standard account
         if: matrix.trial == 'standard-user'

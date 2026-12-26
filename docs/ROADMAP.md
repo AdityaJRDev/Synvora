@@ -87,7 +87,7 @@ The numbers below are proposed milestones. They replace the original feature ord
 | Student pilot | First-time teams finish and submit the demo unaided. Use the [pilot checklist](FIRST-SITE.md#pilot-checklist) to verify accessibility, local help and low-resource behavior | 1–2 |
 | 1.0 RC1 | Deferred editor loading, local request checks, sync retry and Windows installation verification | [Candidate](RC1.md) |
 | 1.0 RC2 | Help keyboard fix, upgrades from the beta and RC1, non-admin installation, team and recovery checks | [Candidate](RC2.md) |
-| 1.0 stable | Independent install, upgrade, recovery and permission checks pass. Publish reviewed Windows and source artifacts with documentation and support routes | 2–3 |
+| 1.0 stable | Finish independent installation, networking and accessibility trials. Verify the final Windows and source artifacts before publication | [In validation](V1.md) |
 
 **Planning estimate** — 16–26 person-weeks of focused work for the Windows and browser path, assuming one developer, reuse of the current stack and access to test machines. This is an estimate to recalibrate after the first two prototypes. Part-time work, signing approval, device access, user feedback and external review can extend elapsed time. Do not attach a shipping date before those results. A useful solo website builder arrives at 0.4. The first useful cross-device team beta is 0.5.
 

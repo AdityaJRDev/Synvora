@@ -5,6 +5,23 @@ const path = require('node:path');
 const os = require('node:os');
 const { record, required, verify } = require('../installation.cjs');
 const { version } = require('../../package.json');
+const { reviewFiles, saveOrMatch } = require('../../scripts/release.cjs');
+
+test('release preparation rejects private paths and preserves existing artifacts', async t => {
+  reviewFiles(['backend/.env.example', 'backend/config/db.js', 'LICENSE']);
+  for (const file of ['.env', 'frontend/.env.local', 'backend/data/users', 'backend/sample.sqlite-wal',
+    'draft.DB', 'private.key', 'desktop/.test-data/export.zip', 'frontend/node_modules/pkg/index.js']) {
+    assert.throws(() => reviewFiles([file]), /excluded release path/);
+  }
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'synvora-artifact-'));
+  t.after(() => fs.rm(dir, { recursive: true, force: true }));
+  const file = path.join(dir, 'test.sha256');
+  const bytes = Buffer.from('reviewed');
+  saveOrMatch(file, bytes, true);
+  saveOrMatch(file, bytes, false);
+  assert.throws(() => saveOrMatch(file, Buffer.from('changed'), true), /Conflicting artifact/);
+  assert.deepEqual(await fs.readFile(file), bytes);
+});
 
 test('desktop, hub and browser manifests and locks agree on the release version', () => {
   for (const dir of ['.', 'backend', 'frontend']) {

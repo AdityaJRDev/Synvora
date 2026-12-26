@@ -40,6 +40,7 @@ The runner uses a non-root user, read-only root filesystem, disabled networking,
 
 ## Troubleshooting
 
+- After an upgrade, open **Help and settings** with F1. If the app and local service versions differ, save or export pending work, close the old service in its terminal with Ctrl+C and run `npm run dev` from the updated checkout. Reload the browser. A second start reports a mismatched or unknown version without stopping the original service.
 - If another app uses port 5000, run `$env:PORT="5100"; npm start` in PowerShell after building and open http://127.0.0.1:5100. The separate Vite development proxy assumes port 5000.
 - If you see a blank or missing page, run `npm run build` in the repository root.
 - If you see Access denied, sign in again and confirm workspace membership. Use the same hostname across windows. Cookies are specific to the host.

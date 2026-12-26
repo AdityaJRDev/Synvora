@@ -128,6 +128,13 @@ function Dashboard({ user, onOpen, logout, settings, notice }) {
     api('workspaces').then(data => { setRooms(data); setError('') }).catch(e => setError(e.message))
   }
   useEffect(load, [])
+  const names = new Set(rooms?.map(room => room.name))
+  function starterName(base) {
+    if (!names.has(base)) return base
+    let number = 2
+    while (names.has(base + ' (' + number + ')')) number++
+    return base + ' (' + number + ')'
+  }
   function walkthrough() {
     return create({ ...campus, name: 'My first website' }, true)
   }
@@ -170,17 +177,21 @@ function Dashboard({ user, onOpen, logout, settings, notice }) {
         <DashboardDrafts account={user.id} open={onOpen}/>
         <button onClick={() => setJoining(true)}><MessageSquare/> Join team</button></div>
       {joining && <JoinTeam close={() => setJoining(false)} open={onOpen}/>}
-      <p>Start with a script, explore a sample website or import a project copy.</p>
+      <p>{rooms?.length ? 'Reopen saved projects under All workspaces. Each starter below creates a new copy.'
+        : 'Start with a script, explore a sample website or import a project copy.'}</p>
       <form className="create" onSubmit={e => { e.preventDefault(); create({ name }) }}>
         <input aria-label="Workspace name" placeholder="Workspace name" maxLength="60" required value={name} onChange={e => setName(e.target.value)} />
         <button className="primary" disabled={busy || !name.trim()}><Plus/> Create workspace</button>
       </form>
-      <div className="starters">
+      <div className="starters" role="group" aria-label="Start a new workspace">
         <input hidden type="file" accept=".js" ref={picker} onChange={importScript} aria-label="Import JavaScript file"/>
         <input hidden type="file" accept=".synvora.json,.nexus.json" ref={projectPicker} onChange={e => importScript(e, true)} aria-label="Import Synvora project"/>
         <button disabled={busy} onClick={() => projectPicker.current.click()}><FolderOpen/> Import project</button>
         <button disabled={busy} onClick={() => picker.current.click()}><FileUp/> Import .js</button>
-        {templates.map(t => <button key={t.name} disabled={busy} onClick={() => create(t)}>{t.icon}{t.name}</button>)}
+        {templates.map(t => <button key={t.name} disabled={busy || !rooms}
+          onClick={() => create({ ...t, name: starterName(t.name) })}>
+          {t.icon}{names.has(t.name) ? 'New copy · ' + t.name : t.name}
+        </button>)}
       </div>
       {error && <p role="alert">{error}</p>}
       <div className="row"><h3>{rooms?.length === 0 ? 'No workspaces yet' : 'All workspaces' + (rooms ? ' · ' + rooms.length : '')}</h3><button onClick={load} title="Refresh workspaces"><RefreshCw/></button></div>
@@ -190,7 +201,7 @@ function Dashboard({ user, onOpen, logout, settings, notice }) {
           <p>Rename an event, see it on the page and export your own copy.</p></div>
         <button className="primary" disabled={busy} onClick={walkthrough}>Start walkthrough <ArrowRight/></button>
       </section>}
-      <div className="rooms">{rooms?.map(w => <button key={w._id} className="room" onClick={() => onOpen(w)}>
+      <div className="rooms" role="group" aria-label="Saved workspaces">{rooms?.map(w => <button key={w._id} className="room" onClick={() => onOpen(w)}>
         <Box/><strong>{w.name}</strong><span>{w.tenantId === user.id ? 'Owner' : 'Member'}</span><ArrowUpRight/>
       </button>)}</div>
     </main>

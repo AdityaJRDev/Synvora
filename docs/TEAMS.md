@@ -1,4 +1,4 @@
-# Synvora 1.0 RC2 · Pair two computers for ₹0
+# Synvora 1.0.0 · Pair two computers for ₹0
 
 Use the same build on both computers. Each person opens their own Synvora installation. Windows users can choose **Continue on this device**. Browser users [run Synvora locally](../README.md#run-the-browser-version-for-0) on their own computer and open their own loopback URL. You do not need to share a login, database, desktop credentials or the web server address.
 
@@ -52,7 +52,7 @@ If the host sleeps long enough for the owner's connection to expire, sharing end
 
 ## Team website demos
 
-Try this exercise in **Campus events** with one teammate. Use version 1.0 RC2 on each device. This works with two local windows or an approved private team session. It uses the existing connection and requires no streaming service or paid account.
+Try this exercise in **Campus events** with one teammate. Use version 1.0.0 on each device. This works with two local windows or an approved private team session. It uses the existing connection and requires no streaming service or paid account.
 
 1. Finish co-editing, wait for **Synced** and save the files you want to show. Review all pages, scripts and styles. A demo runs saved project code on each participating computer.
 2. As an editor or owner, open **Preview**. If **Load changes** appears, inspect the changes first. Choose **Present → Present saved site**. If your preview includes a private draft, it switches to the saved version and keeps the draft in the editor.
@@ -66,7 +66,7 @@ One presenter can lead at a time. Any project save, including a co-edit batch, f
 
 ## Co-editing and recovery
 
-Use 1.0 RC2 on both computers for team demos, checkpoints and draft recovery. Invitations from 0.5 are incompatible. Upgrade both installations, then start a fresh private session. The same feature works with local accounts and desktop windows. No third-party collaboration service is required.
+Use 1.0.0 on both computers for team demos, checkpoints and draft recovery. Invitations from 0.5 are incompatible. Upgrade both installations, then start a fresh private session. The same feature works with local accounts and desktop windows. No third-party collaboration service is required.
 
 1. Give your teammate **Editor** access. Open the same file and save or copy any outstanding private drafts. Each writer selects **Co-edit** in the editor footer. This starts automatic saving to the host and shares your cursor on that file.
 2. Type on the same line. Names and colored cursors identify other writers. Synvora merges concurrent insertions and deletions. Check the combined code before running it. A successful merge can still contain a programming mistake.

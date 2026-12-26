@@ -28,9 +28,10 @@ async function testPayload() {
     const args = [path.join(__dirname, 'smoke.cjs'), unpack(setup, folder)];
     const flags = process.argv.slice(2);
     if (flags.length) {
-      assert.ok(flags.length === 1 && ['--upgrade', '--from-rc1'].includes(flags[0]),
-        'Choose one upgrade path using --upgrade or --from-rc1');
-      const from = flags[0] === '--upgrade' ? '0.9.0-beta.1' : '1.0.0-rc.1';
+      const paths = { '--upgrade': '0.9.0-beta.1', '--from-rc1': '1.0.0-rc.1', '--from-rc2': '1.0.0-rc.2' };
+      assert.ok(flags.length === 1 && Object.hasOwn(paths, flags[0]),
+        'Choose one upgrade path using --upgrade, --from-rc1 or --from-rc2');
+      const from = paths[flags[0]];
       const previous = path.join(root, 'release', 'Synvora-Setup-' + from + '-x64.exe');
       assert.equal(digest(previous), require('./baselines.json')[from], 'Expected the published v' + from + ' installer');
       args.push(unpack(previous, path.join(temp, 'Previous Synvora')), from);

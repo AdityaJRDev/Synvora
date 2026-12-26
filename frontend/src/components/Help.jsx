@@ -1,5 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { CircleHelp, Search, X } from 'lucide-react'
+import { version } from '../../package.json'
+import { api } from '../store/api'
 import './Help.css'
 
 const topics = [
@@ -14,6 +16,26 @@ const topics = [
   ['Export and submit your work', 'Save each file first. Select Export site from an HTML tab. Choose Source files for a ZIP, or Synvora copy for a file you can import later. Check the contents for secrets before sharing.'],
   ['Troubleshoot a slow preview', 'Turn on Manual refresh below to avoid reloading after each pause in typing. Use Reload preview to run your latest changes. Stop preview removes the running page. Close the preview to see chat.'],
 ]
+
+function BuildInfo() {
+  const [service, setService] = useState(null)
+  useEffect(() => {
+    let active = true
+    api('health').then(data => {
+      if (active) setService(data?.ok && data.service === 'synvora-workspace' &&
+        typeof data.version === 'string' && /^\d+\.\d+\.\d+(-[\w.-]+)?$/.test(data.version) &&
+        data.version.length <= 64 ? data.version : '')
+    }).catch(() => { if (active) setService('') })
+    return () => { active = false }
+  }, [])
+  return <div className="helpFoot">
+    <span>Synvora {version} · {window.synvoraDesktop ? 'Desktop' : 'Browser'} · Offline help</span>
+    {service === version && <span> · Local service {service}</span>}
+    {service === '' && <p role="status">Local service version unavailable. Reopen Help to check again.</p>}
+    {service && service !== version && <p role="alert">Local service {service} differs from this app.
+      Save your work, restart Synvora and reload before sharing.</p>}
+  </div>
+}
 
 export default function Help({ preferences, setPreferences, action, label, disabled }) {
   const [open, setOpen] = useState(false)
@@ -81,7 +103,7 @@ export default function Help({ preferences, setPreferences, action, label, disab
         </details>)}
         {!results.length && <p role="status">No matches. Try “preview”, “team” or “save”.</p>}
       </div>
-      <p className="helpFoot">Offline help · Press F1 to reopen</p>
+      <BuildInfo/>
     </dialog>}
   </>
 }

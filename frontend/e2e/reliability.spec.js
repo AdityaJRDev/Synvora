@@ -2,6 +2,7 @@ import { once } from 'node:events'
 import { expect, test } from '@playwright/test'
 import server from '../../backend/server.js'
 import storage from '../../backend/config/db.js'
+import manifest from '../package.json' with { type: 'json' }
 
 const button = (page, name) => page.getByRole('button', { name, exact: true })
 async function register(page, name, url = '/') {
@@ -12,6 +13,46 @@ async function register(page, name, url = '/') {
   await expect(button(page, 'Blank script')).toBeVisible()
   return response
 }
+
+test('Help identifies the running build and warns about a stale or unavailable service', async ({ page }) => {
+  await register(page, 'build-check')
+  const dialog = page.getByRole('dialog', { name: 'Help and settings' })
+  await button(page, 'Help and settings').click()
+  await expect(dialog).toContainText('Synvora ' + manifest.version + ' · Browser')
+  await expect(dialog).toContainText('Local service ' + manifest.version)
+  await page.keyboard.press('Escape')
+  await page.route('**/api/health', route => route.fulfill({
+    json: { ok: true, service: 'synvora-workspace', version: '1.0.0-rc.2' },
+  }))
+  await page.keyboard.press('F1')
+  await expect(dialog.getByRole('alert')).toContainText('Local service 1.0.0-rc.2 differs')
+  await page.keyboard.press('Escape')
+  await page.route('**/api/health', route => route.abort())
+  await page.keyboard.press('F1')
+  await expect(dialog.getByRole('status')).toContainText('version unavailable')
+  await expect(dialog.getByRole('alert')).toHaveCount(0)
+  await expect(dialog.getByLabel('Search help')).toBeFocused()
+})
+
+test('reopening a named example keeps the original distinct from new copies', async ({ page }) => {
+  await register(page, 'starter-copy')
+  await button(page, 'Blank script').click()
+  await page.locator('.cm-content').focus()
+  await page.keyboard.insertText('const saved = 42')
+  await button(page, 'Save').click()
+  await expect(page.getByText('Saved', { exact: true })).toBeVisible()
+  await page.getByTitle('All workspaces').click()
+  for (const n of [2, 3]) {
+    await button(page, 'New copy · Blank script').click()
+    await expect(page.locator('header')).toContainText('Blank script (' + n + ')')
+    await expect(page.locator('.cm-content')).toHaveText('')
+    await page.getByTitle('All workspaces').click()
+  }
+  const saved = page.getByRole('group', { name: 'Saved workspaces' })
+  await expect(saved.getByRole('button')).toHaveCount(3)
+  await saved.getByText('Blank script', { exact: true }).click()
+  await expect(page.locator('.cm-content')).toHaveText('const saved = 42')
+})
 
 test('dashboard defers editor downloads and revalidates the application shell', async ({ page }) => {
   const assets = []

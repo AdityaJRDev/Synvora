@@ -101,6 +101,9 @@ async function run() {
   await expect(page.getByLabel('Search help')).toBeFocused();
   await expect(page.getByLabel('Search help')).toBeInViewport();
   await expect(page.getByRole('dialog')).toHaveAccessibleName('Help and settings');
+  if (!previous) {
+    await expect(page.getByRole('dialog')).toContainText('Synvora ' + require('../../package.json').version + ' · Desktop');
+  }
   await expect(page.getByRole('dialog').evaluate(el => el.scrollWidth <= el.clientWidth)).resolves.toBe(true);
   await page.keyboard.press('Escape');
   await expect(page.getByLabel('Search help')).toBeHidden();

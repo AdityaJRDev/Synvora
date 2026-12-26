@@ -1,6 +1,6 @@
 {
   "name": "synvora-workspace",
-  "version": "1.0.0-rc.2",
+  "version": "1.0.0",
   "productName": "Synvora",
   "description": "A new space to build together.",
   "author": "Synvora contributors",
@@ -22,7 +22,9 @@
     "desktop:dist": "npm run build && electron-builder --config desktop/builder.yml --win nsis --x64 --publish never",
     "desktop:test": "node desktop/test/smoke.cjs",
     "desktop:test:payload": "node desktop/test/payload.cjs",
-    "e2e": "npm run e2e --prefix frontend"
+    "e2e": "npm run e2e --prefix frontend",
+    "release:source": "node scripts/release.cjs source",
+    "release:check": "node scripts/release.cjs check"
   },
   "overrides": {
     "tar": "^8.0.2",

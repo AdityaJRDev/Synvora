@@ -4,8 +4,9 @@ if ($env:GITHUB_ACTIONS -ne 'true' -or $env:SYNVORA_RUNNER_TYPE -ne 'github-host
     throw 'This test requires a disposable GitHub-hosted Windows runner.'
 }
 $version = (Get-Content -Raw package.json | ConvertFrom-Json).version
-if ($version -ne '1.0.0-rc.2') { throw 'Review the published version and SHA-256 before testing a new release' }
-$expected = 'b3769e189823658627f7436799b1434c4e88c55b6fde6ad3f92c6e9d1d5517df'
+if ($version -notmatch '\A\d+\.\d+\.\d+(-[\w.-]+)?\z') { throw 'Invalid package version' }
+$expected = $env:SYNVORA_EXPECTED_SHA256
+if ($expected -notmatch '\A[0-9a-f]{64}\z') { throw 'Provide the SHA-256 from the reviewed local installer' }
 $file = "Synvora-Setup-$version-x64.exe"
 $url = "https://github.com/AdityaJRDev/Synvora/releases/download/v$version/$file"
 $out = New-Item -ItemType Directory -Path 'release'

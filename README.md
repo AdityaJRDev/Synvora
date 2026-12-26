@@ -4,9 +4,9 @@
 
 A workspace for students and small teams. Edit a website across multiple files, run standalone JavaScript and collaborate with trusted teammates across computers.
 
-**1.0.0-rc.2 · Windows and browser release candidate · ISC**
+**1.0.0 · Windows and browser validation build · ISC**
 
-RC2 fixes keyboard focus after searching Help. It also expands testing for Windows upgrades, simultaneous editing, interrupted connections and draft recovery. See the [RC2 upgrade guide and release notes](docs/RC2.md) and [remaining field trials](docs/STABLE-READINESS.md#remaining-release-gates).
+This build is being tested for v1.0 Stable. It fixes the first F1 keypress on slower computers, identifies mismatched app and service versions and gives repeated starters separate names. See the [upgrade guide](docs/V1.md) and [remaining field trials](docs/STABLE-READINESS.md#remaining-release-gates).
 
 **Before upgrading**, save your work, select **Libraries → Save backup** on desktop and close the previous version. Use matching versions on both devices. The Windows installer is unsigned.
 
@@ -47,7 +47,7 @@ Read the [₹0 network setup, permissions and troubleshooting guide](docs/TEAMS.
 
 ![Two editors making changes on the same line with a named cursor](docs/coedit.png)
 
-Choose **Editor** when inviting a coding partner. Use Synvora 1.0 RC2 on both computers. Save private drafts first. In **Co-edit**, colored cursors show where teammates are typing. Undo and redo apply to your changes. A brief network interruption can be reconciled while the window stays open. If sync cannot resume, use **Keep as draft** and export the file before leaving. See [co-editing and recovery](docs/TEAMS.md#co-editing-and-recovery).
+Choose **Editor** when inviting a coding partner. Use Synvora 1.0.0 on both computers. Save private drafts first. In **Co-edit**, colored cursors show where teammates are typing. Undo and redo apply to your changes. A brief network interruption can be reconciled while the window stays open. If sync cannot resume, use **Keep as draft** and export the file before leaving. See [co-editing and recovery](docs/TEAMS.md#co-editing-and-recovery).
 
 ## Try a website
 
@@ -76,7 +76,7 @@ npm run dev
 
 Open [Synvora on this machine](http://127.0.0.1:5000). Keep the terminal open. After the first build, `npm start` serves the existing build. Use Ctrl+C to stop. Node 22 may print an experimental SQLite warning.
 
-If Synvora is already running, a second start prints the existing URL and exits. Restart the original process to load backend or configuration changes. If another app owns the port, see [port troubleshooting](docs/LOCAL.md#troubleshooting).
+If the same version is running, a second start prints its URL and version. If the version differs, save your work and restart the original service. Press **F1** to compare the app with the local service. See [port troubleshooting](docs/LOCAL.md#troubleshooting).
 
 ## Try it in two minutes
 
