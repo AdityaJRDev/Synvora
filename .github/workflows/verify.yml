@@ -16,7 +16,13 @@ jobs:
         with:
           node-version: 22
       - run: npm run desktop:setup
+      # Use the hosted image's 7-Zip instead of downloading another archiver.
+      # Keep the full NSIS payload, with faster compression for disposable CI builds.
       - run: npm run desktop:dist
+        timeout-minutes: 8
+        env: &windows-packaging
+          ELECTRON_BUILDER_7ZIP_PATH: 'C:\Program Files\7-Zip\7z.exe'
+          ELECTRON_BUILDER_COMPRESSION_LEVEL: '3'
       - name: Verify current setup wizard as a temporary non-admin user
         shell: pwsh
         env:
@@ -36,6 +42,8 @@ jobs:
           node-version: 22
       - run: npm run desktop:setup
       - run: npm run desktop:dist
+        timeout-minutes: 8
+        env: *windows-packaging
       - run: npm run desktop:test:payload
       - name: Test Windows setup, shortcuts, upgrade, uninstall and reinstall
         shell: pwsh

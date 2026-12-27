@@ -233,10 +233,17 @@ test('Internet invite uses the chosen relay, recovers after relay loss and stops
     await expect(button(page, 'Stop')).toHaveCount(0)
     await button(guest, 'Stop').click()
     await expect(page.getByLabel('Console output')).toContainText('Python execution stopped.')
-    await guest.locator('.cm-content').focus()
+    // The host broadcasts output before the guest receives its execute acknowledgement.
+    // Until then the guest editor is read-only and a second run can replay v1.
+    await expect(button(guest, 'Run')).toBeEnabled()
+    const editor = guest.getByLabel('Code editor for relay.py')
+    await editor.focus()
     await guest.keyboard.press('Control+a')
     await guest.keyboard.insertText('from math import factorial\nprint("Relay result", factorial(5))\nopen("shared.txt", "w").write("Hello from the relay")')
+    await expect(editor).toContainText('factorial(5)')
+    await expect(button(guest, 'Save')).toBeEnabled()
     await button(guest, 'Run').click()
+    await expect(page.getByLabel('Console output')).toContainText('run relay.py · v2')
     await expect(page.getByLabel('Console output')).toContainText('Relay result 120')
     await button(page, 'Review files (1)').click()
     await expect(page.getByLabel('Generated file contents')).toHaveText('Hello from the relay')
