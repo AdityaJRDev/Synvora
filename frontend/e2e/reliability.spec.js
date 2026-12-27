@@ -63,7 +63,7 @@ test('dashboard defers editor downloads and revalidates the application shell', 
   expect(response.headers()['cache-control']).toContain('no-cache')
   expect(assets.length).toBeGreaterThan(0)
   const initial = assets.map(item => item.url())
-  expect(initial.some(url => /\/(Canvas|editor|parser)-/.test(url))).toBe(false)
+  expect(initial.some(url => /\/(Canvas|editor|parser|modes)-/.test(url))).toBe(false)
   let bytes = 0
   for (const asset of assets) {
     expect(asset.headers()['cache-control']).toContain('immutable')

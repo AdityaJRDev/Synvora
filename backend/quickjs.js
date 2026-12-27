@@ -3,6 +3,17 @@ const { parentPort, workerData } = require('node:worker_threads');
 const { getQuickJS, shouldInterruptAfterDeadline } = require('quickjs-emscripten');
 
 async function execute() {
+  let source = workerData.source;
+  if (workerData.typescript) {
+    // Strip annotations in the same time-bounded worker. Only QuickJS evaluates user code.
+    try {
+      source = require('node:module').stripTypeScriptTypes(source, { mode: 'strip' });
+    } catch (error) {
+      const detail = error.message.replace(/\x1b\[[0-9;]*m/g, '').slice(0, 2000);
+      parentPort.postMessage({ ok: false, output: 'TypeScript syntax error. Use erasable types only.\n' + detail });
+      return;
+    }
+  }
   const engine = await getQuickJS();
   const vm = engine.newContext();
   vm.runtime.setMemoryLimit(16 * 1024 * 1024);
@@ -21,7 +32,7 @@ async function execute() {
     'globalThis.console = {log:write, info:write, warn:write, error:write};'
   ].join('\n'));
   vm.unwrapResult(setup).dispose();
-  const result = vm.evalCode(workerData.source, 'main.js', { type: 'global', compileOnly: workerData.check });
+  const result = vm.evalCode(source, workerData.typescript ? 'main.ts' : 'main.js', { type: 'global', compileOnly: workerData.check });
   const handle = result.error || result.value;
   if (result.error || (workerData.echo && vm.typeof(handle) !== 'undefined')) {
     output += vm.getString(handle).slice(0, 16000) + '\n';

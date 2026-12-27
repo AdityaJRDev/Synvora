@@ -7,7 +7,7 @@ const required = [
   'desktop/service.cjs', 'backend/package.json', 'backend/config/db.js', 'backend/server.js',
   'backend/auth.js', 'backend/workspace.js', 'backend/history.js', 'backend/coedit.js',
   'backend/preview.js', 'backend/preview-runtime.js', 'backend/quickjs.js', 'backend/runner.js',
-  'backend/presentation.js', 'backend/project.js', 'backend/team.js', 'backend/relay.js', 'frontend/dist/index.html',
+  'backend/presentation.js', 'backend/project.js', 'backend/languages.json', 'backend/team.js', 'backend/relay.js', 'frontend/dist/index.html',
 ];
 
 async function digest(root, file) {

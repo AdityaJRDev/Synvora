@@ -117,7 +117,7 @@ test('start with an example, export code and import a copy without running it', 
   expect(script.suggestedFilename()).toBe('main.js')
   const original = await page.locator('.cm-content').innerText()
   await page.getByTitle('All workspaces').click()
-  await page.getByLabel('Import JavaScript file').setInputFiles({
+  await page.getByLabel('Import source file').setInputFiles({
     name: 'copy.js', mimeType: 'text/javascript', buffer: await readFile(await script.path()),
   })
   await expect(page.locator('.cm-content')).toHaveText(original, { useInnerText: true })

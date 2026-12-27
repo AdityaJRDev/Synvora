@@ -30,9 +30,9 @@ async function testPayload() {
     const flags = process.argv.slice(2);
     if (flags.length) {
       const paths = { '--upgrade': '0.9.0-beta.1', '--from-rc1': '1.0.0-rc.1', '--from-rc2': '1.0.0-rc.2',
-        '--from-v11': '1.1.0-beta.1' };
+        '--from-v11': '1.1.0-beta.1', '--from-v12': '1.2.0-beta.1' };
       assert.ok(flags.length === 1 && Object.hasOwn(paths, flags[0]),
-        'Choose one upgrade path using --upgrade, --from-rc1, --from-rc2 or --from-v11');
+        'Choose one upgrade path using --upgrade, --from-rc1, --from-rc2, --from-v11 or --from-v12');
       const from = paths[flags[0]];
       const name = 'Synvora-Setup-' + from + '-x64.exe';
       const previous = [path.join(root, 'release', name), path.join(root, 'release', 'v' + from, name)].find(fs.existsSync);

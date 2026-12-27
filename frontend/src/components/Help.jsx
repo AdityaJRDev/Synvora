@@ -6,7 +6,8 @@ import './Help.css'
 
 const topics = [
   ['Build your first website', 'On the dashboard, choose Start walkthrough. You get a separate Campus events project to edit, preview and export. Reopen the project and choose Show walkthrough in Help to continue.'],
-  ['Save and run JavaScript', 'Ctrl+S saves the current file. Ctrl+Enter saves and runs a standalone .js file in the console. Use Preview for sites that need browser features like document or window.'],
+  ['Start by language', 'Choose a sample or blank file on the dashboard, or import a source file. All supported formats can be edited together and exported. Use your own tools to run Python, Java, C++, Go and other languages outside Synvora.'],
+  ['Save and run scripts', 'Ctrl+S saves the current file. Ctrl+Enter saves and runs standalone .js and .ts files. TypeScript runs in QuickJS with erasable types only. Type checking, imports and JSX are unavailable. Use Preview for sites that need browser features like document or window.'],
   ['Move around with the keyboard', 'Press F1 for help. In the editor, press Escape then Tab to move to the next control. In Canvas, focus a tile handle and use arrow keys to move it. Hold Shift for larger steps.'],
   ['Preview a website', 'Open an HTML file and select Preview. Only run code you trust. Live edits includes local drafts. Switch to Saved only to exclude them. After teammates save, review the new files before choosing Load changes.'],
   ['Join a team on Wi-Fi or VPN', 'Open Synvora on both computers. In Share choose Wi-Fi / VPN for a private network, or Internet for a trusted Synvora Relay. Keep the host awake. Send one private invite per guest. Choose Join team and compare the six digits before approving.'],

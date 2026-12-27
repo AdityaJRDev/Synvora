@@ -1,4 +1,5 @@
 const { randomUUID } = require('node:crypto');
+const languages = require('./languages.json');
 
 class ProjectError extends Error {}
 function check(ok, message) {
@@ -14,7 +15,8 @@ function checkPath(path, folder) {
       && !/^(node_modules|__proto__|constructor|prototype)$/i.test(name)
       && name === name.normalize('NFC'), 'Use relative paths with simple file names and / between folders.');
   }
-  check(folder || /\.(js|html|css|json|txt|md)$/i.test(path), 'Choose .js, .html, .css, .json, .md or .txt.');
+  check(folder || (path.split('/').at(-1).includes('.') && Object.hasOwn(languages, path.split('.').at(-1).toLowerCase())),
+    'Unsupported file type. Choose ' + Object.keys(languages).map(ext => '.' + ext).join(', ') + '.');
 }
 
 function checkCode(code) {
@@ -121,4 +123,4 @@ function editProject(current, op, owner) {
   return { project: validate(project), created: added?.id };
 }
 
-module.exports = { readProject, editProject, importProject, validate, ProjectError, checkCode };
+module.exports = { readProject, editProject, importProject, validate, ProjectError, checkCode, checkPath };

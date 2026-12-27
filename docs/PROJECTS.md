@@ -2,12 +2,31 @@
 
 Choose **Campus events** on the home screen to start from a working website. Use **Create workspace** for a single JavaScript starter. Either project can grow into a tree of source files.
 
+## Start by language
+
+Choose **Start by language** on the dashboard. Search by name or primary extension, review the example and create a workspace. Select **Blank file** to start from scratch. Choose **Import source** to open a copy of an existing UTF-8 file with its filename preserved.
+
+![The language picker with the TypeScript sample and its run requirements](languages.png)
+
+| What you can do | Supported file types |
+| --- | --- |
+| Edit, co-edit, export and run standalone scripts | JavaScript (`.js`) and TypeScript (`.ts`) |
+| Build a website with Preview | HTML (`.html`), CSS (`.css`) and JavaScript (`.js`) |
+| Edit, co-edit and export for external tools | Python (`.py`), Java (`.java`), C (`.c`, `.h`), C++ (`.cpp`, `.cc`, `.cxx`, `.hpp`), C# (`.cs`), Go (`.go`), Rust (`.rs`), SQL (`.sql`), JSX (`.jsx`), TSX (`.tsx`), Kotlin (`.kt`), Dart (`.dart`), Swift (`.swift`) and Ruby (`.rb`) |
+| Write data, configuration and notes | JSON (`.json`), YAML (`.yaml`, `.yml`), Markdown (`.md`) and plain text (`.txt`) |
+
+Try **TypeScript → Create TypeScript project → Run**. The console shows `Average temperature 30`. Change the first reading from 29 to 33 and run again to get 32.
+
+TypeScript runs in QuickJS even on hosts with Docker enabled. A worker uses the experimental Node.js type stripping API before execution. You can use annotations, interfaces and type aliases. Synvora skips type checking. Avoid enums, parameter properties, JSX and runtime imports. Declaration files ending in `.d.ts` are edit-only. Website preview does not compile TypeScript or JSX.
+
+For a mixed project, use **New file** in Explorer to add another supported file. Use **Export project → Source files (.zip)** to take the project to your own compiler or interpreter. Review exported code before running it. Use the same Synvora version on both devices. Older versions may reject project copies with new extensions.
+
 ## Work in the editor
 
 - Use the file and folder buttons above **Explorer**. Create a folder first, then type a path such as `styles/theme.css`. Hover over a folder or focus it with the keyboard for a shortcut to create a file there.
 - Open files in tabs. Ctrl+S saves the active tab. A dot marks a local draft. The search box filters paths and text, including local edits. Use Ctrl+F in the editor for individual matches.
 - Use the pencil beside a file or folder to rename it or move it to an existing folder. Names change across all sessions. References inside code stay as written. Update links and script paths yourself.
-- **Run** and Ctrl+Enter save and run the active standalone JavaScript file. QuickJS has no DOM or project-wide imports. The chat assistant reads the saved root `main.js`. Choose **Preview** for a website.
+- **Run** and Ctrl+Enter save and run the active standalone JavaScript or TypeScript file. QuickJS has no DOM or project-wide imports. The chat assistant reads the saved root `main.js`. Choose **Preview** for a website.
 - Select **Canvas** on a wide screen to rearrange the editor, console and chat. Select **Editor** to return to the file tree. Use the sidebar button to reveal the tree on a narrow screen.
 - Click **Shared layout** to make a personal copy for this window. Guests start in **My layout**. Drag a tile by its handle or focus it and press an arrow key to move by 10 units. Hold Shift for 50. **Reset my layout** restores the default positions in this window. Switch back to see the latest shared layout. Personal positions expire when you leave or reload. Only local members can change the shared layout.
 
@@ -51,7 +70,7 @@ Use **Import project** to open older `.nexus.json` copies. New project copies us
 
 The download button below the editor exports just the active text, including unsaved changes. The desktop **Libraries** menu creates a separate private backup of all accounts and workspaces.
 
-The preview accepts UTF-8 `.js`, `.html`, `.css`, `.json`, `.txt` and `.md`. Limits include 100 entries, 64,000 characters per file, 512,000 UTF-8 bytes total including archived files, and paths of up to 180 characters and 10 levels. Names are unique without regard to case. Binary assets and hidden paths are unsupported.
+Project files use UTF-8 text. Limits include 100 entries, 64,000 characters per file, 512,000 UTF-8 bytes total including archived files, and paths of up to 180 characters and 10 levels. Names are unique without regard to case. Binary assets and hidden paths are unsupported.
 
 ## Upgrade and rollback
 

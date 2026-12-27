@@ -2,6 +2,7 @@ const { app, BrowserWindow, Menu, dialog, ipcMain, session, shell, utilityProces
 const { randomBytes } = require('node:crypto');
 const fs = require('node:fs/promises');
 const path = require('node:path');
+const { checkPath } = require('../backend/project');
 const { copyLibrary, libraries, desktopProfile } = require('./library.cjs');
 
 // Give the cross-site preview its own renderer so a busy page can be stopped.
@@ -82,8 +83,8 @@ function libraryActions(store, key) {
     },
     async exportCode(win, { code, name }) {
       if (typeof code !== 'string' || code.length > 64000) throw new Error('Limit the file to 64,000 characters.');
-      if (typeof name !== 'string' || !/^[\p{L}\p{N}_ .-]+\.(js|html|css|md|txt|json)$/iu.test(name))
-        throw new Error('Invalid source file name.');
+      checkPath(name, false);
+      if (name.includes('/')) throw new Error('Invalid source file name.');
       const ext = path.extname(name).toLowerCase();
       const { canceled, filePath } = await dialog.showSaveDialog(win, {
         title: 'Export the current editor text',

@@ -2,9 +2,9 @@ const { Worker } = require('node:worker_threads');
 const { spawn } = require('node:child_process');
 const { randomUUID } = require('node:crypto');
 
-function javascript(source, echo = false, check = false) {
+function javascript(source, echo = false, check = false, typescript = false) {
   return new Promise(resolve => {
-    const worker = new Worker(require.resolve('./quickjs'), { workerData: { source, echo, check }, env: {} });
+    const worker = new Worker(require.resolve('./quickjs'), { workerData: { source, echo, check, typescript }, env: {} });
     const finish = value => {
       clearTimeout(timer);
       worker.terminate();

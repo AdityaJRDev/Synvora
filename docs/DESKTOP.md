@@ -69,6 +69,8 @@ To test older libraries, place each published installer in `release/` with its o
 | [v0.9.0-beta.1](https://github.com/AdityaJRDev/Synvora/releases/tag/v0.9.0-beta.1) | `npm run desktop:test:payload -- --upgrade` |
 | [v1.0.0-rc.1](https://github.com/AdityaJRDev/Synvora/releases/tag/v1.0.0-rc.1) | `npm run desktop:test:payload -- --from-rc1` |
 | [v1.0.0-rc.2](https://github.com/AdityaJRDev/Synvora/releases/tag/v1.0.0-rc.2) | `npm run desktop:test:payload -- --from-rc2` |
+| v1.1.0-beta.1 | `npm run desktop:test:payload -- --from-v11` |
+| v1.2.0-beta.1 | `npm run desktop:test:payload -- --from-v12` |
 
 Each test verifies the pinned checksum and uses a temporary profile for both extracted executables. It creates a project, message, checkpoint and backup in the older version, reopens them in the current app, interrupts the test renderer after a private draft reaches SQLite, recovers the draft as a separate project and imports the backup into a separate library. This does not run Windows setup.
 

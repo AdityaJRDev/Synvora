@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { canRun } from '../languages'
 import { mergeStep } from './merge'
 
 export function useProject({ project, send, setError, guest, edits, sharing, connection, status, settings, coauthors }, userId) {
@@ -26,7 +27,7 @@ export function useProject({ project, send, setError, guest, edits, sharing, con
   const draft = drafts[file?.id]
   const dirty = draftIds.length > 0 || pending !== null
   const conflict = draft && (file.missing || draft.recovered || (draft.revision !== file.revision && draft.code !== file.code))
-  const runnable = file && !file.missing && /\.js$/i.test(file.path)
+  const runnable = file && !file.missing && canRun(file.path)
   const live = status === 'Live' && Boolean(guest || sharing)
   const streams = Object.values(edits).filter(edit =>
     files.some(f => f.id === edit.fileId && f.revision === edit.revision))
@@ -135,7 +136,7 @@ export function useProject({ project, send, setError, guest, edits, sharing, con
   async function save(run = false, replace = false) {
     if (sessionFile && pending !== null) return setError('Wait for your changes to sync before running.')
     if (viewer || !file || busy || (conflict && !replace) || file.missing) return
-    if (run && !runnable) return setError('Select a standalone JavaScript file to run in the console.')
+    if (run && !runnable) return setError('Select a standalone JavaScript or TypeScript file to run in the console.')
     setBusy(true)
     try {
       let revision = file.revision

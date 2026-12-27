@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, CodeXml, GripHorizontal, Maximize, MessageSquare, Minus, Plus, RotateCcw, Terminal, UserPlus, X } from 'lucide-react'
+import { languageName } from '../languages'
 import { api } from '../store/api'
 import { useWorkspace } from '../store/useStore'
 import { Chat, Console, Editor } from './Tile'
@@ -272,7 +273,7 @@ export default function Canvas({ room, user, leave, settings }) {
                 title={canvas && (personal || !room.invite) ? 'Drag or use arrow keys to move. Hold Shift for larger steps.' : undefined}
                 onKeyDown={e => nudge(e, id)}>
                 {box.icon}<strong>{id === 'editor' ? file.path : box.title}</strong>
-                <small>{id === 'editor' ? file.missing ? 'Draft' : 'v' + file.revision : id === 'console' ? state.settings.useDocker ? 'Docker · Bash' : 'QuickJS' : ''}</small>
+                <small>{id === 'editor' ? file.missing ? 'Draft' : languageName(file.path) + ' · v' + file.revision : id === 'console' ? state.settings.useDocker ? 'Docker · Bash' : 'QuickJS' : ''}</small>
                 <div className="spacer"/><GripHorizontal/>
               </div>
               {content[id]}

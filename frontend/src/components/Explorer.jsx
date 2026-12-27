@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Archive, ArchiveRestore, Braces, ChevronDown, ChevronRight, CodeXml, Download, FileCode2,
   FilePlus2, FileText, Folder, FolderOpen, FolderPlus, Hash, Pencil, Search, Trash2, X } from 'lucide-react'
+import { extensions } from '../languages'
 import './Explorer.css'
 
 const basename = path => path.split('/').at(-1)
@@ -10,7 +11,7 @@ const labels = { file: 'New file', folder: 'New folder', move: 'Rename or move',
 
 function FileIcon({ path }) {
   const ext = path.split('.').at(-1).toLowerCase()
-  const Icon = { html: CodeXml, css: Hash, js: Braces, json: FileCode2 }[ext] || FileText
+  const Icon = { html: CodeXml, css: Hash, js: Braces, ts: Braces, txt: FileText, md: FileText }[ext] || FileCode2
   return <Icon className={'ext-' + ext}/>
 }
 
@@ -164,7 +165,7 @@ export function ProjectDialog({ model, name, seq, exported }) {
         {input ? <>
           <label>Project path<input name="path" autoFocus required maxLength={180} defaultValue={initial}
             placeholder={action === 'folder' ? 'styles' : 'styles/site.css'}/></label>
-          <p>Use / between existing folders. Supported files include HTML, CSS, JS, JSON, Markdown and text.</p>
+          <p>Use / between existing folders. Supported extensions include {extensions.join(', ')}.</p>
         </> : <p>{title} <strong>{item.path}</strong>{item.folder && ' and its contents'}?{' '}
           {action === 'archive' ? 'You can restore it from the archive.' : action === 'purge' && 'This also deletes every saved version and checkpoint containing this item. This cannot be undone.'}</p>}
         <button disabled={busy} className={action === 'purge' ? 'danger' : 'primary'}>{input ? action === 'move' ? 'Apply' : 'Create' : title}</button>

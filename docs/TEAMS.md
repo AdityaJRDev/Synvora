@@ -1,4 +1,4 @@
-# Synvora 1.2 beta · Pair two computers for ₹0
+# Synvora 1.3 beta · Pair two computers for ₹0
 
 Use the same build on both computers. Each person opens their own Synvora installation. Windows users can choose **Continue on this device**. Browser users [run Synvora locally](../README.md#run-the-browser-version-for-0) on their own computer and open their own loopback URL. You do not need to share a login, database, desktop credentials or the web server address.
 
@@ -42,7 +42,7 @@ Synvora offers local IPv4 addresses in 10/8, 172.16/12, 192.168/16 and 100.64/10
 | Follow a saved website demo and arrange a personal canvas | Yes | Yes | Yes |
 | Present a saved website | No | Yes | Yes |
 | Share typing, create, move, edit, save and export files | No | Yes | Yes |
-| Run saved standalone JavaScript | No | QuickJS | Yes |
+| Run saved standalone JavaScript or TypeScript | No | QuickJS | Yes |
 | Manage guest access and archived files | No | No | Yes |
 
 A viewer can copy visible text. Shared messages and saves persist in the host library. Past console output is not replayed. Guests cannot control the host's desktop, shell, AI or workspace layout. Check [security limits](../SECURITY.md) before sharing.
@@ -72,7 +72,7 @@ One presenter can lead at a time. Any project save, including a co-edit batch, f
 
 ## Co-editing and recovery
 
-Use the same 1.2 beta on both computers. After upgrading, start a fresh session. Co-editing also works with local accounts and desktop windows without an external relay.
+Use the same 1.3 beta on both computers. After upgrading, start a fresh session. Co-editing also works with local accounts and desktop windows without an external relay.
 
 After reconnecting, overlapping replacements or deletions can open [Review changes](RECOVERY.md#review-offline-edits). Compare the local draft with the host's save before combining them. Synvora checks the shared revision again when you select **Save merge**.
 

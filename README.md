@@ -2,11 +2,13 @@
 
 *A new space to build together.*
 
-A workspace for students and small teams. Edit a website across multiple files, run standalone JavaScript and collaborate with trusted teammates across computers.
+A workspace for students and small teams. Co-edit code across computers, preview websites and run standalone JavaScript and TypeScript.
 
-**1.2.0-beta.1 · Windows and browser · ISC**
+**1.3.0-beta.1 · Windows and browser · ISC**
 
-This beta adds [offline merge review](docs/RECOVERY.md#review-offline-edits). When two editors replace the same text during a disconnect, the first accepted edit stays shared and the other editor can compare a private draft with the saved file. Synvora checks the revision again before saving the reviewed result.
+Choose **Start by language** to explore [22 languages and file formats](docs/PROJECTS.md#start-by-language). Open the TypeScript sample and click **Run** to calculate an average. Python, Java, C++, Go, Rust and SQL support editing, collaboration and export. Run those files with your own tools.
+
+You can still use [offline merge review](docs/RECOVERY.md#review-offline-edits). When two editors replace the same text during a disconnect, the first accepted edit stays shared and the other editor can compare a private draft with the saved file. Synvora checks the revision again before saving the reviewed result.
 
 Use **Share → Internet** with the free community relay or a compatible [Synvora Relay](relay/README.md) you operate. The project stays on the host computer. Live sharing needs the host online. No hosting account is required to join.
 
@@ -59,10 +61,10 @@ See [Project files and live preview](docs/PROJECTS.md) for supported features, t
 
 ## Windows desktop preview
 
-The Windows x64 build includes the app, local server, SQLite and JavaScript runner. It runs offline and requires no separate developer tools. This preview is unsigned. Only use a build you trust and respect your device's software policies.
+The Windows x64 build includes the app, local server, SQLite and the JavaScript and TypeScript runner. It runs offline and requires no separate developer tools. This preview is unsigned. Only use a build you trust and respect your device's software policies.
 
 1. Run the verified Synvora installer or [build it from source](docs/DESKTOP.md). Choose a folder for Synvora, leave **Run Synvora** checked and click **Finish**. Reopen it from the desktop shortcut or the Windows Start menu.
-2. Choose **Continue on this device** and open **Quiz scorer**. Click **Run** to see your score. You can also import a copy of a UTF-8 `.js` file.
+2. Choose **Continue on this device** and open **Quiz scorer**. Click **Run** to see your score. Choose **Import source** to open a copy of a supported UTF-8 file.
 3. Use **Libraries** to back up your work or import your existing browser library as a separate copy. Use **New window** for another local session.
 
 Desktop and browser installations have separate data by default. Shared saves go to the host's library. See the [desktop guide](docs/DESKTOP.md) for backup, recovery, installation and testing.
@@ -95,7 +97,7 @@ If the same version is running, a second start prints its URL and version. If th
 
 Users, memberships, workspace names, saved code, chat and panel positions live in `backend/data/synvora.sqlite`. The latest 100 messages load on entry. Version history stays with the host library. Draft recovery copies stay on the editing device. Console history and camera position are local to a tab. Sessions expire after 12 hours or a server restart. Back up the data directory with the server stopped. Keep it private.
 
-The console evaluates synchronous JavaScript in a fresh QuickJS worker per run. Use `console.log` for file output. No imports, filesystem, browser APIs, Node APIs, installed packages or persistent globals are provided in this mode. Use `run` or `clear` as console shortcuts. Source is limited to 64,000 characters. Output is capped at 16,000 characters.
+The console evaluates synchronous JavaScript in a fresh QuickJS worker per run. For standalone `.ts` files, the worker removes erasable TypeScript syntax first. It does no type checking. Use `console.log` for file output. No imports, filesystem, browser APIs, Node APIs, installed packages or persistent globals are provided in this mode. Use `run` or `clear` as console shortcuts. Source is limited to 64,000 characters. Output is capped at 16,000 characters.
 
 ## Optional features
 

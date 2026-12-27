@@ -1,6 +1,7 @@
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react'
 import { basicSetup } from '@uiw/react-codemirror'
-import { ChangeSet, StateEffect, StateField } from '@codemirror/state'
+import { modeFor } from './modes'
+import { Compartment, ChangeSet, StateEffect, StateField } from '@codemirror/state'
 import { EditorView, Decoration, WidgetType, keymap } from '@codemirror/view'
 import { indentWithTab, undo, redo } from '@codemirror/commands'
 import { collab, getSyncedVersion, receiveUpdates, sendableUpdates } from '@codemirror/collab'
@@ -52,11 +53,14 @@ function mount(parent, session, socket, setPending, setMessage, reviewOffline) {
     paused = true
     setMessage(message)
   }
+  const syntax = new Compartment()
+  let currentPath = file.path
+  const configure = (path, mode) => [mode, editorAccess('Shared code editor for ' + path)]
   const view = new EditorView({
     parent, doc: file.code,
     extensions: [
-      basicSetup({ foldGutter: false }), oneDark, language, keymap.of([indentWithTab]),
-      editorAccess('Shared code editor for ' + file.path),
+      basicSetup({ foldGutter: false }), oneDark, keymap.of([indentWithTab]),
+      syntax.of(configure(currentPath, language)),
       collab({ startVersion: file.revision, clientID }), cursors,
       EditorView.updateListener.of(update => {
         if (!active || !update.transactions.length) return
@@ -154,7 +158,11 @@ function mount(parent, session, socket, setPending, setMessage, reviewOffline) {
   view.focus()
   return {
     view,
-    refresh(status, authors) {
+    refresh(status, authors, path) {
+      if (path !== currentPath) {
+        currentPath = path
+        view.dispatch({ effects: syntax.reconfigure(configure(path, modeFor(path))) })
+      }
       const connected = status === 'Live'
       if (!connected && online) interrupted()
       if (connected && !online) requested = true
@@ -186,7 +194,7 @@ export default function SharedEditor({ model, editor }) {
     return () => instance.destroy()
   }, [sessionFile, connection, setPending, reviewOffline])
   useImperativeHandle(editor, () => controller.current.view)
-  useEffect(() => { controller.current.refresh(status, authors) }, [status, authors])
+  useEffect(() => { controller.current.refresh(status, authors, model.file.path) }, [status, authors, model.file.path])
   const peers = authors.filter(a => a.clientID !== sessionFile.clientID)
   const synced = pending === null && status === 'Live' && !message
   const label = status !== 'Live' ? 'Offline · edits kept in this tab' : message || (synced ? 'Synced' : 'Syncing…')

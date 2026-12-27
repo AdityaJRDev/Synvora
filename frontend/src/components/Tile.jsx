@@ -2,15 +2,13 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowUp, Bot, Check, Download, Play, Save, Trash2 } from 'lucide-react'
 import CodeMirror from '@uiw/react-codemirror'
 import { editorAccess } from './editorAccess'
-import { javascript } from '@codemirror/lang-javascript'
-import { html } from '@codemirror/lang-html'
-import { css } from '@codemirror/lang-css'
+import { modeFor } from './modes'
+import { languageName } from '../languages'
 import { Tabs } from './Explorer'
 import SharedEditor from './SharedEditor'
 import MergeReview from './MergeReview'
 import { oneDark } from '@codemirror/theme-one-dark'
 
-const languages = { js: [javascript()], html: [html()], css: [css()], json: [javascript()], text: [] }
 const setup = { foldGutter: false, highlightActiveLine: true }
 
 export function Editor({ model, reportError, jump }) {
@@ -34,7 +32,7 @@ export function Editor({ model, reportError, jump }) {
     })
     return () => cancelAnimationFrame(handle)
   }, [jump])
-  const extensions = languages[name.split('.').at(-1).toLowerCase()] || languages.text
+  const extensions = useMemo(() => [modeFor(file.path)], [file.path])
   const named = useMemo(() => [...extensions, editorAccess('Code editor for ' + file.path)], [extensions, file.path])
   if (model.sessionFile) return <SharedEditor key={model.sessionFile.client} model={model} editor={editor}/>
   async function exportCode() {
@@ -81,7 +79,7 @@ export function Editor({ model, reportError, jump }) {
       {model.live && <button className="typing" aria-pressed={model.broadcast}
         title="Let the team watch unsaved edits in your active file" onClick={() => model.setBroadcast(!model.broadcast)}>
         {model.broadcast ? 'Typing shared' : 'Share typing'}</button>}
-      <button onClick={exportCode} title={'Export ' + name} aria-label={runnable ? 'Export JavaScript' : 'Export file'}><Download/></button>
+      <button onClick={exportCode} title={'Export ' + name} aria-label={'Export ' + (languageName(file.path) || 'file')}><Download/></button>
       {conflict ? <><span>{file.missing ? 'File removed · draft kept' : draft.recovered ? 'Recovered draft' : 'New version saved'}</span>
         {!file.missing && <button className="coStart" onClick={model.reviewDraft}>Review changes</button>}
         <button onClick={() => ask('copy', file)}>Save a copy</button>

@@ -11,6 +11,7 @@ export default defineConfig({
           groups: [
             // Keep the shared React runtime out of the deferred editor group.
             { name: 'react', test: /[\\/]node_modules[\\/]react(-dom)?[\\/]/, priority: 10 },
+            { name: 'modes', test: /[\\/]@codemirror[\\/]legacy-modes[\\/]/, priority: 5 },
             { name: 'parser', test: /[\\/]@lezer[\\/]/ },
             { name: 'editor', test: /[\\/](@codemirror|@uiw)[\\/]/ },
           ],

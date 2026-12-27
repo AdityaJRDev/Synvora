@@ -219,7 +219,7 @@ async function run() {
   await expect(page.getByLabel('Workspace name')).toBeVisible();
   await expect(page.getByText('Drafts · 1', { exact: true })).toHaveCount(0);
   await expect(page.getByText('Recovered · main.js', { exact: true })).toHaveCount(0);
-  await page.getByLabel('Import JavaScript file').setInputFiles(script);
+  await page.getByLabel('Import source file').setInputFiles(script);
   await expect(page.locator('.cm-content')).toHaveText('console.log(7 * 8)');
   await expect(page.getByLabel('Console output')).not.toContainText('56');
   await page.getByTitle('All workspaces').click();
@@ -269,6 +269,11 @@ async function run() {
   await page.getByText('Drafts · 1', { exact: true }).click();
   await expect(page.locator('dialog pre')).toContainText('const until');
   await page.getByTitle('Close drafts').click();
+  assert.deepEqual(errors, []);
+  await page.getByRole('button', { name: 'Start by language' }).click();
+  await page.getByRole('button', { name: 'Create TypeScript project' }).click();
+  await page.getByRole('button', { name: 'Run', exact: true }).click();
+  await expect(page.getByLabel('Console output')).toContainText('Average temperature 30');
   assert.deepEqual(errors, []);
   console.log('Desktop test passed:', profile);
 }

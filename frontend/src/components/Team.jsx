@@ -143,7 +143,7 @@ export function ShareTeam({ state, close, code, setCode }) {
         </> : sharing.guests.length < 4 && <>
           <label>Guest role<select value={role} onChange={e => setRole(e.target.value)}>
             <option value="viewer">Viewer · read and chat</option>
-            <option value="editor">Editor · create, edit and run saved JavaScript</option>
+            <option value="editor">Editor · create, edit and run saved JavaScript or TypeScript</option>
           </select></label>
           <button className="primary" disabled={busy || sharing.relayStatus === 'reconnecting'} onClick={() => act('invite')}><Users/> Create invite</button>
           <p>Each code works once for 10 minutes. You approve each request here. Close this panel to keep working.</p>

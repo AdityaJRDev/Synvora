@@ -47,7 +47,10 @@
 .archived { max-height: 34% }
 .archived span { flex: 1; padding-left: 10px }
 .exportList { max-height: 28vh; overflow: auto; background: #111216; padding: 12px; border-radius: 9px; font: 13px/1.7 var(--mono) }
-.ext-js { color: #f9d566 }
+.ext-ts, .ext-tsx, .ext-go { color: #79c6f9 }
+.ext-py, .ext-rs, .ext-sql { color: #addeb0 }
+.ext-java, .ext-kt, .ext-cpp, .ext-c, .ext-cs { color: #d6adff }
+.ext-js, .ext-jsx { color: #f9d566 }
 .ext-css { color: #8ab9ff }
 .ext-html { color: #ff9878 }
 .ext-json { color: #bca6ff }

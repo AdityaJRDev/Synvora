@@ -226,11 +226,13 @@ function registerWorkspace({ io, auth, db, newId, useDocker, model, issuePreview
         const run = command.trim() === 'run';
         const file = run && script(readProject(await db.workspace(id)), fileId);
         if (!socket.connected) return;
-        if (run && (!file || revision !== file.revision || !/\.js$/i.test(file.path)))
-          return { error: 'Open a saved JavaScript file and review it before running.' };
+        if (run && (!file || revision !== file.revision || !/\.(js|ts)$/i.test(file.path) || /\.d\.ts$/i.test(file.path)))
+          return { error: 'Open a saved JavaScript or TypeScript script and review it before running.' };
         const source = file ? file.code : command;
         room.emit('command', { sender: user.email, command: file ? 'run ' + file.path + ' · v' + revision : command });
-        const result = useDocker && !role ? await docker(id, file ? 'node' : 'bash', source) : await javascript(source, !file);
+        const ts = file && /\.ts$/i.test(file.path);
+        const result = ts ? await javascript(source, false, false, true)
+          : useDocker && !role ? await docker(id, file ? 'node' : 'bash', source) : await javascript(source, !file);
         room.emit('output', result);
       } finally { running.delete(id); }
     });

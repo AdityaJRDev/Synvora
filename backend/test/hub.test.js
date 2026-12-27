@@ -250,6 +250,13 @@ test('rooms, authentication, revision conflicts, persistence and sign-out', { ti
   const archived = await send(owner, 'project', { action: 'archive', seq: latest.seq, id: extra.created });
   assert.ok((await send(peer, 'project', { action: 'purge', seq: archived.project.seq, id: extra.created })).error);
   assert.ok((await send(peer, 'save', { fileId: extra.created, revision: 1, code: 'new' })).conflict);
+  let seq = archived.project.seq;
+  for (const path of ['notes.py', 'types.d.ts', 'button.tsx']) {
+    const other = await send(owner, 'project', { action: 'create', seq, path });
+    seq = other.project.seq;
+    const blocked = await send(peer, 'execute', { command: 'run', fileId: other.created, revision: 0 });
+    assert.match(blocked.error, /JavaScript or TypeScript/);
+  }
   const invalid = { version: 1, entries: [{ path: '../bad.js', folder: false, code }] };
   const before = (await request('workspaces', a)).data;
   await request('workspaces', a, { name: 'Invalid copy', project: invalid }, 400);

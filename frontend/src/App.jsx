@@ -6,6 +6,8 @@ import { FileUp, Braces, ListChecks, ChartColumn, CalendarDays, FolderOpen } fro
 import { campus } from './campus'
 import { JoinTeam } from './components/Team'
 import { DashboardDrafts } from './components/Drafts'
+import LanguageStart from './components/LanguageStart'
+import { extensions, languageName, sourceProject } from './languages'
 import Help from './components/Help'
 import { GraduationCap } from 'lucide-react'
 
@@ -117,6 +119,7 @@ function Auth({ onLogin }) {
 }
 
 function Dashboard({ user, onOpen, logout, settings, notice }) {
+  const [choosing, setChoosing] = useState(false)
   const [joining, setJoining] = useState(false)
   const picker = useRef(null)
   const projectPicker = useRef(null)
@@ -159,10 +162,10 @@ function Dashboard({ user, onOpen, logout, settings, notice }) {
         await create({ name: data.name, project: data.project })
         return
       }
-      if (!/\.js$/i.test(file.name) || file.size > 256000) throw new Error('Choose a .js file up to 64,000 characters.')
+      if (!languageName(file.name) || file.size > 256000) throw new Error('Choose a supported source file up to 64,000 characters.')
       const code = new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer())
-      if (code.includes('\0')) throw new Error('Use a UTF-8 JavaScript text file.')
-      await create({ name: file.name.slice(0, 60), code })
+      if (code.includes('\0') || code.length > 64000) throw new Error('Use UTF-8 text up to 64,000 characters.')
+      await create({ name: file.name.slice(0, 60), project: sourceProject(file.name, code) })
     } catch (err) { setError(err.message); setBusy(false) }
   }
   return <div className="dotted dashboard">
@@ -176,6 +179,8 @@ function Dashboard({ user, onOpen, logout, settings, notice }) {
       <div className="row homeTitle"><h1>Workspaces</h1><div className="spacer"/>
         <DashboardDrafts account={user.id} open={onOpen}/>
         <button onClick={() => setJoining(true)}><MessageSquare/> Join team</button></div>
+      {choosing && <LanguageStart close={() => setChoosing(false)} busy={busy} error={error}
+        create={(title, project) => create({ name: starterName(title + ' project'), project })}/>}
       {joining && <JoinTeam close={() => setJoining(false)} open={onOpen}/>}
       <p>{rooms?.length ? 'Reopen saved projects under All workspaces. Each starter below creates a new copy.'
         : 'Start with a script, explore a sample website or import a project copy.'}</p>
@@ -184,10 +189,11 @@ function Dashboard({ user, onOpen, logout, settings, notice }) {
         <button className="primary" disabled={busy || !name.trim()}><Plus/> Create workspace</button>
       </form>
       <div className="starters" role="group" aria-label="Start a new workspace">
-        <input hidden type="file" accept=".js" ref={picker} onChange={importScript} aria-label="Import JavaScript file"/>
+        <input hidden type="file" accept={extensions.join(',')} ref={picker} onChange={importScript} aria-label="Import source file"/>
         <input hidden type="file" accept=".synvora.json,.nexus.json" ref={projectPicker} onChange={e => importScript(e, true)} aria-label="Import Synvora project"/>
+        <button disabled={busy || !rooms} onClick={() => { setError(''); setChoosing(true) }}><CodeXml/> Start by language</button>
         <button disabled={busy} onClick={() => projectPicker.current.click()}><FolderOpen/> Import project</button>
-        <button disabled={busy} onClick={() => picker.current.click()}><FileUp/> Import .js</button>
+        <button disabled={busy} onClick={() => picker.current.click()}><FileUp/> Import source</button>
         {templates.map(t => <button key={t.name} disabled={busy || !rooms}
           onClick={() => create({ ...t, name: starterName(t.name) })}>
           {t.icon}{names.has(t.name) ? 'New copy · ' + t.name : t.name}
