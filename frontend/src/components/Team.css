@@ -5,7 +5,12 @@
 .teamPanel .stack { gap: 16px; font-size: 14px; grid-template-columns: minmax(0, 1fr) }
 .teamPanel select,.teamPanel textarea { width: 100%; padding: 12px; border: 1px solid #40444d; background: #101114; color: white; border-radius: 9px; font: inherit }
 .teamPanel textarea { font: 13px/1.55 var(--mono); resize: vertical; word-break: break-all }
-.teamPanel .teamAddress { color: var(--accent); font: 13px var(--mono) }
+.teamPanel .teamAddress { color: var(--accent); font: 13px var(--mono); overflow-wrap: anywhere; min-width: 0 }
+.teamRoutes { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 5px; border-radius: 12px; background: #101114 }
+.teamRoutes button { background: transparent; border-color: transparent; justify-content: center }
+.teamRoutes button[aria-pressed=true] { background: #28351e; border-color: #475936; color: var(--accent) }
+.teamPanel .relayInfo { background: #101114; padding: 13px; border-radius: 9px; display: grid; gap: 8px }
+.teamPanel .stopTeam { flex-shrink: 0 }
 .guestList { display: grid; gap: 12px; border-block: 1px solid var(--border); padding: 16px 0 }
 .guestList .row { flex-wrap: wrap; gap: 6px }
 .guestList strong { overflow-wrap: anywhere }

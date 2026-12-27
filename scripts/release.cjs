@@ -15,7 +15,8 @@ function reviewFiles(files) {
   for (const file of files) {
     const parts = file.toLowerCase().split('/');
     const name = parts.at(-1);
-    if (parts.some(p => ['node_modules', '.test-data', 'release', 'playwright-report', 'test-results'].includes(p)) ||
+    if (parts.some(p => ['node_modules', '.test-data', '.wrangler', 'release', 'playwright-report', 'test-results'].includes(p)) ||
+        parts.some(p => p.startsWith('.dev.vars')) ||
         parts.some(p => /^\.env($|\.)/.test(p) && p !== '.env.example') ||
         /\.(?:sqlite\d*|db)(?:-.+)?$|\.(?:pem|key|pfx|log)$/i.test(name) || /^backend\/data\//i.test(file)) {
       throw new Error('Review excluded release path: ' + file);

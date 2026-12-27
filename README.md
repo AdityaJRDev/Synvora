@@ -4,9 +4,9 @@
 
 A workspace for students and small teams. Edit a website across multiple files, run standalone JavaScript and collaborate with trusted teammates across computers.
 
-**1.0.0 · Windows and browser validation build · ISC**
+**1.1.0-beta.1 · Windows and browser · ISC**
 
-This build is being tested for v1.0 Stable. It fixes the first F1 keypress on slower computers, identifies mismatched app and service versions and gives repeated starters separate names. See the [upgrade guide](docs/V1.md) and [remaining field trials](docs/STABLE-READINESS.md#remaining-release-gates).
+This beta adds **Share → Internet** and an [open-source Synvora Relay](relay/README.md). Use the free shared relay or enter a compatible server you operate. The project stays on the host computer. Live sharing needs the host online. No hosting account is required to join.
 
 **Before upgrading**, save your work, select **Libraries → Save backup** on desktop and close the previous version. Use matching versions on both devices. The Windows installer is unsigned.
 
@@ -36,12 +36,12 @@ Read the [recovery guide](docs/RECOVERY.md) for permissions, retention limits an
 
 ## Pair two computers
 
-1. Run this version on both devices. Connect to the same Wi-Fi with peer access, or use an approved private VPN between homes.
-2. The owner opens a project and chooses **Share → Network → Start sharing**. Choose **Editor** or **Viewer**, create a one-time invite and send it privately.
+1. Run this version on both devices. For different networks, choose **Share → Internet → Synvora Community**. To stay on a private network, choose **Wi-Fi / VPN** and select its adapter.
+2. The owner clicks **Start sharing**, chooses **Editor** or **Viewer**, creates a one-time invite and sends it privately.
 3. The teammate selects **Join team** on their own dashboard and pastes the code. Compare the six digits before the owner selects **Approve**.
 4. To type together, both editors open the same file and select **Co-edit**. Changes merge as you type and save automatically on the host. Wait for **Synced** before leaving. Select **Sharing → Stop sharing** when finished.
 
-Read the [₹0 network setup, permissions and troubleshooting guide](docs/TEAMS.md). Team sharing has been exercised with separate services on one computer. Physical campus and cross-home trials remain open.
+Read the [₹0 network setup, permissions and troubleshooting guide](docs/TEAMS.md). The public relay passed a five-instance test from one PC. Physical campus and cross-home trials remain open. Community capacity is shared and can run out.
 
 ## Edit one file together
 

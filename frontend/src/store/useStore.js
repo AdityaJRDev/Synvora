@@ -59,6 +59,7 @@ export function useWorkspace(workspace) {
     }
     socket.on('presentation', presentation)
     socket.on('share-state', data => setSharing(data.address ? data : null))
+    socket.on('relay-ended', setError)
     socket.on('team-waiting', check => setStatus('Waiting for host approval · ' + check))
     function offline(message) {
       epoch++

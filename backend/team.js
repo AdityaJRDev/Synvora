@@ -5,6 +5,7 @@ const { once } = require('node:events');
 const { randomBytes, randomUUID, randomInt, X509Certificate, createHash } = require('node:crypto');
 const { Server } = require('socket.io');
 const { validate } = require('./project');
+const { community, endpoint, defaultRelay, publish, RelayAgent } = require('./relay');
 
 const secret = () => randomBytes(32).toString('base64url');
 const verifier = value => createHash('sha256').update(value).digest('hex');
@@ -29,6 +30,13 @@ function networks(loopback) {
 function parseInvite(value, loopback) {
   if (typeof value !== 'string' || value.length > 2500) throw Error();
   const [version, host, number, encoded, token, ...extra] = value.split('~');
+  if (version === 'synvora7') {
+    const relay = endpoint(host, loopback);
+    if (extra.length || !tokenPattern.test(number) || !tokenPattern.test(token)) throw Error();
+    const cert = new X509Certificate(Buffer.from(encoded, 'base64url'));
+    if (!cert.checkIP('127.0.0.1') || !cert.verify(cert.publicKey)) throw Error();
+    return { host: '127.0.0.1', port: 443, relay, room: number, cert, token };
+  }
   const port = Number(number);
   if (version !== 'synvora6' || extra.length || !tokenPattern.test(token) ||
       !(loopback ? host === '127.0.0.1' : privateIP(host)) ||
@@ -41,9 +49,10 @@ function parseInvite(value, loopback) {
 // Only the initiating local owner socket controls this listener. Never expose the HTTP app.
 function hostControls(owner, attach, loopback, sharing) {
   const guests = new Map();
-  let server, remote, invite, expiry, starting = false;
+  let server, remote, invite, expiry, bridge, relay, room, relayStatus, starting = false;
   const state = () => owner.emit('share-state', {
     session: server?.sessionId, address: server?.address()?.address, port: server?.address()?.port,
+    relay, relayStatus,
     guests: [...guests.values()].map(({ id, name, role, status, check }) => ({ id, name, role, status, check })),
     expires: invite?.expires, role: invite?.role,
   });
@@ -60,6 +69,8 @@ function hostControls(owner, attach, loopback, sharing) {
   }
   function stop() {
     clearTimeout(expiry);
+    const previous = bridge;
+    bridge = relay = room = relayStatus = undefined;
     if (server || starting) sharing.delete(owner.data.id);
     invalidate();
     for (const guest of guests.values()) remove(guest, 'The host stopped sharing.');
@@ -70,6 +81,8 @@ function hostControls(owner, attach, loopback, sharing) {
       server.close();
       setTimeout(() => closing.close(), 250).unref();
     }
+    // Drain team-ended before closing the outer socket. Never dial a recycled port.
+    if (previous) previous.stop();
     remote = server = undefined;
     state();
   }
@@ -128,11 +141,17 @@ function hostControls(owner, attach, loopback, sharing) {
     if (typeof ack !== 'function') return;
     const { action, address, role, id } = body || {};
     const fail = error => ack({ error });
-    if (action === 'options') return ack({ networks: networks(loopback) });
+    if (action === 'options') return ack({ networks: networks(loopback), relay: defaultRelay(loopback), community });
     if (starting) return fail('Starting the team session. Try again in a moment.');
     if (action === 'start') {
-      if (server || !networks(loopback).some(n => n.address === address)) return fail('Choose an available private network.');
+      const internet = body.mode === 'internet';
+      const bind = internet ? '127.0.0.1' : address;
+      if (server || (!internet && !networks(loopback).some(n => n.address === address))) return fail('Choose an available private network.');
       if (sharing.has(owner.data.id)) return fail('Another window is already sharing this workspace.');
+      if (internet) {
+        try { relay = endpoint(body.relay, loopback); }
+        catch { return fail('Use a secure relay address such as wss://relay.example.org.'); }
+      }
       sharing.add(owner.data.id);
       starting = true;
       try {
@@ -140,7 +159,7 @@ function hostControls(owner, attach, loopback, sharing) {
         const identity = await generate([{ name: 'commonName', value: 'Synvora' }], {
           keyType: 'ec', algorithm: 'sha256', notBeforeDate: new Date(Date.now() - 300000),
           notAfterDate: new Date(Date.now() + 86400000),
-          extensions: [{ name: 'subjectAltName', altNames: [{ type: 7, ip: address }] }],
+          extensions: [{ name: 'subjectAltName', altNames: [{ type: 7, ip: bind }] }],
         });
         if (!owner.connected) return;
         server = https.createServer({ key: identity.private, cert: identity.cert, minVersion: 'TLSv1.3',
@@ -160,12 +179,31 @@ function hostControls(owner, attach, loopback, sharing) {
           },
         });
         remote.on('connection', request);
-        server.listen(0, address);
+        server.listen(0, bind);
         await once(server, 'listening');
+        if (!owner.connected) return stop();
         if (!owner.connected) return stop();
         server.publicCert = new X509Certificate(identity.cert).raw.toString('base64url');
         server.sessionId = randomUUID();
         server.on('error', stop);
+        if (internet) {
+          room = secret();
+          bridge = publish(relay, room, server.address().port, status => {
+            if (status === 'failed') {
+              owner.emit('relay-ended', 'Relay connection lost. Your project is local. Start sharing again for a fresh invite.');
+              return stop();
+            }
+            relayStatus = status;
+            state();
+          });
+          try { await bridge.ready; }
+          catch (error) {
+            stop();
+            return fail(error.message);
+          }
+          if (!owner.connected) return stop();
+          relayStatus = 'online';
+        }
         expiry = setTimeout(stop, 8 * 3600000).unref();
       } catch {
         stop();
@@ -181,7 +219,8 @@ function hostControls(owner, attach, loopback, sharing) {
       invite = { role, token: verifier(token), expires: Date.now() + 600000,
         timer: setTimeout(() => { invalidate(); state(); }, 600000).unref() };
       state();
-      return ack({ invitation: ['synvora6', address, port, server.publicCert, token].join('~') });
+      const target = relay ? ['synvora7', relay, room] : ['synvora6', address, port];
+      return ack({ invitation: [...target, server.publicCert, token].join('~') });
     } else if (action === 'cancel') invalidate();
     else {
       const guest = guests.get(id);
@@ -201,12 +240,13 @@ function joinTeam(local, issuePreview, loopback) {
   let target;
   try { target = parseInvite(invite, loopback); }
   catch { return local.emit('team-ended', 'Invalid invite. Paste the complete code from the host.'); }
-  const { host, port, cert, token } = target;
+  const { host, port, cert, token, relay, room } = target;
   const { io: connect } = require('socket.io-client');
   const peer = connect('https://' + host + ':' + port, {
+    ...(relay ? { agent: new RelayAgent(relay, room) } : {}),
     transports: ['websocket'], forceNew: true, ca: cert.toString(), rejectUnauthorized: true,
     checkServerIdentity: (_, identity) => identity.raw.equals(cert.raw) ? undefined : Error('Host identity changed'),
-    auth: { token, resume: secret(), name }, timeout: 6000, reconnectionAttempts: 10, reconnectionDelayMax: 4000,
+    auth: { token, resume: secret(), name }, timeout: relay ? 15000 : 6000, reconnectionAttempts: 10, reconnectionDelayMax: 4000,
     maxPayload: 6 * 1024 * 1024,
   });
   let ready = false, joined = false, ended = false;
@@ -230,7 +270,8 @@ function joinTeam(local, issuePreview, loopback) {
     else end('Session closed. Ask the host for a fresh invite.');
   });
   peer.on('connect_error', () => {
-    if (!joined || !peer.active) end('Cannot reach or verify the host. Check Wi-Fi, VPN and firewall settings.');
+    if (!joined || !peer.active) end(relay ? 'Cannot reach or verify the host through this relay. Check the internet connection and ask for a fresh code.' :
+      'Cannot reach or verify the host. Check Wi-Fi, VPN and firewall settings.');
   });
   peer.io.on('reconnect_failed', () => end('Connection lost. Request a new invite.'));
   for (const event of updates) peer.on(event, data => {

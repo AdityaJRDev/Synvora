@@ -8,7 +8,8 @@ const { verify } = require('../installation.cjs');
 const { version } = require('../../package.json');
 
 const root = path.resolve(__dirname, '../..');
-const setup = path.join(root, 'release', 'Synvora-Setup-' + version + '-x64.exe');
+const output = path.join(root, 'release', process.env.SYNVORA_TEST_STAGED === '1' ? 'v' + version : '');
+const setup = path.join(output, 'Synvora-Setup-' + version + '-x64.exe');
 const seven = path.join(root, 'node_modules/electron-winstaller/vendor/7z-x64.exe');
 const base = path.join(root, 'desktop/.test-data');
 const digest = file => createHash('sha256').update(fs.readFileSync(file)).digest('hex');
@@ -37,7 +38,7 @@ async function testPayload() {
       args.push(unpack(previous, path.join(temp, 'Previous Synvora')), from);
     }
     for (const file of ['Synvora.exe', 'resources/app.asar', 'resources/synvora-install.json']) {
-      assert.equal(digest(path.join(folder, file)), digest(path.join(root, 'release/win-unpacked', file)), file);
+      assert.equal(digest(path.join(folder, file)), digest(path.join(output, 'win-unpacked', file)), file);
     }
     const count = await verify(path.join(folder, 'resources'), version);
     console.log('Verified installer payload and', count, 'application files. Launching from a path with spaces.');

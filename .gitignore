@@ -30,3 +30,7 @@ frontend/test-results/
 # Local desktop builds
 /release/
 /desktop/.test-data/
+
+# Local relay deployment and provider secrets
+.wrangler/
+.dev.vars*

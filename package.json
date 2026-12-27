@@ -1,6 +1,6 @@
 {
   "name": "synvora-workspace",
-  "version": "1.0.0",
+  "version": "1.1.0-beta.1",
   "productName": "Synvora",
   "description": "A new space to build together.",
   "author": "Synvora contributors",
@@ -24,7 +24,9 @@
     "desktop:test:payload": "node desktop/test/payload.cjs",
     "e2e": "npm run e2e --prefix frontend",
     "release:source": "node scripts/release.cjs source",
-    "release:check": "node scripts/release.cjs check"
+    "release:check": "node scripts/release.cjs check",
+    "relay:start": "npm start --prefix relay",
+    "relay:setup": "npm ci --prefix relay --no-fund --no-audit"
   },
   "overrides": {
     "tar": "^8.0.2",

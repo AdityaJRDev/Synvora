@@ -131,6 +131,10 @@ async function run() {
   const other = await second;
   await other.getByText('Continue on this device').click({ timeout: 10000 });
   await page.getByRole('button', { name: 'Share', exact: true }).click();
+    if (process.env.TEST_SYNVORA_DESKTOP_RELAY === '1') {
+      await page.getByRole('button', { name: 'Internet', exact: true }).click();
+      await expect(page.getByText('Synvora Community', { exact: true })).toBeVisible();
+    }
   await page.getByText('Start sharing').click();
   await page.getByText('Create invite').click();
   const invitation = await page.getByLabel(/One-time viewer invite/).inputValue();

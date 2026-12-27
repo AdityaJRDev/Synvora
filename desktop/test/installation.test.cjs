@@ -8,8 +8,9 @@ const { version } = require('../../package.json');
 const { reviewFiles, saveOrMatch } = require('../../scripts/release.cjs');
 
 test('release preparation rejects private paths and preserves existing artifacts', async t => {
-  reviewFiles(['backend/.env.example', 'backend/config/db.js', 'LICENSE']);
+  reviewFiles(['backend/.env.example', 'backend/config/db.js', 'relay/wrangler.toml', 'LICENSE']);
   for (const file of ['.env', 'frontend/.env.local', 'backend/data/users', 'backend/sample.sqlite-wal',
+    'relay/.dev.vars', 'relay/.dev.vars.production', 'relay/.wrangler/state/cache',
     'draft.DB', 'private.key', 'desktop/.test-data/export.zip', 'frontend/node_modules/pkg/index.js']) {
     assert.throws(() => reviewFiles([file]), /excluded release path/);
   }
@@ -23,8 +24,8 @@ test('release preparation rejects private paths and preserves existing artifacts
   assert.deepEqual(await fs.readFile(file), bytes);
 });
 
-test('desktop, hub and browser manifests and locks agree on the release version', () => {
-  for (const dir of ['.', 'backend', 'frontend']) {
+test('desktop, hub, browser and relay manifests and locks agree on the release version', () => {
+  for (const dir of ['.', 'backend', 'frontend', 'relay']) {
     const root = path.resolve(__dirname, '../..', dir);
     const lock = require(path.join(root, 'package-lock.json'));
     assert.equal(require(path.join(root, 'package.json')).version, version, dir);

@@ -1,6 +1,10 @@
 # Security and intended use
 
-This release candidate is for trusted teams. Keep the main Synvora service on loopback. Never forward ports, enable public tunnels or attach a public domain. Only enable [team sharing](docs/TEAMS.md) on a permitted private network.
+This beta is for trusted teams. Keep the main Synvora service on loopback. Never expose the app or its team listener through public DNS, router forwarding or a public tunnel. For [team sharing](docs/TEAMS.md), use a permitted private network or the separate, outbound Internet relay mode.
+
+**Internet sharing** opens a temporary team listener only on the host's loopback address. Both installations connect out to a relay using WSS. An inner TLS 1.3 session authenticates the host certificate in the invitation. The relay handles encrypted records, an opaque room identifier and channel numbers. Operators and hosting providers can observe endpoint IPs, timing and traffic volumes, disrupt connections or deny service. Anyone with the invite can try to connect. Confirm the displayed server independently and compare the six digits. Treat the whole invite as a secret. A replaced invite can point to an impersonator.
+
+Production relays use a public DNS name, port 443, a trusted TLS certificate and no redirects. The only plain WebSocket exception is a loopback fixture in test mode. Operators should review [relay limits and privacy](relay/README.md) before opening access. A remote guest cannot choose a TCP destination. Internet sharing does not grant remote filesystem access or make the SQLite library public.
 
 The production browser service checks the HTTP Host and any supplied Origin for application and Socket.IO requests. Use a consistent local address. The development proxy uses port 5173 with the default service on port 5000. The app restricts scripts to its own origin and loads website previews in a separate sandbox. See the [Electron security guidance](https://www.electronjs.org/docs/latest/tutorial/security) and [connection policy reference](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy/connect-src).
 

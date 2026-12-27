@@ -1,4 +1,4 @@
-# Synvora 1.0.0 · Pair two computers for ₹0
+# Synvora 1.1 beta · Pair two computers for ₹0
 
 Use the same build on both computers. Each person opens their own Synvora installation. Windows users can choose **Continue on this device**. Browser users [run Synvora locally](../README.md#run-the-browser-version-for-0) on their own computer and open their own loopback URL. You do not need to share a login, database, desktop credentials or the web server address.
 
@@ -6,9 +6,15 @@ The host's computer holds the saved project. Keep it powered on and awake with t
 
 ## Choose a route
 
+**Across the internet** choose **Share → Internet → Start sharing**. Synvora Community is the default. No provider login, VPN or router configuration is required. Both applications need outbound secure WebSockets on TCP 443. Only join if the displayed relay address matches the one your teammate intended. The community address is `wss://synvora-relay-v1.delulusolulu.workers.dev`. No connection to that service is made until you choose to host or join an Internet session.
+
+**Bring your own server** by choosing **Use another relay** and entering the WSS address of a [compatible Synvora Relay v1 deployment](../relay/README.md). Only the host needs to configure it. The invite includes the exact address and a new session is required to change it. No automatic fallback between providers occurs. The host stays online for the entire session.
+
+**If the relay is busy or offline**, keep open files in place. Wait for reconnection or use **Keep as draft** and export important changes. Check **Synced** before closing. Try again later, use another approved relay or switch to a private network with fresh invitations. Community quotas are shared. No automatic payment or upgrade is involved.
+
 **On campus Wi-Fi** connect both machines to a network that permits direct connections. The host chooses the Wi-Fi adapter in Share. Ethernet works if the network routes traffic between the two devices. Some campuses block device-to-device communication even on the same Wi-Fi. Ask campus IT about an approved private network if the direct route is blocked.
 
-**From different homes** use an existing private VPN that allows the guest to reach the host. If eligible for personal use, [Tailscale Personal](https://tailscale.com/pricing) is a ₹0 option for up to six users. Synvora allows one host plus four guests. Schools and commercial teams should check eligibility or use an existing authorized network at no extra cost. Avoid paid trials. If no free route is available, cross-home live sessions will need to wait.
+**On a private VPN** choose **Wi-Fi / VPN** and select the adapter that reaches the host. The optional setup below applies only to this route. Use an authorized network and check your provider's free-plan eligibility.
 
 1. Both people [install Tailscale](https://tailscale.com/download) and sign in with separate accounts. Skip this step if using an approved VPN already.
 2. On separate personal networks, the host can [share just the host machine](https://tailscale.com/docs/features/sharing) with the guest. Use a single-use invitation. The guest accepts it. If you already share a private network with permission to reach this host, skip the machine invitation.
@@ -19,7 +25,7 @@ Synvora offers local IPv4 addresses in 10/8, 172.16/12, 192.168/16 and 100.64/10
 
 ## Host and join
 
-1. The owner opens a workspace and selects **Share → Network → Start sharing**. **Invite** is for persistent local accounts on the same server.
+1. The owner opens a workspace, selects **Share**, chooses **Internet** or **Wi-Fi / VPN** and clicks **Start sharing**. **Invite** is for persistent local accounts on the same server.
 2. Choose **Viewer** for a demonstration or **Editor** for a coding partner. Click **Create invite → Copy invite**. Send the entire code privately to one person. If clipboard access is unavailable, select the code and press Ctrl+C.
 3. On the other computer choose **Join team** on the dashboard. Enter a display name, paste the code, check the host address and choose **Request access**. Only accept invites from a trusted host.
 4. Ask the guest to read their six digits to you. Compare them with the request in the sharing panel and choose **Approve** only if they match. A name alone proves nothing. If the panel is closed, click **1 waiting**. Each code can be used once within 10 minutes. Pending requests expire in two minutes.
@@ -52,7 +58,7 @@ If the host sleeps long enough for the owner's connection to expire, sharing end
 
 ## Team website demos
 
-Try this exercise in **Campus events** with one teammate. Use version 1.0.0 on each device. This works with two local windows or an approved private team session. It uses the existing connection and requires no streaming service or paid account.
+Try this exercise in **Campus events** with one teammate. Use the same 1.1 beta on each device. You can use two local windows, a private network or an Internet session. The demo uses the existing connection and requires no streaming service or paid account.
 
 1. Finish co-editing, wait for **Synced** and save the files you want to show. Review all pages, scripts and styles. A demo runs saved project code on each participating computer.
 2. As an editor or owner, open **Preview**. If **Load changes** appears, inspect the changes first. Choose **Present → Present saved site**. If your preview includes a private draft, it switches to the saved version and keeps the draft in the editor.
@@ -66,7 +72,7 @@ One presenter can lead at a time. Any project save, including a co-edit batch, f
 
 ## Co-editing and recovery
 
-Use 1.0.0 on both computers for team demos, checkpoints and draft recovery. Invitations from 0.5 are incompatible. Upgrade both installations, then start a fresh private session. The same feature works with local accounts and desktop windows. No third-party collaboration service is required.
+Use the same 1.1 beta on both computers for Internet invitations. After upgrading, start a fresh session. Co-editing also works with local accounts and desktop windows without an external relay.
 
 1. Give your teammate **Editor** access. Open the same file and save or copy any outstanding private drafts. Each writer selects **Co-edit** in the editor footer. This starts automatic saving to the host and shares your cursor on that file.
 2. Type on the same line. Names and colored cursors identify other writers. Synvora merges concurrent insertions and deletions. Check the combined code before running it. A successful merge can still contain a programming mistake.
@@ -86,11 +92,12 @@ Use 1.0.0 on both computers for team demos, checkpoints and draft recovery. Invi
 | Cannot reach or verify host | Check that sharing is still active, the adapter matches the route, both clocks are correct and the network allows the displayed TCP port. Ask IT about isolation or firewall rules. Keep the firewall enabled. |
 | Invalid or expired invite | Copy the entire fresh code, including the beginning and end. Codes stop working after use, cancellation or stopping the host. |
 | Host address changes or laptop sleeps | Reconnect the network. If the session cannot resume, export drafts, restart sharing and issue fresh codes. |
-| No working private route | Exchange a reviewed project copy from Explorer for offline work. This does not sync changes. |
+| No working private route | Choose **Internet** if your network permits it. For offline work, exchange a reviewed project copy from Explorer. Offline copies do not sync. |
+| Relay at capacity or unreachable | Check outbound WebSockets on port 443 and the relay domain. A healthy service may still be full. Retry later or create fresh invitations on another trusted relay. |
 
 ## Pilot checklist
 
-The automated tests pair independent local services over encrypted loopback and exercise guest roles. Before declaring cross-network support verified, repeat the following on two actual computers on campus and again from two different homes.
+The automated tests can pair independent services through loopback or a public relay on one PC. Repeat the following on two physical computers on campus and again from two different homes. Record the direct and Internet routes separately.
 
 - Record app versions, OS, route, setup time and any cost. Keep invites and network identifiers out of public reports.
 - Confirm the numbers match. Decline one request, then admit a viewer and an editor with new codes.

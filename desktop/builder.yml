@@ -30,6 +30,7 @@ extraResources:
       - backend/workspace.js
       - backend/presentation.js
       - backend/team.js
+      - backend/relay.js
       - backend/coedit.js
       - backend/project.js
       - backend/history.js

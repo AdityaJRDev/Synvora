@@ -6,6 +6,8 @@ const { randomBytes, randomUUID } = require('node:crypto');
 const { ChangeSet } = require('@codemirror/state');
 const { createHub } = require('../server');
 const { sqliteStore } = require('../config/db');
+const { WebSocketServer } = require('ws');
+const { RelayAgent, endpoint } = require('../relay');
 const { privateIP, parseInvite } = require('../team');
 
 async function wait(socket, event) {
@@ -42,7 +44,38 @@ test('only IPv4 private network or CGNAT addresses are eligible', () => {
     assert.ok(!privateIP(ip));
 });
 
-test('two independent hubs share one workspace only after approval, with revocable roles', { timeout: 30000 }, async t => {
+async function route(t, internet) {
+  if (!internet) return { address: '127.0.0.1' };
+  if (process.env.TEST_SYNVORA_RELAY) return { mode: 'internet', relay: process.env.TEST_SYNVORA_RELAY };
+  const { createRelay } = await import('../../relay/server.mjs');
+  const relay = createRelay(WebSocketServer);
+  t.after(() => relay.close());
+  relay.server.listen(0, '127.0.0.1');
+  await once(relay.server, 'listening');
+  // The noServer adapter handles upgrades directly, so observe the switch itself.
+  const forward = relay.rooms.message.bind(relay.rooms);
+  let frames = 0;
+  relay.rooms.message = (ws, data) => {
+    if (typeof data !== 'string') frames++;
+    for (const sample of ['console.log', 'Study group', 'River', 'chat-message', 'Guest'])
+      assert.ok(!data.includes(sample), 'No plaintext project or guest data at relay');
+    forward(ws, data);
+  };
+  t.after(() => assert.ok(frames > 0, 'Observed binary relay traffic'));
+  return { mode: 'internet', relay: 'ws://127.0.0.1:' + relay.server.address().port };
+}
+
+test('custom relay endpoints require a public WSS hostname without credentials, paths or ports', () => {
+  for (const value of ['ws://127.0.0.1:8787','wss://127.0.0.1','wss://localhost','wss://a.internal',
+    'wss://relay.example.org:8080', 'wss://user:pass@example.org', 'wss://example.org/?token=bad', 'http://example.org'])
+    assert.throws(() => endpoint(value));
+  assert.equal(endpoint('wss://relay.example.org'), 'wss://relay.example.org');
+});
+
+for (const internet of [false, true]) {
+const mode = internet ? 'relay' : 'private';
+test(mode + ': two independent hubs share one workspace only after approval, with revocable roles', { timeout: 60000 }, async t => {
+  const network = await route(t, internet);
   const host = await device(t);
   const other = await device(t);
   const room = await host.post('workspaces', { name: 'Study group', code: 'console.log(1)' });
@@ -50,7 +83,7 @@ test('two independent hubs share one workspace only after approval, with revocab
   await wait(owner, 'connect');
   const control = (action, data) => ask(owner, 'share-control', { action, ...data });
   assert.ok((await control('start', { address: '0.0.0.0' })).error);
-  assert.deepEqual(await control('start', { address: '127.0.0.1' }), {});
+  assert.deepEqual(await control('start', network), {});
   const { invitation: cancelled } = await control('invite', { role: 'viewer' });
   await control('cancel');
   const invalid = other.open({ invite: cancelled, name: 'River' });
@@ -59,7 +92,8 @@ test('two independent hubs share one workspace only after approval, with revocab
   await ask(owner, 'project', { action: 'archive', seq: 1, id: hidden.created });
   async function request(role) {
     const { invitation } = await control('invite', { role });
-    assert.throws(() => parseInvite(invitation, false));
+    if (network.relay?.startsWith('wss://')) assert.equal(parseInvite(invitation, false).relay, network.relay);
+    else assert.throws(() => parseInvite(invitation, false));
     const pending = wait(owner, 'share-state');
     const guest = other.open({ invite: invitation, name: 'River' });
     const check = await wait(guest, 'team-waiting');
@@ -99,6 +133,10 @@ test('two independent hubs share one workspace only after approval, with revocab
   assert.equal((await ask(guest, 'snapshot')).code, 'console.log(1)');
   assert.equal((await ask(guest, 'snapshot')).project.entries.length, 1);
   assert.equal((await ask(owner, 'snapshot')).project.entries.length, 2);
+  const large = { fileId: 'main', revision: 0, code: 'あ'.repeat(63000) };
+  const largeUpdate = wait(viewer, 'live-edit');
+  assert.ok(!(await ask(guest, 'live-edit', large)).error);
+  assert.equal((await largeUpdate).code.length, large.code.length);
   assert.ok((await ask(guest, 'project', { action: 'restore', seq: 2, id: hidden.created })).error);
   assert.ok((await ask(guest, 'preview-session')).ticket);
   const html = await ask(owner, 'project', { action: 'create', seq: 2, path: 'index.html', code: '<p>Hello</p>' });
@@ -156,7 +194,7 @@ test('two independent hubs share one workspace only after approval, with revocab
   await control('stop');
   assert.match(await ended, /stopped|closed/);
   assert.equal((await ask(owner, 'snapshot')).code, edit.code);
-  await control('start', { address: '127.0.0.1' });
+  await control('start', network);
   const { invitation: fresh } = await control('invite', { role: 'editor' });
   const changed = fresh.split('~');
   changed[3] = cancelled.split('~')[3];
@@ -165,13 +203,14 @@ test('two independent hubs share one workspace only after approval, with revocab
   await control('stop');
 });
 
-test('a full team receives 100 ordered edits across five independent hubs', { timeout: 30000 }, async t => {
+test(mode + ': a full team receives 100 ordered edits across five independent hubs', { timeout: 60000 }, async t => {
+  const network = await route(t, internet);
   const host = await device(t);
   const room = await host.post('workspaces', { name: 'Team capacity', code: 'OK' });
   const owner = host.open({ workspace: room._id });
   await wait(owner, 'connect');
   const control = (action, data) => ask(owner, 'share-control', { action, ...data });
-  assert.deepEqual(await control('start', { address: '127.0.0.1' }), {});
+  assert.deepEqual(await control('start', network), {});
   const clients = [owner];
   for (let i = 1; i <= 4; i++) {
     const peer = await device(t);
@@ -217,18 +256,20 @@ test('a full team receives 100 ordered edits across five independent hubs', { ti
   assert.equal((await ask(owner, 'snapshot')).project.entries[0].code, code);
 });
 
-test('an interrupted connection resumes with its own secret until the owner signs out', { timeout: 20000 }, async t => {
+test(mode + ': an interrupted connection resumes with its own secret until the owner signs out', { timeout: 30000 }, async t => {
+  const network = await route(t, internet);
   const host = await device(t);
   const room = await host.post('workspaces', { name: 'Reconnect', code: '//' });
   const owner = host.open({ workspace: room._id });
   await wait(owner, 'connect');
   const control = (action, data) => ask(owner, 'share-control', { action, ...data });
-  await control('start', { address: '127.0.0.1' });
+  await control('start', network);
   const { invitation } = await control('invite', { role: 'editor' });
-  const { host: address, port, cert, token } = parseInvite(invitation, true);
+  const { host: address, port, cert, token, relay, room: channel } = parseInvite(invitation, true);
   const resume = randomBytes(32).toString('base64url');
   const pending = wait(owner, 'share-state');
   const peer = io('https://' + address + ':' + port, {
+    ...(relay ? { agent: new RelayAgent(relay, channel) } : {}),
     transports: ['websocket'], ca: cert.toString(), auth: { token, resume, name: 'Guest' },
   });
   t.after(() => peer.disconnect());
@@ -256,3 +297,4 @@ test('an interrupted connection resumes with its own secret until the owner sign
   await host.post('logout', {});
   assert.match(await ended, /stopped/);
 });
+}

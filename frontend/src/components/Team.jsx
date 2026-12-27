@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Check, Copy, Network, Radio, Users, X } from 'lucide-react'
+import { Check, Copy, Globe, Network, Radio, Users, Wifi, X } from 'lucide-react'
 import './Team.css'
 
 function Panel({ title, close, children }) {
@@ -17,8 +17,12 @@ export function JoinTeam({ close, open }) {
   const [code, setCode] = useState('')
   const [name, setName] = useState('')
   const [error, setError] = useState('')
-  const [version, address, port] = code.trim().split('~')
-  const valid = version === 'synvora6' && /^[\d.]{7,15}$/.test(address) && /^\d{4,5}$/.test(port)
+  const parts = code.trim().split('~')
+  const [version, address, port] = parts
+  const internet = version === 'synvora7'
+  const valid = parts.length === 5 && (internet
+    ? /^(wss:\/\/[a-z0-9.-]+|ws:\/\/127\.0\.0\.1:\d{4,5})$/.test(address) && /^[\w-]{43}$/.test(port)
+    : version === 'synvora6' && /^[\d.]{7,15}$/.test(address) && /^\d{4,5}$/.test(port))
   function join(e) {
     e.preventDefault()
     if (version === 'synvora5') return setError('Ask the host to upgrade to the same Synvora version and send a new code.')
@@ -28,11 +32,13 @@ export function JoinTeam({ close, open }) {
   }
   return <Panel title="Join team" close={close}>
     <form className="stack" onSubmit={join}>
-      <p>Connect to the same Wi-Fi or private VPN. Only use a code sent privately by a host you trust.</p>
+      <p>Use a private invite from a trusted host. Internet invites include the relay address. Network invites need the same Wi-Fi or VPN.</p>
       <label>Display name<input required maxLength="32" value={name} placeholder="How teammates will see you" onChange={e => setName(e.target.value)}/></label>
       <label>Invite code<textarea required rows="3" maxLength="2500" autoComplete="off" spellCheck="false"
         placeholder="Paste your one-time code" value={code} onChange={e => setCode(e.target.value)}/></label>
-      {valid && <p className="teamAddress">Host · {address}:{port}</p>}
+      {valid && (internet ? <div className="relayInfo"><p className="teamAddress">Internet · {address}</p>
+        <p>Check this address with the host. The relay can see your IP address and connection times. Compare the six digits before approval.</p>
+      </div> : <p className="teamAddress">Host · {address}:{port}</p>)}
       <p>The host stores your saves and messages. Leaving or reloading requires a new invite.</p>
       {error && <p role="alert">{error}</p>}
       <button className="primary" disabled={!name.trim() || !code.trim()}><Users/> Request access</button>
@@ -44,6 +50,11 @@ export function ShareTeam({ state, close, code, setCode }) {
   const { sharing, connection } = state
   const [networks, setNetworks] = useState(null)
   const [address, setAddress] = useState('')
+  const [internet, setInternet] = useState(false)
+  const [relay, setRelay] = useState('')
+  const [preset, setPreset] = useState('')
+  const [community, setCommunity] = useState('')
+  const [custom, setCustom] = useState(false)
   const [role, setRole] = useState('viewer')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -53,6 +64,10 @@ export function ShareTeam({ state, close, code, setCode }) {
     if (!connection) return
     connection.timeout(5000).emitWithAck('share-control', { action: 'options' }).then(result => {
       setNetworks(result.networks)
+      setCommunity(result.community)
+      setCustom(!result.relay)
+      setPreset(result.relay || '')
+      setRelay(result.relay || '')
       setAddress(result.networks[0]?.address || '')
     }).catch(() => setError('Cannot load available networks. Reopen Share.'))
   }, [connection])
@@ -60,7 +75,8 @@ export function ShareTeam({ state, close, code, setCode }) {
     setBusy(true)
     setError('')
     setNotice('')
-    const result = await state.send('share-control', { action, id, role, address }, setError)
+    const route = internet ? { mode: 'internet', relay: relay.trim().toLowerCase().replace(/\/$/, '') } : { address }
+    const result = await state.send('share-control', { action, id, role, ...route }, setError)
     if (result?.invitation) setCode(result.invitation)
     if (result && action === 'stop') { setCode(''); close() }
     setBusy(false)
@@ -75,16 +91,39 @@ export function ShareTeam({ state, close, code, setCode }) {
   return <Panel title={sharing ? 'Manage team' : 'Share workspace'} close={close}>
     <div className="stack">
       {!sharing ? <>
+        <div className="teamRoutes" role="group" aria-label="Connection">
+          <button disabled={busy} aria-pressed={!internet} onClick={() => { setInternet(false); setError('') }}><Wifi/> Wi-Fi / VPN</button>
+          <button disabled={busy} aria-pressed={internet} onClick={() => { setInternet(true); setError('') }}><Globe/> Internet</button>
+        </div>
+        {internet ? <>
+          <p>Invite teammates on other networks. Your computer keeps the project. Guests connect using your invite.</p>
+          {custom ? <>
+            <label>Synvora Relay address<input autoComplete="off" autoCapitalize="off" spellCheck="false" maxLength={256}
+              placeholder="wss://relay.example.org" disabled={busy} value={relay} onChange={e => setRelay(e.target.value)}/></label>
+            <p>Use a trusted Synvora Relay v1 server. Your provider’s hosting limits and charges apply.</p>
+            {preset && <button disabled={busy} onClick={() => { setRelay(preset); setCustom(false); setError('') }}>Use default relay</button>}
+          </> : <div className="relayInfo">
+            <div className="row"><strong>{preset === community ? 'Synvora Community' : 'Your configured relay'}</strong>
+              {preset === community && <span className="guestRole">Free beta</span>}</div>
+            <span className="teamAddress">{preset}</span>
+            <p>{preset === community ? 'Shared capacity. If full, try later or use your own relay.' : 'Your provider’s hosting limits apply.'}</p>
+            <button disabled={busy} onClick={() => { setCustom(true); setRelay(''); setError('') }}>Use another relay</button>
+          </div>}
+          <p>Traffic is encrypted between teammates. The relay sees IP addresses and connection times.</p>
+        </> : <>
         <p>On campus, choose the Wi-Fi adapter. From home, connect both devices to a private VPN first, then choose its adapter.</p>
         {networks?.length === 0 ? <p role="alert">No private IPv4 address found. Connect to Wi-Fi or a private VPN and reopen Share.</p> :
           <label>Network<select value={address} onChange={e => setAddress(e.target.value)}>
             {networks?.map(n => <option key={n.address} value={n.address}>{n.label} · {n.address}</option>)}
           </select></label>}
+        </>}
         <p>Up to four approved guests can read active files, chat history, member names and shared console output. Keep this window open. Sharing ends after 8 hours or when you leave.</p>
-        <button className="primary" disabled={!address || busy} onClick={() => act('start')}><Radio/> Start sharing</button>
+        <button className="primary" disabled={busy || !(internet ? relay.trim() : address)} onClick={() => act('start')}><Radio/> {busy ? 'Connecting…' : 'Start sharing'}</button>
       </> : <>
-        <div className="row"><span className="teamAddress">{sharing.address}:{sharing.port}</span>
+        <div className="row"><span className="teamAddress">{sharing.relay ? 'Internet · ' + sharing.relay : sharing.address + ':' + sharing.port}</span>
           <button className="stopTeam" disabled={busy} onClick={() => act('stop')}>Stop sharing</button></div>
+        {sharing.relay && <p role="status">{sharing.relayStatus === 'reconnecting'
+          ? 'Reconnecting to relay… Keep this window open.' : 'Relay connected. Keep this project open and your computer awake.'}</p>}
         {sharing.guests.length > 0 && <section className="guestList">
           <h3>Guests · {sharing.guests.length}/4</h3>
           {sharing.guests.map(g => <div key={g.id} className="row">
@@ -106,7 +145,7 @@ export function ShareTeam({ state, close, code, setCode }) {
             <option value="viewer">Viewer · read and chat</option>
             <option value="editor">Editor · create, edit and run saved JavaScript</option>
           </select></label>
-          <button className="primary" disabled={busy} onClick={() => act('invite')}><Users/> Create invite</button>
+          <button className="primary" disabled={busy || sharing.relayStatus === 'reconnecting'} onClick={() => act('invite')}><Users/> Create invite</button>
           <p>Each code works once for 10 minutes. You approve each request here. Close this panel to keep working.</p>
         </>}
       </>}

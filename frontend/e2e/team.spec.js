@@ -2,6 +2,8 @@ import { test, expect } from '@playwright/test'
 import { createServer, connect } from 'node:net'
 import { once } from 'node:events'
 import process from 'node:process'
+import { createRequire } from 'node:module'
+import { createRelay } from '../../relay/server.mjs'
 
 const button = (page, name) => page.getByRole('button', { name, exact: true })
 async function register(page, name, url = '/') {
@@ -140,6 +142,64 @@ async function join(guest, invitation) {
   await guest.getByLabel('Invite code').fill(invitation)
   await button(guest, 'Request access').click()
 }
+
+test('Internet invite uses the chosen relay, recovers after relay loss and stops cleanly', async ({ page, browser }) => {
+  const { WebSocketServer } = createRequire(new URL('../../backend/package.json', import.meta.url))('ws')
+  const relay = createRelay(WebSocketServer)
+  relay.server.listen(0, '127.0.0.1')
+  await once(relay.server, 'listening')
+  const url = 'ws://127.0.0.1:' + relay.server.address().port
+  const guest = await browser.newPage()
+  try {
+    await register(page, 'internet-host')
+    await register(guest, 'internet-guest', process.env.SYNVORA_TEST_GUEST_URL)
+    await button(page, 'Blank script').click()
+    await button(page, 'Share').click()
+    await button(page, 'Internet').click()
+    await button(page, 'Use another relay').click()
+    const input = page.getByLabel('Synvora Relay address')
+    await input.fill('https://example.org')
+    await button(page, 'Start sharing').click()
+    await expect(page.getByRole('alert')).toContainText('secure relay')
+    await input.fill(url)
+    await button(page, 'Start sharing').click()
+    await expect(page.locator('.teamAddress')).toContainText(url)
+    await page.getByLabel('Guest role').selectOption('editor')
+    await button(page, 'Create invite').click()
+    const invite = await page.getByLabel(/One-time editor invite/).inputValue()
+    await button(guest, 'Join team').click()
+    await guest.getByLabel('Display name').fill('Ari')
+    await guest.getByLabel('Invite code').fill(invite)
+    await expect(guest.locator('.teamAddress')).toContainText(url)
+    await button(guest, 'Request access').click()
+    await expect(page.locator('.guestList')).toContainText(/\d{6}/)
+    const check = (await page.locator('.guestList').innerText()).match(/\d{6}/)[0]
+    await expect(guest.locator('header')).toContainText('Waiting for host approval · ' + check)
+    await button(page, 'Approve').click()
+    await button(page, 'Close').click()
+    for (const client of [page, guest]) {
+      await button(client, 'Co-edit').click()
+      await expect(client.getByText('Synced', { exact: true })).toBeVisible()
+      await client.locator('.cm-content').focus()
+      await client.keyboard.press('Control+End')
+    }
+    for (const ws of relay.sockets.clients) ws.terminate()
+    await expect(guest.getByText(/Offline · edits kept/)).toBeVisible()
+    await guest.keyboard.insertText('GUEST')
+    await page.keyboard.insertText('HOST')
+    for (const client of [page, guest]) {
+      await expect(client.locator('.cm-content')).toContainText('HOST', { timeout: 15000 })
+      await expect(client.locator('.cm-content')).toContainText('GUEST')
+    }
+    await button(page, 'Sharing').click()
+    await button(page, 'Stop sharing').click()
+    await expect(guest.locator('header')).toContainText('Session ended')
+    await expect.poll(() => relay.rooms.hosts.size).toBe(0)
+  } finally {
+    relay.close()
+    await guest.close()
+  }
+})
 
 test('a disconnected guest merges pending edits, then loses access when removed', async ({ page, browser }) => {
   const guest = await browser.newPage()
