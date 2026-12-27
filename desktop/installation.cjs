@@ -7,6 +7,15 @@ const required = [
   'desktop/service.cjs', 'backend/package.json', 'backend/config/db.js', 'backend/server.js',
   'backend/auth.js', 'backend/workspace.js', 'backend/history.js', 'backend/coedit.js',
   'backend/preview.js', 'backend/preview-runtime.js', 'backend/quickjs.js', 'backend/runner.js',
+  'backend/python.js', 'backend/python-worker.mjs', 'backend/PYTHON-LICENSE.txt', 'backend/PYTHON-NOTICE.txt',
+  'backend/install-python.js', 'backend/python-fs.mjs', 'backend/PYTHON-BUILD-LICENSE.txt',
+  'backend/runtime/python-3.14.11.zip', 'backend/node_modules/fflate/lib/index.cjs',
+  'backend/node_modules/fflate/package.json', 'backend/node_modules/fflate/lib/node.cjs',
+  'backend/node_modules/fflate/lib/node-worker.cjs',
+  'backend/node_modules/@bjorn3/browser_wasi_shim/LICENSE-MIT',
+  'backend/node_modules/@bjorn3/browser_wasi_shim/package.json',
+  ...['index', 'wasi', 'wasi_defs', 'fd', 'debug', 'fs_mem', 'fs_opfs', 'strace']
+    .map(name => 'backend/node_modules/@bjorn3/browser_wasi_shim/dist/' + name + '.js'),
   'backend/presentation.js', 'backend/project.js', 'backend/languages.json', 'backend/team.js', 'backend/relay.js', 'frontend/dist/index.html',
 ];
 

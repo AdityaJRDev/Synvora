@@ -1,0 +1,22 @@
+.pythonBar { display: flex; gap: 8px; align-items: center; padding: 3px 10px; border-top: 1px solid var(--border); color: var(--muted) }
+.pythonBar button { font: 650 13px 'Manrope Variable', sans-serif; padding: 7px }
+.pythonBar span { font-size: 12px }
+.pythonBar button.stopPython { color: #ffaba0 }
+.pythonBar .stopPython svg { width: 12px; fill: currentColor }
+.pythonDialog { width: min(460px, 94vw); max-height: 92dvh; color: #f4f5f7; font: 14px 'Manrope Variable', sans-serif }
+.pythonDialog p { margin: 12px 0 16px }
+.pythonDialog code, .pythonDialog label { color: var(--accent); font: 13px var(--mono) }
+.pythonDialog textarea { width: 100%; padding: 12px; resize: vertical; border-radius: 10px; background: #101114; border: 1px solid #383b43; color: #f4f5f7; font: 14px/1.6 var(--mono) }
+.pythonDialog textarea:focus { outline: 1px solid var(--accent) }
+.pythonDialog button.primary { color: #142008; background: var(--accent) }
+.pythonBar { flex-wrap: wrap }
+.pythonBar select { font: 12px var(--mono); padding: 5px 7px; border: 1px solid #393c44; border-radius: 6px; background: #202227; color: #dce2ec }
+.terminal button.reviewOutput { color: var(--accent); border: 1px solid #425037; background: #222b1d; margin-top: 9px; padding: 6px 10px; font-size: 13px }
+.pythonReview { width: min(650px, 94vw) }
+.pythonChoices { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px }
+.pythonChoices button { background: #22252b; white-space: normal; text-align: left; overflow-wrap: anywhere; max-width: 100%; border: 1px solid var(--border); font: 13px var(--mono) }
+.pythonChoices button[aria-pressed=true] { border-color: #536944; background: #25321d }
+.pythonChoices small { font-family: 'Manrope Variable', sans-serif; color: var(--muted) }
+.pythonReview pre { min-height: 100px; max-height: 32dvh; padding: 15px; margin-bottom: 16px; overflow: auto; tab-size: 2; font: 13px/1.65 var(--mono); background: #0e1013; border: 1px solid var(--border); border-radius: 10px }
+.pythonReview input { color: #f4f5f7; padding: 11px; background: #111317 }
+.pythonReview .primary { margin-top: 16px }

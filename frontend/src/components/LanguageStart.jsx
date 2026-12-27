@@ -6,7 +6,8 @@ import './LanguageStart.css'
 const examples = {
   js: 'const prices = [85, 120, 45]\nconst total = prices.reduce((a, b) => a + b, 0)\nconsole.log("Order total", total)',
   ts: 'type Reading = { city: string, temp: number }\n\nconst readings: Reading[] = [\n  { city: "Salem", temp: 29 },\n  { city: "Chennai", temp: 31 },\n]\n\nconst sum = readings.reduce((n, r) => n + r.temp, 0)\nconsole.log("Average temperature", sum / readings.length)',
-  py: 'from statistics import mean\n\nhours = [2, 4, 1, 5, 3]\nprint("Daily average", mean(hours))\nprint("Weekly total", sum(hours))',
+  py: 'from statistics import mean\nfrom tracker import read_hours, save_report\n\nhours = read_hours("hours.csv")\nprint("Daily average", mean(hours))\nprint("Weekly total", sum(hours))\nsave_report(hours)',
+  csv: 'course,hours\nPython,4\nDesign,2\nDatabases,3',
   java: 'public class Main {\n    public static void main(String[] args) {\n        int[] scores = {76, 94, 88};\n        int best = 0;\n        for (int score : scores) best = Math.max(best, score);\n        System.out.println("Top score " + best);\n    }\n}',
   c: '#include <stdio.h>\n\nint main(void) {\n    for (int i = 1; i <= 8; i *= 2)\n        printf("%d bytes = %d bits\\n", i, i * 8);\n    return 0;\n}',
   cpp: '#include <algorithm>\n#include <iostream>\n#include <vector>\n\nint main() {\n    std::vector<int> times = {23, 18, 21};\n    std::sort(times.begin(), times.end());\n    std::cout << "Best time " << times.front();\n}',
@@ -26,6 +27,26 @@ const examples = {
   yaml: 'name: Campus club\nmembers:\n  - Mira\n  - Dev',
   md: '# Project notes\n\n## Next steps\n\n- [ ] Create the first draft\n- [ ] Review with a teammate',
   txt: 'Project outline\n\nGoal\n\nAudience\n\nNext steps',
+}
+
+function starter(file, code) {
+  const project = sourceProject(file, code)
+  if (file === 'main.py' && code) project.entries.push(
+    { path: 'tracker.py', folder: false, code: [
+      'import csv',
+      'import json',
+      '',
+      'def read_hours(path):',
+      '    with open(path, encoding="utf-8") as data:',
+      '        return [int(row["hours"]) for row in csv.DictReader(data)]',
+      '',
+      'def save_report(hours):',
+      '    with open("report.json", "w", encoding="utf-8") as report:',
+      '        json.dump({"days": len(hours), "total": sum(hours)}, report, indent=2)',
+    ].join('\n') },
+    { path: 'hours.csv', folder: false, code: 'day,hours\nMon,2\nTue,4\nWed,1\nThu,5\nFri,3' },
+  )
+  return project
 }
 
 export default function LanguageStart({ close, create, busy, error }) {
@@ -57,12 +78,14 @@ export default function LanguageStart({ close, create, busy, error }) {
       {ext && <section className="languageSample">
         <div className="row"><strong>{file}</strong><span>{canRun(file) ? 'Run in Synvora' : ext === 'html' ? 'Website preview' : 'Edit and export'}</span></div>
         <pre>{blank ? 'Empty file' : code}</pre>
-        <p>{ext === 'ts' ? 'Run standalone scripts with erasable types. No type checking, imports or JSX.' :
+        <p>{ext === 'py' && blank ? 'Start with an empty main.py and add your own modules and data.' :
+          ext === 'py' ? 'Python 3.14 · Run the study tracker with tracker.py and hours.csv. Review report.json in the console.' :
+          ext === 'ts' ? 'Run standalone scripts with erasable types. No type checking, imports or JSX.' :
           ext === 'js' ? 'Run a standalone script in the console.' : ext === 'html' ? 'Open Preview to see the page.' :
           'Edit, share and co-edit this file. Export it to use with your own tools.'}</p>
         <div className="row">
           <label><input type="checkbox" checked={blank} onChange={e => setBlank(e.target.checked)}/> Blank file</label>
-          <button className="primary" disabled={busy} onClick={() => create(title, sourceProject(file, code))}>Create {title} project <ArrowRight/></button>
+          <button className="primary" disabled={busy} onClick={() => create(title, starter(file, code))}>Create {title} project <ArrowRight/></button>
         </div>
       </section>}
     </div>

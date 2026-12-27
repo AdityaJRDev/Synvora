@@ -6,7 +6,7 @@ export function languageName(path) {
   return path.includes('.') && Object.hasOwn(names, ext) ? names[ext] : null
 }
 export function canRun(path) {
-  return /\.(js|ts)$/i.test(path) && !/\.d\.ts$/i.test(path)
+  return /\.(js|ts|py)$/i.test(path) && !/\.d\.ts$/i.test(path)
 }
 export function sourceProject(path, code) {
   return { version: 1, entries: [{ path, folder: false, code }] }

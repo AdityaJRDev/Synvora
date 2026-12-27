@@ -27,7 +27,15 @@ export function useProject({ project, send, setError, guest, edits, sharing, con
   const draft = drafts[file?.id]
   const dirty = draftIds.length > 0 || pending !== null
   const conflict = draft && (file.missing || draft.recovered || (draft.revision !== file.revision && draft.code !== file.code))
-  const runnable = file && !file.missing && canRun(file.path)
+  const [inputs, setInputs] = useState({})
+  const [extended, setExtended] = useState(false)
+  const [pythonRun, setPythonRun] = useState(null)
+  const isPython = Boolean(file && /\.py$/i.test(file.path))
+  const runnable = file && !file.missing && canRun(file.path) && (!isPython || settings.python)
+  const stdin = isPython ? inputs[file.id] ?? '' : ''
+  function setStdin(value) {
+    setInputs(previous => ({ ...previous, [file.id]: value }))
+  }
   const live = status === 'Live' && Boolean(guest || sharing)
   const streams = Object.values(edits).filter(edit =>
     files.some(f => f.id === edit.fileId && f.revision === edit.revision))
@@ -136,9 +144,10 @@ export function useProject({ project, send, setError, guest, edits, sharing, con
   async function save(run = false, replace = false) {
     if (sessionFile && pending !== null) return setError('Wait for your changes to sync before running.')
     if (viewer || !file || busy || (conflict && !replace) || file.missing) return
-    if (run && !runnable) return setError('Select a standalone JavaScript or TypeScript file to run in the console.')
+    if (run && !runnable) return setError('Choose a runnable file supported by the host.')
     setBusy(true)
     try {
+      let seq = project.seq
       let revision = file.revision
       if (draft && draft.code !== file.code) {
         const saved = await send('save', {
@@ -146,10 +155,17 @@ export function useProject({ project, send, setError, guest, edits, sharing, con
         })
         if (!saved || saved.conflict) return
         revision = saved.revision
+        seq++
       }
       discard(file.id)
-      if (run) await send('execute', { command: 'run', fileId: file.id, revision })
-    } finally { setBusy(false) }
+      if (run) {
+        const runId = isPython ? crypto.randomUUID() : undefined
+        if (isPython) setPythonRun(runId)
+        await send('execute', { command: 'run', fileId: file.id, revision, path: file.path, runId,
+          seq: isPython ? seq : undefined, extended: isPython ? extended : undefined,
+          stdin: isPython ? stdin : undefined })
+      }
+    } finally { setPythonRun(null); setBusy(false) }
   }
 
   function ask(action, item) {
@@ -174,6 +190,7 @@ export function useProject({ project, send, setError, guest, edits, sharing, con
   }
 
   return { entries, tabs, file, drafts, draft, dirty, busy, conflict, runnable, viewer, guest,
+    extended, setExtended, isPython, stdin, setStdin, pythonRun, stopPython: () => send('stop-python', { runId: pythonRun }),
     reviewOffline, reviewing: reviewId === file?.id, reviewDraft: () => setReviewId(file.id),
     closeReview: () => setReviewId(null), applyMerge, mergeReview: settings.mergeReview,
     canCoedit: Boolean(settings.coedit && !viewer && status === 'Live' && !file?.missing),

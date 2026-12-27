@@ -1,0 +1,23 @@
+Synvora Python runtime
+
+CPython 3.14.11
+Copyright Python Software Foundation and contributors. See PYTHON-LICENSE.txt.
+https://github.com/python/cpython/tree/v3.14.11
+
+Unofficial WebAssembly distribution built by Brett Cannon with WASI SDK 24.
+MIT build license in PYTHON-BUILD-LICENSE.txt.
+https://github.com/brettcannon/cpython-wasi-build/releases/tag/v3.14.11
+
+Archive SHA-256
+b14b2a33a64ab8b48cc21ab0fcc87d6164de8b60edb174d75a031ccea5112a81
+
+The distribution on disk is unchanged. Synvora adds a 64 or 128 MiB maximum
+to the WebAssembly memory declaration before compilation. Each interpreter
+gets a private virtual copy of active saved files and read-only Python modules.
+
+WASI support uses @bjorn3/browser_wasi_shim 0.4.2 under the MIT license.
+See node_modules/@bjorn3/browser_wasi_shim/LICENSE-MIT.
+https://github.com/bjorn3/browser_wasi_shim
+
+Archive reading uses fflate 0.8.4 under the MIT license.
+See node_modules/fflate/LICENSE.

@@ -2,11 +2,13 @@
 
 *A new space to build together.*
 
-A workspace for students and small teams. Co-edit code across computers, preview websites and run standalone JavaScript and TypeScript.
+A workspace for students and small teams. Co-edit code across computers, preview websites and run Python projects and standalone JavaScript and TypeScript files.
 
-**1.3.0-beta.1 · Windows and browser · ISC**
+**1.5.0-beta.1 · Windows and browser · ISC**
 
-Choose **Start by language** to explore [22 languages and file formats](docs/PROJECTS.md#start-by-language). Open the TypeScript sample and click **Run** to calculate an average. Python, Java, C++, Go, Rust and SQL support editing, collaboration and export. Run those files with your own tools.
+**Run multi-file Python projects offline.** Choose **Start by language → Python → Create Python project** and click **Run**. The study tracker imports `tracker.py`, reads `hours.csv` and generates `report.json`. Click **Review files** to inspect the report before adding it to the project. Try [a script with input](docs/PROJECTS.md#run-python) or co-edit a file with a teammate. The host runs the saved script and shares the output. No separate Python installation, API key or paid service is required.
+
+Explore [23 languages and file formats](docs/PROJECTS.md#start-by-language). Java, C++, Go, Rust and SQL support editing, collaboration and export. Run those files with your own tools.
 
 You can still use [offline merge review](docs/RECOVERY.md#review-offline-edits). When two editors replace the same text during a disconnect, the first accepted edit stays shared and the other editor can compare a private draft with the saved file. Synvora checks the revision again before saving the reviewed result.
 
@@ -61,7 +63,7 @@ See [Project files and live preview](docs/PROJECTS.md) for supported features, t
 
 ## Windows desktop preview
 
-The Windows x64 build includes the app, local server, SQLite and the JavaScript and TypeScript runner. It runs offline and requires no separate developer tools. This preview is unsigned. Only use a build you trust and respect your device's software policies.
+The Windows x64 build includes the app, local server, SQLite and the Python, JavaScript and TypeScript runtimes. It runs offline and requires no separate developer tools. This preview is unsigned. Only use a build you trust and respect your device's software policies.
 
 1. Run the verified Synvora installer or [build it from source](docs/DESKTOP.md). Choose a folder for Synvora, leave **Run Synvora** checked and click **Finish**. Reopen it from the desktop shortcut or the Windows Start menu.
 2. Choose **Continue on this device** and open **Quiz scorer**. Click **Run** to see your score. Choose **Import source** to open a copy of a supported UTF-8 file.
@@ -70,6 +72,8 @@ The Windows x64 build includes the app, local server, SQLite and the JavaScript 
 Desktop and browser installations have separate data by default. Shared saves go to the host's library. See the [desktop guide](docs/DESKTOP.md) for backup, recovery, installation and testing.
 
 ## Run the browser version for ₹0
+
+Setup downloads the [pinned CPython WASI archive](https://github.com/brettcannon/cpython-wasi-build/releases/tag/v3.14.11) once from GitHub and verifies its SHA-256. To reuse a local copy, set `SYNVORA_PYTHON_ARCHIVE` to its absolute path before setup. The Windows installer includes the runtime. Running Python never needs a download.
 
 Use an existing computer with Node.js 22.13+ and npm. Node 22.20 was used for the local checks. The first setup downloads dependencies. The default installation requires no subscription, card, paid API, external database, Docker or AI model.
 
@@ -96,6 +100,8 @@ If the same version is running, a second start prints its URL and version. If th
 **Upgrading from Nexus?** Close the older app or server first. Synvora recognizes existing browser databases at `backend/data/nexus.sqlite` and imports earlier `.nexus.json` project copies. Existing `NEXUS_DB` and `NEXUS_RUNNER` settings remain supported when their `SYNVORA_` replacements are absent. See [desktop upgrades](docs/DESKTOP.md#upgrading-from-nexus) for library selection.
 
 Users, memberships, workspace names, saved code, chat and panel positions live in `backend/data/synvora.sqlite`. The latest 100 messages load on entry. Version history stays with the host library. Draft recovery copies stay on the editing device. Console history and camera position are local to a tab. Sessions expire after 12 hours or a server restart. Back up the data directory with the server stopped. Keep it private.
+
+The Python console uses CPython 3.14.11 in WebAssembly. It runs a temporary copy of saved project files with a 5 s / 64 MiB or 10 s / 128 MiB limit and up to 16,000 bytes of console output. Generated files stay temporary until an editor saves a copy. The bundled standard library is a subset. There is no pip, network or host filesystem access. Use trusted projects and teammates. See [Python runtime notices](backend/PYTHON-NOTICE.txt).
 
 The console evaluates synchronous JavaScript in a fresh QuickJS worker per run. For standalone `.ts` files, the worker removes erasable TypeScript syntax first. It does no type checking. Use `console.log` for file output. No imports, filesystem, browser APIs, Node APIs, installed packages or persistent globals are provided in this mode. Use `run` or `clear` as console shortcuts. Source is limited to 64,000 characters. Output is capped at 16,000 characters.
 

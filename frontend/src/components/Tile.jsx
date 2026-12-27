@@ -5,6 +5,8 @@ import { editorAccess } from './editorAccess'
 import { modeFor } from './modes'
 import { languageName } from '../languages'
 import { Tabs } from './Explorer'
+import { PythonBar } from './PythonConsole'
+import PythonResults from './PythonResults'
 import SharedEditor from './SharedEditor'
 import MergeReview from './MergeReview'
 import { oneDark } from '@codemirror/theme-one-dark'
@@ -101,7 +103,7 @@ function useBottom(list) {
   return ref
 }
 
-export function Console({ state, run }) {
+export function Console({ state, model, run }) {
   const { lines, settings, clear, send } = state
   const [input, setInput] = useState('')
   const ref = useBottom(lines)
@@ -115,19 +117,24 @@ export function Console({ state, run }) {
   }
   return <div className="column terminal">
     <div className="output" ref={ref} role="log" aria-label="Console output">
-      <div className="hint">{state.guest ? 'Team output · Guests can see shared runs.' : settings.useDocker ? 'Bash · Each command runs in a fresh shell.' : 'QuickJS · Enter a JavaScript expression or type run.'}</div>
+      <div className="hint">{model.isPython ? !settings.python ? 'Update the host to Synvora 1.5 to run Python.' :
+        model.viewer ? 'Python · View shared output.' : 'Python 3.14 · Uses saved files · Results shared with your team' :
+        state.guest ? 'Team output · Guests can see shared runs.' : settings.useDocker ? 'Bash · Each command runs in a fresh shell.' : 'QuickJS · Enter a JavaScript expression or type run.'}</div>
       {lines.map((line, i) => line.command ?
         <div key={i} className="command">{line.sender.split('@')[0]} › {line.command}</div> :
-        <pre key={i} className={line.ok ? '' : 'failed'}>{line.output || (line.ok ? 'Done' : 'Execution failed')}</pre>)}
+        <div key={i}><pre className={line.ok ? '' : 'failed'}>{line.output || (line.ok ? 'Done' : 'Execution failed')}</pre>
+          {(line.files || line.omitted) && <PythonResults result={line} model={model} state={state}/>}
+        </div>)}
     </div>
-    {!state.guest && <form onSubmit={submit}><b>›</b>
+    {model.isPython || model.pythonRun ? <PythonBar key={model.file.id} model={model} clear={clear}/> :
+      !state.guest && <form onSubmit={submit}><b>›</b>
       <input aria-label="Console command" maxLength="4000" placeholder={settings.useDocker ? 'Enter a shell command' : 'Try 6 * 7'} value={input} onChange={e => setInput(e.target.value)} />
       <button title="Clear console" type="button" onClick={clear}><Trash2/></button>
     </form>}
   </div>
 }
 
-export function Chat({ state, user }) {
+export function Chat({ state, user, python }) {
   const { messages, send, thinking, settings } = state
   const [input, setInput] = useState('')
   const ref = useBottom(messages)
@@ -139,7 +146,10 @@ export function Chat({ state, user }) {
   }
   return <div className="column">
     <div className="messages" ref={ref} role="log" aria-label="Team messages">
-      {!state.guest && <div className="intro"><Bot/><strong>Synvora Agent</strong>
+      {python ? <div className="intro"><Play/><strong>Running Python together</strong>
+        <p>{state.guest?.role === 'viewer' ? 'Follow the team’s results in the console.' :
+          'Save imported modules and data before running. Review generated files in the console. Use Program input for input().'}</p>
+      </div> : !state.guest && <div className="intro"><Bot/><strong>Synvora Agent</strong>
         <p>{settings.model ? 'Mention @agent to ask the local model about saved main.js.' : 'Type @agent check to check saved JavaScript syntax. Local AI is off.'}</p></div>}
       {messages.map(m => <div key={m._id} className="message">
         <span className={'avatar ' + (m.sender === user.email ? 'self' : '')}>{m.sender === 'Synvora Agent' ? <Bot/> : m.sender[0]}</span>

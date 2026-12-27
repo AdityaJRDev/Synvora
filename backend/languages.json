@@ -18,6 +18,7 @@
   "swift": "Swift",
   "rb": "Ruby",
   "json": "JSON",
+  "csv": "CSV",
   "yaml": "YAML",
   "md": "Markdown",
   "txt": "Plain text",

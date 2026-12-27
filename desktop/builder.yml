@@ -27,6 +27,14 @@ extraResources:
       - backend/server.js
       - backend/auth.js
       - backend/quickjs.js
+      - backend/python.js
+      - backend/install-python.js
+      - backend/python-fs.mjs
+      - backend/runtime/python-3.14.11.zip
+      - backend/PYTHON-BUILD-LICENSE.txt
+      - backend/python-worker.mjs
+      - backend/PYTHON-LICENSE.txt
+      - backend/PYTHON-NOTICE.txt
       - backend/runner.js
       - backend/workspace.js
       - backend/presentation.js

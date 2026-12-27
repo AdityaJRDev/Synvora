@@ -29,6 +29,7 @@ frontend/test-results/
 
 # Local desktop builds
 /release/
+/backend/runtime/
 /desktop/.test-data/
 
 # Local relay deployment and provider secrets

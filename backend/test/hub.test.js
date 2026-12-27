@@ -251,12 +251,34 @@ test('rooms, authentication, revision conflicts, persistence and sign-out', { ti
   assert.ok((await send(peer, 'project', { action: 'purge', seq: archived.project.seq, id: extra.created })).error);
   assert.ok((await send(peer, 'save', { fileId: extra.created, revision: 1, code: 'new' })).conflict);
   let seq = archived.project.seq;
-  for (const path of ['notes.py', 'types.d.ts', 'button.tsx']) {
+  for (const path of ['notes.rb', 'types.d.ts', 'button.tsx']) {
     const other = await send(owner, 'project', { action: 'create', seq, path });
     seq = other.project.seq;
     const blocked = await send(peer, 'execute', { command: 'run', fileId: other.created, revision: 0 });
-    assert.match(blocked.error, /JavaScript or TypeScript/);
+    assert.match(blocked.error, /JavaScript, TypeScript or Python/);
   }
+  const script = await send(owner, 'project', { action: 'create', seq, path: 'grade.PY' });
+  const fileId = script.created;
+  const pythonSave = await send(owner, 'save', { fileId, revision: 0,
+    code: 'import os\nassert os.path.exists("main.js")\nassert not os.path.exists("extra.js")\nprint(int(input()) * 2)' });
+  const payload = { command: 'run', fileId, revision: 1, seq: pythonSave.project.seq, stdin: '21' };
+  for (const bad of [{ revision: 0 }, { seq: undefined }, { seq: 0 }, { extended: 'invalid' }, { path: 'old.py' }, { stdin: 'x'.repeat(4001) }, { stdin: null }]) {
+    assert.ok((await send(peer, 'execute', { ...payload, ...bad })).error);
+  }
+  const commandEvent = once(owner, 'command');
+  const pythonOutput = once(owner, 'output');
+  await send(peer, 'execute', payload);
+  assert.equal((await commandEvent)[0].command, 'run grade.PY · v1');
+  assert.deepEqual((await pythonOutput)[0], { ok: true, output: '42' });
+  const newHelper = await send(owner, 'project', { action: 'create', seq: payload.seq, path: 'helper.py' });
+  assert.match((await send(peer, 'execute', payload)).error, /Project files have changed/);
+  const loop = await send(owner, 'save', { fileId, revision: 1, code: 'while True: pass' });
+  assert.equal(loop.project.seq, newHelper.project.seq + 1);
+  const stopOutput = once(owner, 'output');
+  const executing = send(peer, 'execute', { ...payload, seq: loop.project.seq, revision: 2, runId: 'cancel-early' });
+  await send(peer, 'stop-python', { runId: 'cancel-early' });
+  await executing;
+  assert.match((await stopOutput)[0].output, /stopped/);
   const invalid = { version: 1, entries: [{ path: '../bad.js', folder: false, code }] };
   const before = (await request('workspaces', a)).data;
   await request('workspaces', a, { name: 'Invalid copy', project: invalid }, 400);

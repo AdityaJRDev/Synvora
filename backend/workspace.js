@@ -1,3 +1,4 @@
+const { python } = require('./python');
 const { docker, javascript } = require('./runner');
 const { readProject, editProject, checkCode, ProjectError } = require('./project');
 const { hostControls, joinTeam } = require('./team');
@@ -83,6 +84,7 @@ function registerWorkspace({ io, auth, db, newId, useDocker, model, issuePreview
       shared.queue = result.catch(() => {});
       return result;
     }
+    let pythonRun;
     clients.add(socket);
     function visible(data, guest) {
       if (!guest || !data?.project) return data;
@@ -99,6 +101,7 @@ function registerWorkspace({ io, auth, db, newId, useDocker, model, issuePreview
     presence();
     editing.presence();
     socket.on('disconnect', () => {
+      pythonRun?.controller.abort();
       clients.delete(socket);
       shared.demo.leave(socket);
       editing.leave(socket);
@@ -149,7 +152,7 @@ function registerWorkspace({ io, auth, db, newId, useDocker, model, issuePreview
       const project = readProject(workspace);
       const main = script(project);
       const messages = await db.messages(id);
-      return { project, workspaceId: id, history: true, code: main?.code, revision: main?.revision, layout: workspace.layout, coedit: true, mergeReview: true,
+      return { project, workspaceId: id, history: true, code: main?.code, revision: main?.revision, layout: workspace.layout, coedit: true, mergeReview: true, python: true, pythonProjects: true,
         presentation: shared.demo.snapshot(), messages, model: !role && Boolean(model), useDocker: !role && useDocker };
     });
     on('tile-moved', async ({ tile, x, y }) => {
@@ -217,24 +220,47 @@ function registerWorkspace({ io, auth, db, newId, useDocker, model, issuePreview
         room.emit('thinking', false);
       }
     });
-    on('execute', async ({ command, revision, fileId }) => {
+    on('stop-python', ({ runId }) => {
+      if (pythonRun && pythonRun.id === runId) pythonRun.controller.abort();
+    });
+    on('execute', async ({ command, revision, fileId, stdin = '', runId, path, seq, extended = false }) => {
       if (role && command !== 'run') return { error: 'Guests can only run saved scripts.' };
       if (typeof command !== 'string' || !command.trim() || command.length > 4000) return { error: 'Invalid command.' };
       if (running.has(id) || running.size >= 4) return { error: 'Runner is busy. Try again shortly.' };
       running.add(id);
       try {
         const run = command.trim() === 'run';
-        const file = run && script(readProject(await db.workspace(id)), fileId);
+        // A Stop request can arrive while the saved revision is loading.
+        if (run && runId !== undefined && (typeof runId !== 'string' || runId.length > 64))
+          return { error: 'Invalid run identifier.' };
+        if (run) pythonRun = { id: runId, controller: new AbortController() };
+        const project = run && readProject(await db.workspace(id));
+        const file = run && script(project, fileId);
         if (!socket.connected) return;
-        if (run && (!file || revision !== file.revision || !/\.(js|ts)$/i.test(file.path) || /\.d\.ts$/i.test(file.path)))
-          return { error: 'Open a saved JavaScript or TypeScript script and review it before running.' };
+        if (run && (!file || revision !== file.revision || (path !== undefined && path !== file.path) ||
+            !/\.(js|ts|py)$/i.test(file.path) || /\.d\.ts$/i.test(file.path)))
+          return { error: 'Review the saved JavaScript, TypeScript or Python file before running.' };
+        const py = file && /\.py$/i.test(file.path);
+        if (py && seq !== project.seq)
+          return { error: 'Project files have changed. Review the latest saved files before running Python.' };
+        if (py && typeof extended !== 'boolean') return { error: 'Invalid Python limits.' };
+        if (py && (typeof stdin !== 'string' || stdin.length > 4000 || !stdin.isWellFormed() || stdin.includes('\0')))
+          return { error: 'Use up to 4,000 characters of text for Python input.' };
         const source = file ? file.code : command;
         room.emit('command', { sender: user.email, command: file ? 'run ' + file.path + ' · v' + revision : command });
+        if (py) {
+          // Only saved, active files from the checked snapshot enter the interpreter.
+          const entries = project.entries.filter(item => !item.archive)
+            .map(({ path, folder, code }) => ({ path, folder, code }));
+          const result = await python(source, file.path, stdin, pythonRun.controller.signal, { entries, extended });
+          room.emit('output', result);
+          return;
+        }
         const ts = file && /\.ts$/i.test(file.path);
         const result = ts ? await javascript(source, false, false, true)
           : useDocker && !role ? await docker(id, file ? 'node' : 'bash', source) : await javascript(source, !file);
         room.emit('output', result);
-      } finally { running.delete(id); }
+      } finally { pythonRun = undefined; running.delete(id); }
     });
   }
 }

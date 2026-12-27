@@ -275,6 +275,17 @@ async function run() {
   await page.getByRole('button', { name: 'Run', exact: true }).click();
   await expect(page.getByLabel('Console output')).toContainText('Average temperature 30');
   assert.deepEqual(errors, []);
+  await page.getByTitle('All workspaces').click();
+  await page.getByRole('button', { name: 'Start by language' }).click();
+  await page.getByLabel('Search languages').fill('Python');
+  await page.getByRole('button', { name: 'Create Python project' }).click();
+  await page.getByRole('button', { name: 'Run', exact: true }).click();
+  await expect(page.getByLabel('Console output')).toContainText('Weekly total 15', { timeout: 12000 });
+  await page.getByRole('button', { name: 'Review files (1)' }).click();
+  await expect(page.getByLabel('Generated file contents')).toContainText('"total": 15');
+  await page.getByRole('button', { name: 'Add to project' }).click();
+  await expect(page.getByText('Added report.json to the project.')).toBeVisible();
+  assert.deepEqual(errors, []);
   console.log('Desktop test passed:', profile);
 }
 

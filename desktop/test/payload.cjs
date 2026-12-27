@@ -30,14 +30,17 @@ async function testPayload() {
     const flags = process.argv.slice(2);
     if (flags.length) {
       const paths = { '--upgrade': '0.9.0-beta.1', '--from-rc1': '1.0.0-rc.1', '--from-rc2': '1.0.0-rc.2',
-        '--from-v11': '1.1.0-beta.1', '--from-v12': '1.2.0-beta.1' };
+        '--from-v11': '1.1.0-beta.1', '--from-v12': '1.2.0-beta.1', '--from-v13': '1.3.0-beta.1', '--from-v14': '1.4.0-beta.1' };
       assert.ok(flags.length === 1 && Object.hasOwn(paths, flags[0]),
-        'Choose one upgrade path using --upgrade, --from-rc1, --from-rc2, --from-v11 or --from-v12');
+        'Choose one upgrade path using --upgrade, --from-rc1, --from-rc2, --from-v11, --from-v12, --from-v13 or --from-v14');
       const from = paths[flags[0]];
       const name = 'Synvora-Setup-' + from + '-x64.exe';
       const previous = [path.join(root, 'release', name), path.join(root, 'release', 'v' + from, name)].find(fs.existsSync);
       assert.ok(previous, 'Missing ' + name);
-      assert.equal(digest(previous), require('./baselines.json')[from], 'Expected the verified v' + from + ' installer');
+      // The v1.4 build is local. CI downloads only published baselines.
+      const expected = from === '1.4.0-beta.1' ? '86a5e60a4a1d2e6578977bfb861e11a9d73a34a0da59f506eb82269949a25940'
+        : require('./baselines.json')[from];
+      assert.equal(digest(previous), expected, 'Expected the verified v' + from + ' installer');
       args.push(unpack(previous, path.join(temp, 'Previous Synvora')), from);
     }
     for (const file of ['Synvora.exe', 'resources/app.asar', 'resources/synvora-install.json']) {

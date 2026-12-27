@@ -10,9 +10,10 @@ Choose **Start by language** on the dashboard. Search by name or primary extensi
 
 | What you can do | Supported file types |
 | --- | --- |
+| Run multi-file projects | Python (`.py`) with CSV (`.csv`), JSON and text data |
 | Edit, co-edit, export and run standalone scripts | JavaScript (`.js`) and TypeScript (`.ts`) |
 | Build a website with Preview | HTML (`.html`), CSS (`.css`) and JavaScript (`.js`) |
-| Edit, co-edit and export for external tools | Python (`.py`), Java (`.java`), C (`.c`, `.h`), C++ (`.cpp`, `.cc`, `.cxx`, `.hpp`), C# (`.cs`), Go (`.go`), Rust (`.rs`), SQL (`.sql`), JSX (`.jsx`), TSX (`.tsx`), Kotlin (`.kt`), Dart (`.dart`), Swift (`.swift`) and Ruby (`.rb`) |
+| Edit, co-edit and export for external tools | Java (`.java`), C (`.c`, `.h`), C++ (`.cpp`, `.cc`, `.cxx`, `.hpp`), C# (`.cs`), Go (`.go`), Rust (`.rs`), SQL (`.sql`), JSX (`.jsx`), TSX (`.tsx`), Kotlin (`.kt`), Dart (`.dart`), Swift (`.swift`) and Ruby (`.rb`) |
 | Write data, configuration and notes | JSON (`.json`), YAML (`.yaml`, `.yml`), Markdown (`.md`) and plain text (`.txt`) |
 
 Try **TypeScript → Create TypeScript project → Run**. The console shows `Average temperature 30`. Change the first reading from 29 to 33 and run again to get 32.
@@ -21,12 +22,43 @@ TypeScript runs in QuickJS even on hosts with Docker enabled. A worker uses the 
 
 For a mixed project, use **New file** in Explorer to add another supported file. Use **Export project → Source files (.zip)** to take the project to your own compiler or interpreter. Review exported code before running it. Use the same Synvora version on both devices. Older versions may reject project copies with new extensions.
 
+## Run Python
+
+Choose **Start by language → Python → Create Python project**. Click **Run** or press Ctrl+Enter. The editor saves the active file before running it. Save changes in other tabs first. In co-editing mode, wait for **Synced**.
+
+1. Run `main.py`. It imports `tracker.py` to read `hours.csv` and write `report.json`. Expect `Daily average 3` and `Weekly total 15`.
+2. Choose **Review files** in the console. Inspect the JSON, then choose **Add to project**. Editors can keep a result under a new path in an existing folder. Synvora prevents overwriting an existing file.
+3. In `hours.csv`, change `Mon,2` to `Mon,7` and save. Run `main.py` again. The total is now 20. Save the changed report as `week-two.json` to compare both versions.
+
+![Reviewing the generated JSON report before saving it in Synvora](python-project.png)
+
+Every run starts in the virtual project root. Import a module next to your script or a package from the project root. Resolve data paths from the root, or use `Path(__file__).parent` for paths relative to a nested script. Archived files and private drafts never enter the snapshot. If a teammate changes the project before execution, review the saved files and run again.
+
+Writes and deletions only affect the temporary copy. Only successful runs offer results for review. The console shows up to 16 new or changed supported UTF-8 files totaling 128,000 bytes. Unsupported, oversized or binary results are skipped. Deleted files stay in the original project. Adding a file is an ordinary shared project edit. Save results you need before clearing the console, leaving, or running more commands, since the console keeps only recent entries.
+
+For a program that asks for answers, replace the sample with this script.
+
+```python
+name = input()
+score = int(input())
+print(f"{name} scored {score * 2}")
+```
+
+Open **Program input** below the console. Enter `Mira` on the first line and `41` on the second, choose **Apply input** and click **Run**. The result should be `Mira scored 82`. Supply all answers before running. Too few answers cause an EOFError. Use **Clear input → Apply input** to remove the answers.
+
+![Python code in Synvora using two input lines and printing Mira scored 82](python.png)
+
+- Program input is kept in memory for this file in this window. Leaving the workspace or reloading clears it. Each run sends up to 4,000 characters to the host. Output and tracebacks are shared, so keep secrets out of code and input.
+- The person who started a run can press **Stop** in the console. A run also stops if that connection closes. Other editors can run the next script after this one finishes. Viewers can read shared output.
+- The runtime supports project imports and bundled modules such as `statistics`, `math`, `json`, `random` and `datetime`. It cannot install packages, access your computer's files or open network connections. Use **Export project** for those workflows.
+- A fresh CPython 3.14.11 interpreter runs on the host in WebAssembly, even in Docker mode. Choose **5 s · 64 MiB** or **10 s · 128 MiB** below the console. The memory limit covers WebAssembly linear memory. Console output stops at 16,000 bytes. The temporary filesystem caps cumulative writes and growth at 1,024,000 bytes. Symbolic links and renames are unsupported. Keep all devices on the same v1.5 build.
+
 ## Work in the editor
 
 - Use the file and folder buttons above **Explorer**. Create a folder first, then type a path such as `styles/theme.css`. Hover over a folder or focus it with the keyboard for a shortcut to create a file there.
 - Open files in tabs. Ctrl+S saves the active tab. A dot marks a local draft. The search box filters paths and text, including local edits. Use Ctrl+F in the editor for individual matches.
 - Use the pencil beside a file or folder to rename it or move it to an existing folder. Names change across all sessions. References inside code stay as written. Update links and script paths yourself.
-- **Run** and Ctrl+Enter save and run the active standalone JavaScript or TypeScript file. QuickJS has no DOM or project-wide imports. The chat assistant reads the saved root `main.js`. Choose **Preview** for a website.
+- **Run** and Ctrl+Enter save and run the active Python file or standalone JavaScript or TypeScript file. QuickJS has no DOM or project-wide imports. The chat assistant reads the saved root `main.js`. Choose **Preview** for a website.
 - Select **Canvas** on a wide screen to rearrange the editor, console and chat. Select **Editor** to return to the file tree. Use the sidebar button to reveal the tree on a narrow screen.
 - Click **Shared layout** to make a personal copy for this window. Guests start in **My layout**. Drag a tile by its handle or focus it and press an arrow key to move by 10 units. Hold Shift for 50. **Reset my layout** restores the default positions in this window. Switch back to see the latest shared layout. Personal positions expire when you leave or reload. Only local members can change the shared layout.
 
