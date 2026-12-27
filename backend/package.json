@@ -24,7 +24,6 @@
     "selfsigned": "^5.5.0",
     "socket.io": "^4.8.3",
     "socket.io-client": "^4.8.4",
-    "synvora-workspace": "file:..",
     "ws": "8.23.4"
   },
   "private": true

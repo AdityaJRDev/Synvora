@@ -21,9 +21,7 @@ async function testPayload() {
   function unpack(installer, destination) {
     fs.mkdirSync(destination);
     const extract = (...args) => execFileSync(seven, ['x', '-bd', '-y', ...args], { cwd: destination, windowsHide: true });
-    // NSIS stores pre-compressed runtimes outside app-64.7z. Older installers
-    // may have the runtime inside the app archive or no Python support.
-    extract(installer, '$PLUGINSDIR\\app-64.7z', 'resources\\hub\\backend\\runtime\\*.zip');
+    extract(installer, '$PLUGINSDIR\\app-64.7z');
     extract(path.join(destination, '$PLUGINSDIR/app-64.7z'), '-o' + destination);
     return path.join(destination, 'Synvora.exe');
   }

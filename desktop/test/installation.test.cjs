@@ -34,6 +34,18 @@ test('desktop, hub, browser and relay manifests and locks agree on the release v
   }
 });
 
+test('the packaged backend cannot link back to the checkout and its release directory', () => {
+  const { name } = require('../../package.json');
+  const manifest = require('../../backend/package.json');
+  const { packages } = require('../../backend/package-lock.json');
+  assert.equal(manifest.dependencies[name], undefined);
+  assert.equal(packages[''].dependencies[name], undefined);
+  for (const [modulePath, entry] of Object.entries(packages)) {
+    if (entry.link) assert.notEqual(path.resolve(__dirname, '../../backend', entry.resolved),
+      path.resolve(__dirname, '../..'), modulePath + ' links to the workspace root');
+  }
+});
+
 test('packaging and startup reject missing assets, stale versions and damaged files', async t => {
   const resources = await fs.mkdtemp(path.join(os.tmpdir(), 'synvora-setup-'));
   t.after(() => fs.rm(resources, { recursive: true, force: true }));
