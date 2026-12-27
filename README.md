@@ -4,7 +4,7 @@
 
 A workspace for students and small teams. Co-edit code across computers, preview websites and run Python projects and standalone JavaScript and TypeScript files.
 
-**1.5.0-beta.1 · Windows and browser · ISC**
+**1.5.0-beta.2 · Windows and browser · ISC**
 
 **Run multi-file Python projects offline.** Choose **Start by language → Python → Create Python project** and click **Run**. The study tracker imports `tracker.py`, reads `hours.csv` and generates `report.json`. Click **Review files** to inspect the report before adding it to the project. Try [a script with input](docs/PROJECTS.md#run-python) or co-edit a file with a teammate. The host runs the saved script and shares the output. No separate Python installation, API key or paid service is required.
 
