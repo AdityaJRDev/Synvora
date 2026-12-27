@@ -149,7 +149,7 @@ function registerWorkspace({ io, auth, db, newId, useDocker, model, issuePreview
       const project = readProject(workspace);
       const main = script(project);
       const messages = await db.messages(id);
-      return { project, workspaceId: id, history: true, code: main?.code, revision: main?.revision, layout: workspace.layout, coedit: true,
+      return { project, workspaceId: id, history: true, code: main?.code, revision: main?.revision, layout: workspace.layout, coedit: true, mergeReview: true,
         presentation: shared.demo.snapshot(), messages, model: !role && Boolean(model), useDocker: !role && useDocker };
     });
     on('tile-moved', async ({ tile, x, y }) => {

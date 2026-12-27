@@ -8,6 +8,7 @@ import { oneDark } from '@codemirror/theme-one-dark'
 import { Check, Play, Undo2, Redo2, Users } from 'lucide-react'
 import { Tabs } from './Explorer'
 import { editorAccess } from './editorAccess'
+import { overlaps } from '../store/merge'
 import './SharedEditor.css'
 
 const colors = ['#80c9ff', '#ffb68f', '#d3a8ff', '#75ecc6', '#ff92bc']
@@ -37,10 +38,16 @@ const cursors = StateField.define({
   provide: field => EditorView.decorations.from(field),
 })
 
-function mount(parent, session, socket, setPending, setMessage) {
+function mount(parent, session, socket, setPending, setMessage, reviewOffline) {
   const { file, client, clientID, language } = session
   let active = true, online = false, sending = false, paused = false
   let peers = [], requested = true, lastCursor = -1, lastRevision = -1
+  let recovering = false, pullFirst = false
+  function interrupted() { recovering = pullFirst = true; online = false }
+  function review(reason) {
+    paused = true
+    reviewOffline(file, view.state.doc.toString(), reason)
+  }
   function fail(message) {
     paused = true
     setMessage(message)
@@ -82,7 +89,16 @@ function mount(parent, session, socket, setPending, setMessage) {
     try {
       const remaining = updates.slice(offset).map(step =>
         ({ clientID: step.clientID, changes: ChangeSet.fromJSON(step.changes) }))
-      view.dispatch(receiveUpdates(view.state, remaining))
+      if (recovering && sendableUpdates(view.state).length) {
+        // An acknowledgement may have been lost. Confirm already committed
+        // work first so it isn't mistaken for a competing offline edit.
+        const echoed = remaining.findLastIndex(u => u.clientID === clientID) + 1
+        if (echoed) view.dispatch(receiveUpdates(view.state, remaining.splice(0, echoed)))
+        if (overlaps(sendableUpdates(view.state), remaining))
+          return review('You and a teammate changed the same text while disconnected.')
+      }
+      if (remaining.length) view.dispatch(receiveUpdates(view.state, remaining))
+      if (!sendableUpdates(view.state).length) recovering = false
       paint()
     } catch { fail('Cannot merge the latest changes. Keep your edits as a draft.') }
   }
@@ -94,30 +110,38 @@ function mount(parent, session, socket, setPending, setMessage) {
     const version = getSyncedVersion(state)
     const cursor = state.selection.main.head
     const pending = sendableUpdates(state)
+    if (recovering && pending.length && !session.mergeReview)
+      return review('This host needs an update to merge offline changes safely.')
     if (!requested && !pending.length && lastCursor === cursor && lastRevision === version) return
     const changes = []
     let bytes = 0
-    for (const u of pending.slice(0, 64)) {
+    // Read the missed updates before sending offline text. The host also
+    // checks the base version on subsequent batches to close the race.
+    for (const u of pending.slice(0, pullFirst ? 0 : 64)) {
       const json = u.changes.toJSON()
       bytes += new TextEncoder().encode(JSON.stringify(json)).length
       if (bytes > 480000) break
       changes.push(json)
     }
-    if (pending.length && !changes.length) return fail('Edit too large. Keep a draft and reduce its size.')
+    if (!pullFirst && pending.length && !changes.length) return fail('Edit too large. Keep a draft and reduce its size.')
     requested = false
     sending = true
     lastCursor = cursor
     lastRevision = version
     try {
       const reply = await socket.timeout(17000).emitWithAck('co-edit',
-        { fileId: file.id, client, version, changes, cursor: changes.length === pending.length ? cursor : null })
+        { fileId: file.id, client, version, changes, recovering, cursor: changes.length === pending.length ? cursor : null })
       if (!active || !online) return
       if (reply.retry) { requested = true; return }
       if (reply.error) {
+        if (reply.review && sendableUpdates(view.state).length)
+          return review('The host no longer has the edit history needed to merge automatically.')
         if (/Waiting for the host|No valid reply/.test(reply.error)) { requested = true; return }
         return fail(reply.error)
       }
+      pullFirst = false
       receive(reply)
+      if (!sendableUpdates(view.state).length) recovering = false
       if (!paused) setMessage('')
     } catch {
       if (active) { requested = true; setMessage('Retrying sync…') }
@@ -125,11 +149,14 @@ function mount(parent, session, socket, setPending, setMessage) {
   }
   const timer = setInterval(flush, 180)
   socket.on('co-update', receive)
+  socket.on('disconnect', interrupted)
+  socket.on('team-reconnecting', interrupted)
   view.focus()
   return {
     view,
     refresh(status, authors) {
       const connected = status === 'Live'
+      if (!connected && online) interrupted()
       if (connected && !online) requested = true
       online = connected
       peers = authors
@@ -139,6 +166,8 @@ function mount(parent, session, socket, setPending, setMessage) {
       active = false
       clearInterval(timer)
       socket.off('co-update', receive)
+      socket.off('disconnect', interrupted)
+      socket.off('team-reconnecting', interrupted)
       if (online && socket.connected)
         socket.timeout(17000).emit('co-edit', { client, exit: true }, () => {})
       view.destroy()
@@ -147,15 +176,15 @@ function mount(parent, session, socket, setPending, setMessage) {
 }
 
 export default function SharedEditor({ model, editor }) {
-  const { sessionFile, connection, status, setPending, pending, authors, runnable, save, stopEditing } = model
+  const { sessionFile, connection, status, setPending, pending, authors, runnable, save, stopEditing, reviewOffline } = model
   const parent = useRef(null)
   const controller = useRef(null)
   const [message, setMessage] = useState('Joining…')
   useLayoutEffect(() => {
-    const instance = mount(parent.current, sessionFile, connection, setPending, setMessage)
+    const instance = mount(parent.current, sessionFile, connection, setPending, setMessage, reviewOffline)
     controller.current = instance
     return () => instance.destroy()
-  }, [sessionFile, connection, setPending])
+  }, [sessionFile, connection, setPending, reviewOffline])
   useImperativeHandle(editor, () => controller.current.view)
   useEffect(() => { controller.current.refresh(status, authors) }, [status, authors])
   const peers = authors.filter(a => a.clientID !== sessionFile.clientID)

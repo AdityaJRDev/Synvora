@@ -111,7 +111,7 @@ export function useWorkspace(workspace) {
         setLayout(snapshot.layout || {})
         presentation(snapshot.presentation)
         setSettings({ useDocker: snapshot.useDocker, model: snapshot.model, coedit: snapshot.coedit,
-          workspaceId: snapshot.workspaceId, history: snapshot.history, demos: snapshot.presentation !== undefined })
+          workspaceId: snapshot.workspaceId, history: snapshot.history, mergeReview: snapshot.mergeReview, demos: snapshot.presentation !== undefined })
         setConnection(socket)
         setStatus('Live')
         setError('')

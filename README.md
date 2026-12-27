@@ -4,9 +4,11 @@
 
 A workspace for students and small teams. Edit a website across multiple files, run standalone JavaScript and collaborate with trusted teammates across computers.
 
-**1.1.0-beta.1 · Windows and browser · ISC**
+**1.2.0-beta.1 · Windows and browser · ISC**
 
-This beta adds **Share → Internet** and an [open-source Synvora Relay](relay/README.md). Use the free shared relay or enter a compatible server you operate. The project stays on the host computer. Live sharing needs the host online. No hosting account is required to join.
+This beta adds [offline merge review](docs/RECOVERY.md#review-offline-edits). When two editors replace the same text during a disconnect, the first accepted edit stays shared and the other editor can compare a private draft with the saved file. Synvora checks the revision again before saving the reviewed result.
+
+Use **Share → Internet** with the free community relay or a compatible [Synvora Relay](relay/README.md) you operate. The project stays on the host computer. Live sharing needs the host online. No hosting account is required to join.
 
 **Before upgrading**, save your work, select **Libraries → Save backup** on desktop and close the previous version. Use matching versions on both devices. The Windows installer is unsigned.
 

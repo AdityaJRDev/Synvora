@@ -57,6 +57,38 @@ for (const order of ['AB', 'BA']) test('same-position inserts converge after off
   assert.match(file().code, /^Hello(A!B|BA!) 🌱$/);
 });
 
+test('returning writers inspect competing changes before committing, and an old resolution is rejected', async t => {
+  const { editor, file } = setup(t);
+  const a = editor('A'), b = editor('B');
+  a.type('Hello team', 0, 5);
+  b.type('Welcome', 0, 5);
+  a.accept(await a.sync({ recovering: true }));
+  const pending = await b.sync({ recovering: true });
+  assert.equal(pending.updates.length, 1);
+  assert.equal(file().revision, 1);
+  assert.equal(file().code, 'Hello team 🌱');
+  assert.equal(b.text(), 'Welcome 🌱');
+  assert.match((await b.sync({ resolution: true })).error, /latest version/);
+  assert.equal(file().revision, 1);
+  const c = editor('C');
+  c.type('Welcome team', 0, 10);
+  c.accept(await c.sync({ resolution: true }));
+  assert.equal(file().code, 'Welcome team 🌱');
+  assert.equal(file().revision, 2);
+  assert.equal((await c.sync({ resolution: true })).error, 'Invalid edit. Keep your changes as a draft.');
+});
+
+test('a lost acknowledgement during offline recovery is never applied twice', async t => {
+  const { editor, file } = setup(t);
+  const a = editor('A');
+  a.type('!');
+  await a.sync({ recovering: true });
+  a.accept(await a.sync({ recovering: true }));
+  assert.equal(file().code, 'Hello! 🌱');
+  assert.equal(a.text(), file().code);
+  assert.equal(file().revision, 1);
+});
+
 test('concurrent deletion and insertion keep both intents and survive lost responses', async t => {
   const { editor, file } = setup(t);
   const a = editor('A'), b = editor('B');

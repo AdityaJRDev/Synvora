@@ -1,6 +1,17 @@
 # Version history and draft recovery
 
-Synvora 0.7 keeps project versions on the host and recovery drafts on the computer where you typed. Both use existing storage and need no paid service. Before upgrading, save your tabs and use **Libraries → Save backup** in the old desktop version. The first launch adds a history column to the local library. Older versions cannot be reconstructed retroactively.
+Synvora keeps project versions on the host and recovery drafts on the computer where you typed. Both use existing storage and need no paid service. Before upgrading, save your tabs and use **Libraries → Save backup** in the old desktop version.
+
+## Review offline edits
+
+Use matching v1.2 clients and host. Keep the editor tab open during a brief outage. On reconnect, Co-edit requests the missing edits first. If two people replaced the same text, one change may have already reached the host. The returning editor with an overlapping change leaves Co-edit and gets a private draft.
+
+1. Compare **Your draft** with **Shared**. The highlighted span runs from the first to the last difference, which may include unchanged text. The shared pane shows the revision being reviewed.
+2. **Merged result** starts with the shared file. Edit it to include the changes you want. **Start from draft** or **Start from shared** resets the whole result. Check the full file for unrelated changes before saving.
+3. **Save merge** publishes the result for everyone. If another save arrives first, select **Review latest** and account for the new changes. The review keeps any custom result while updating the shared pane. Select **Co-edit** again when ready.
+4. To postpone the decision, choose **Keep original draft**. The original local text remains available through **Review changes** or **Save a copy**. The temporary merge text is separate from the recovery draft. Copy it before closing if you need to retain it.
+
+You can also choose **Review changes** for a recovered or out-of-date draft while its file still exists. Missing edit history requires manual review. Separate changes, adjacent replacements and simultaneous insertions at the same position still use CodeMirror's automatic merge. Synvora checks text ranges, so always inspect the result for logic errors.
 
 ## Save a checkpoint
 

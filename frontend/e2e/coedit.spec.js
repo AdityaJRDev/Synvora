@@ -1,5 +1,68 @@
 import { test, expect } from '@playwright/test'
 
+test('two offline replacements reconnect together, review one conflict and protect a newer save', async ({ page, browser }, info) => {
+  test.setTimeout(75000)
+  const button = (p, name) => p.getByRole('button', { name, exact: true })
+  const edit = async (p, value) => {
+    await p.locator('.cm-content').focus()
+    await p.keyboard.press('Control+a')
+    await p.keyboard.insertText(value)
+  }
+  await page.goto('/')
+  await page.getByLabel('Email address').fill('merge@example.org')
+  await page.getByLabel('Password').fill('temporary-password')
+  await button(page, 'Create account').click()
+  await button(page, 'Blank script').click()
+  await button(page, 'Co-edit').click()
+  await expect(page.getByText('Synced')).toBeVisible()
+  await edit(page, 'const room = 10')
+  await expect(page.getByText('Synced')).toBeVisible()
+  const writers = await Promise.all([11, 12].map(async room => {
+    const peer = await browser.newPage()
+    await peer.context().addCookies(await page.context().cookies())
+    let link
+    await peer.routeWebSocket(/\/socket\.io\//, ws => { link = ws; ws.connectToServer() })
+    await peer.goto(page.url())
+    await button(peer, 'Co-edit').click()
+    await expect(peer.getByText('Synced')).toBeVisible()
+    await expect(peer.locator('.cm-content')).toHaveText('const room = 10')
+    await peer.context().setOffline(true)
+    await link.close()
+    await expect(peer.getByText(/Offline · edits kept/)).toBeVisible()
+    const value = 'const room = ' + room
+    await edit(peer, value)
+    return { peer, value }
+  }))
+  await Promise.all(writers.map(({ peer }) => peer.context().setOffline(false)))
+  const review = p => p.getByRole('dialog', { name: 'Review changes' })
+  await expect.poll(async () => (await Promise.all(writers.map(w => review(w.peer).isVisible()))).filter(Boolean).length,
+    { timeout: 20000 }).toBe(1)
+  const [a, b] = writers
+  const [loser, winner] = await review(a.peer).isVisible() ? [a, b] : [b, a]
+  const peer = loser.peer
+  await expect(page.locator('.cm-content')).toHaveText(winner.value)
+  await expect(peer.getByLabel('Your draft')).toHaveText(loser.value)
+  await expect(peer.getByLabel('Merged result')).toHaveValue(winner.value)
+  await peer.screenshot({ path: info.outputPath('merge-review.png') })
+  await button(peer, 'Keep original draft').click()
+  await expect(peer.locator('.cm-content')).toHaveText(loser.value)
+  await button(peer, 'Review changes').click()
+  await peer.getByLabel('Merged result').fill('const room = 14')
+  await edit(page, 'const room = 15')
+  await expect(button(peer, 'Save merge')).toBeDisabled()
+  await button(peer, 'Review latest').click()
+  await expect(peer.getByLabel('Merged result')).toHaveValue('const room = 14')
+  await expect(review(peer)).toContainText('const room = 15')
+  await peer.getByLabel('Merged result').fill('const rooms = [14, 15]')
+  await button(peer, 'Save merge').click()
+  await expect(review(peer)).toHaveCount(0)
+  for (const p of [page, peer, winner.peer])
+    await expect(p.locator('.cm-content')).toHaveText('const rooms = [14, 15]')
+  await Promise.all(writers.map(w => w.peer.close()))
+  await page.reload()
+  await expect(page.locator('.cm-content')).toHaveText('const rooms = [14, 15]')
+})
+
 test('an editor reconnects with a local change and merges a same-line peer change', async ({ page, browser }) => {
   await page.goto('/')
   await page.getByLabel('Email address').fill('coedit@example.org')

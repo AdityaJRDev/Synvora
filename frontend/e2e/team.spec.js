@@ -237,6 +237,25 @@ test('a disconnected guest merges pending edits, then loses access when removed'
     for (const client of [guest, page]) {
       await expect(client.locator('.cm-content')).toHaveText(original + 'HOSTGUEST', { timeout: 15000 })
       await expect(client.getByText('Synced', { exact: true })).toBeVisible()
+    }
+    link.interrupt()
+    await expect(guest.getByText(/Offline · edits kept/)).toBeVisible()
+    for (const [client, text] of [[guest, 'guest replacement'], [page, 'host replacement']]) {
+      await client.locator('.cm-content').focus()
+      await client.keyboard.press('Control+a')
+      await client.keyboard.insertText(text)
+    }
+    await expect(page.getByText('Synced', { exact: true })).toBeVisible()
+    link.reconnect()
+    const review = guest.getByRole('dialog', { name: 'Review changes' })
+    await expect(review).toBeVisible({ timeout: 15000 })
+    await expect(review.getByLabel('Your draft')).toHaveText('guest replacement')
+    await expect(review.getByLabel('Merged result')).toHaveValue('host replacement')
+    await review.getByLabel('Merged result').fill('reviewed together')
+    await button(guest, 'Save merge').click()
+    for (const client of [guest, page]) {
+      await expect(client.locator('.cm-content')).toHaveText('reviewed together')
+      if (client === guest) continue
       await button(client, 'Leave co-edit').click()
     }
     await button(page, 'Sharing').click()
@@ -250,7 +269,7 @@ test('a disconnected guest merges pending edits, then loses access when removed'
     await button(page, 'Sharing').click()
     await button(page, 'Stop sharing').click()
     await page.reload()
-    await expect(page.locator('.cm-content')).toHaveText(original + 'HOSTGUEST')
+    await expect(page.locator('.cm-content')).toHaveText('reviewed together')
     await expect(guest.getByText('After removal')).toHaveCount(0)
   } finally {
     link?.close()

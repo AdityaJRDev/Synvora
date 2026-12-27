@@ -7,6 +7,7 @@ import { html } from '@codemirror/lang-html'
 import { css } from '@codemirror/lang-css'
 import { Tabs } from './Explorer'
 import SharedEditor from './SharedEditor'
+import MergeReview from './MergeReview'
 import { oneDark } from '@codemirror/theme-one-dark'
 
 const languages = { js: [javascript()], html: [html()], css: [css()], json: [javascript()], text: [] }
@@ -82,6 +83,7 @@ export function Editor({ model, reportError, jump }) {
         {model.broadcast ? 'Typing shared' : 'Share typing'}</button>}
       <button onClick={exportCode} title={'Export ' + name} aria-label={runnable ? 'Export JavaScript' : 'Export file'}><Download/></button>
       {conflict ? <><span>{file.missing ? 'File removed · draft kept' : draft.recovered ? 'Recovered draft' : 'New version saved'}</span>
+        {!file.missing && <button className="coStart" onClick={model.reviewDraft}>Review changes</button>}
         <button onClick={() => ask('copy', file)}>Save a copy</button>
         {!file.missing && <><button onClick={() => discard(file.id)}>Load theirs</button>
           <button onClick={() => save(false, true)}>Replace with mine</button></>}</> :
@@ -91,6 +93,7 @@ export function Editor({ model, reportError, jump }) {
           {runnable && <button className="primary" onClick={() => save(true)} disabled={busy} title="Save and run (Ctrl+Enter)"><Play fill="currentColor"/> Run</button>}</>}
       </>}
     </footer>
+    {model.reviewing && conflict && !file.missing && <MergeReview model={model}/>}
   </div>
 }
 

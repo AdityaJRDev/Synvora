@@ -1,0 +1,18 @@
+.mergeReview { width: min(960px, 96vw); max-height: 94dvh; color: #f4f5f7; overflow: auto; font-size: 14px }
+.mergeReview .row { flex-wrap: wrap }
+.mergeReview .row > :first-child { margin-right: auto }
+.mergeReview p { color: #c3c7d2; margin: 9px 0 16px; line-height: 1.5 }
+.mergeReview [role=alert] { color: #ffca9f; padding: 9px 0 }
+.mergeReview h3,.mergeReview label { font-weight: 700; font-size: 14px }
+.mergeSources { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 14px; margin-bottom: 18px }
+.mergeSources pre,.mergeReview textarea { position: relative; overflow: auto; background: #101114; color: #f4f5f7;
+  font: 14px/1.55 var(--mono); border: 1px solid var(--border); border-radius: 9px; margin-top: 8px; width: 100%;
+  padding: 14px; white-space: pre-wrap; overflow-wrap: anywhere; height: clamp(105px, 20dvh, 240px) }
+.mergeReview textarea { resize: vertical; min-height: 100px }
+.mergeSources mark { background: #293d54; color: #b5ddff }
+.mergeSources section + section mark { background: #304428; color: var(--accent) }
+@media(max-width: 660px) {
+  .mergeSources { grid-template-columns: minmax(0,1fr) }
+  .mergeReview { padding: 14px }
+  .mergeSources pre { height: 104px }
+}

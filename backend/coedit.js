@@ -2,7 +2,7 @@ const { ChangeSet, Text } = require('@codemirror/state');
 const { rebaseUpdates } = require('@codemirror/collab');
 const { readProject, editProject, checkCode, ProjectError } = require('./project');
 
-const stale = { error: 'Edit history is unavailable. Keep your edits as a draft and compare with the saved file.' };
+const stale = { review: true, error: 'Edit history is unavailable. Keep your edits as a draft and compare with the saved file.' };
 const invalid = { error: 'Invalid edit. Keep your changes as a draft.' };
 
 // Check all lengths before constructing a ChangeSet from a network message.
@@ -53,7 +53,7 @@ function coediting(db, id, clients, history = require('./history').versionHistor
     return [...clients].some(s => s.data.editing?.fileId === fileId);
   }
 
-  async function sync(socket, { fileId, client, version, changes = [], cursor, exit }) {
+  async function sync(socket, { fileId, client, version, changes = [], cursor, exit, recovering, resolution }) {
     if (typeof client !== 'string' || !/^[a-f0-9-]{36}$/.test(client)) return invalid;
     const clientID = socket.data.user.id + ':' + client;
     if (exit) {
@@ -67,6 +67,11 @@ function coediting(db, id, clients, history = require('./history').versionHistor
     const current = readProject(w);
     const file = current.entries.find(f => f.id === fileId && !f.folder && !f.archive);
     if (!file || version > file.revision) return stale;
+    // Under the workspace write queue, a reviewed merge is valid only for the
+    // revision the person actually compared. Never rebase a decision silently.
+    if (resolution && version !== file.revision)
+      return { error: 'The shared file changed. Review the latest version before saving.' };
+    if (resolution && changes.length !== 1) return invalid;
     const over = log.filter(item => item.fileId === fileId && item.version >= version);
     if (over.length !== file.revision - version) return stale;
 
@@ -80,7 +85,9 @@ function coediting(db, id, clients, history = require('./history').versionHistor
         length = step.newLength;
         return { clientID, changes: step };
       });
-      updates = rebaseUpdates(incoming, over);
+      // A second returning writer may have committed since our snapshot.
+      // Return those changes for local inspection without committing this batch.
+      updates = recovering && over.length ? [] : rebaseUpdates(incoming, over);
       if (updates.length) {
         let text = doc;
         for (const step of updates) {
@@ -108,7 +115,7 @@ function coediting(db, id, clients, history = require('./history').versionHistor
       if (err instanceof RangeError || err instanceof TypeError) return invalid;
       throw err;
     }
-    if (socket.connected) {
+    if (socket.connected && !resolution) {
       const previous = socket.data.editing;
       const position = !over.length && Number.isInteger(cursor) && cursor >= 0 && cursor <= 64000 ? cursor : null;
       socket.data.editing = { fileId, clientID, name: socket.data.user.email, revision, cursor: position };

@@ -29,12 +29,15 @@ async function testPayload() {
     const args = [path.join(__dirname, 'smoke.cjs'), unpack(setup, folder)];
     const flags = process.argv.slice(2);
     if (flags.length) {
-      const paths = { '--upgrade': '0.9.0-beta.1', '--from-rc1': '1.0.0-rc.1', '--from-rc2': '1.0.0-rc.2' };
+      const paths = { '--upgrade': '0.9.0-beta.1', '--from-rc1': '1.0.0-rc.1', '--from-rc2': '1.0.0-rc.2',
+        '--from-v11': '1.1.0-beta.1' };
       assert.ok(flags.length === 1 && Object.hasOwn(paths, flags[0]),
-        'Choose one upgrade path using --upgrade, --from-rc1 or --from-rc2');
+        'Choose one upgrade path using --upgrade, --from-rc1, --from-rc2 or --from-v11');
       const from = paths[flags[0]];
-      const previous = path.join(root, 'release', 'Synvora-Setup-' + from + '-x64.exe');
-      assert.equal(digest(previous), require('./baselines.json')[from], 'Expected the published v' + from + ' installer');
+      const name = 'Synvora-Setup-' + from + '-x64.exe';
+      const previous = [path.join(root, 'release', name), path.join(root, 'release', 'v' + from, name)].find(fs.existsSync);
+      assert.ok(previous, 'Missing ' + name);
+      assert.equal(digest(previous), require('./baselines.json')[from], 'Expected the verified v' + from + ' installer');
       args.push(unpack(previous, path.join(temp, 'Previous Synvora')), from);
     }
     for (const file of ['Synvora.exe', 'resources/app.asar', 'resources/synvora-install.json']) {

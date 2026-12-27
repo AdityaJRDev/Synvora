@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { mergeStep } from './merge'
 
 export function useProject({ project, send, setError, guest, edits, sharing, connection, status, settings, coauthors }, userId) {
   const viewer = guest?.role === 'viewer'
@@ -13,6 +14,7 @@ export function useProject({ project, send, setError, guest, edits, sharing, con
   const [drafts, setDrafts] = useState({})
   const [busy, setBusy] = useState(false)
   const [dialog, setDialog] = useState(null)
+  const [reviewId, setReviewId] = useState(null)
   const entries = project?.entries ?? []
   const files = entries.filter(e => !e.folder && !e.archive)
   const lookup = id => files.find(f => f.id === id) || (drafts[id] && { ...drafts[id], id, missing: true })
@@ -35,8 +37,28 @@ export function useProject({ project, send, setError, guest, edits, sharing, con
     if (viewer || draft || busy || !file || file.missing || status !== 'Live') return
     const client = crypto.randomUUID()
     setBroadcast(false)
-    setSessionFile({ file, client, clientID: userId + ':' + client, language })
+    setSessionFile({ file, client, clientID: userId + ':' + client, language, mergeReview: settings.mergeReview })
     select(file.id)
+  }
+  const reviewOffline = useCallback((source, code, reason) => {
+    setDrafts(old => ({ ...old, [source.id]: { code, path: source.path, revision: source.revision, recovered: true, reason } }))
+    setReviewId(source.id)
+    setPending(null)
+    setSessionFile(null)
+  }, [])
+  async function applyMerge(base, result, report) {
+    if (viewer || !settings.mergeReview || busy || !draft || file.missing || file.id !== base.id ||
+        file.revision !== base.revision || file.code !== base.code) return report('Review the latest file first.')
+    setBusy(true)
+    try {
+      const response = await send('co-edit', { fileId: base.id, client: crypto.randomUUID(), version: base.revision,
+        resolution: true, changes: [mergeStep(base.code.replace(/\r\n?/g, '\n'), result)] }, report)
+      if (!response) return
+      if (response.retry || response.revision !== base.revision + 1)
+        return report('Could not confirm the merge. Check the shared file before trying again.')
+      discard(base.id)
+      setReviewId(null)
+    } finally { setBusy(false) }
   }
   function stopEditing() {
     if (pending !== null) {
@@ -87,6 +109,7 @@ export function useProject({ project, send, setError, guest, edits, sharing, con
     select(id)
   }
   function discard(id) {
+    if (reviewId === id) setReviewId(null)
     setDrafts(old => ({ ...old, [id]: undefined }))
   }
   function recover({ id, code, path, revision }) {
@@ -150,6 +173,8 @@ export function useProject({ project, send, setError, guest, edits, sharing, con
   }
 
   return { entries, tabs, file, drafts, draft, dirty, busy, conflict, runnable, viewer, guest,
+    reviewOffline, reviewing: reviewId === file?.id, reviewDraft: () => setReviewId(file.id),
+    closeReview: () => setReviewId(null), applyMerge, mergeReview: settings.mergeReview,
     canCoedit: Boolean(settings.coedit && !viewer && status === 'Live' && !file?.missing),
     sessionFile, pending, setPending, startEditing, stopEditing, authors, connection, status,
     live, broadcast, setBroadcast, streams,
