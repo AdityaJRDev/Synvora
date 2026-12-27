@@ -1,6 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { once } = require('node:events');
+const { randomUUID } = require('node:crypto');
 const { io } = require('../../frontend/node_modules/socket.io-client');
 const { createHub } = require('../server');
 const { readProject, editProject } = require('../project');
@@ -175,10 +176,13 @@ test('rooms, authentication, revision conflicts, persistence and sign-out', { ti
     assert.equal(response.status, expected, JSON.stringify(data));
     return { cookie: response.headers.get('set-cookie')?.split(';')[0], data };
   }
-  async function connect(cookie, workspace, denied = false) {
-    const client = io(base, { auth: { workspace }, extraHeaders: { cookie }, forceNew: true, reconnection: false });
+  async function connect(cookie, workspace, { denied = false, events } = {}) {
+    const client = io(base, { auth: { workspace }, extraHeaders: { cookie }, forceNew: true, reconnection: false, autoConnect: false });
     clients.push(client);
-    await once(client, denied ? 'connect_error' : 'connect');
+    if (events) client.onAny((...packet) => events.push(packet));
+    const ready = once(client, denied ? 'connect_error' : 'connect');
+    client.connect();
+    await ready;
     return client;
   }
   const send = (socket, event, body = {}) => socket.timeout(5000).emitWithAck(event, body);
@@ -201,8 +205,8 @@ test('rooms, authentication, revision conflicts, persistence and sign-out', { ti
   }
   const id = (await request('workspaces', a, { name: 'Project' }, 201)).data._id;
   const otherId = (await request('workspaces', b, { name: 'Private' }, 201)).data._id;
-  await connect('', id, true);
-  await connect(b, id, true);
+  await connect('', id, { denied: true });
+  await connect(b, id, { denied: true });
   const members = 'workspaces/' + id + '/members';
   await request(members, b, { email: alice.email }, 403);
   await request(members, a, { email: bob.email });
@@ -216,13 +220,26 @@ test('rooms, authentication, revision conflicts, persistence and sign-out', { ti
   assert.ok((await preview.text()).includes(launch.proof));
   assert.equal((await fetch(url)).status, 404);
   const peer = await connect(b, id);
-  const outsider = await connect(b, otherId);
-  const leaked = [];
-  outsider.onAny(event => leaked.push(event));
+  const privateEvents = [];
+  const outsider = await connect(b, otherId, { events: privateEvents });
+  // Both presence packets are sent on join. The snapshot acknowledgement comes
+  // after them on this socket, even if they arrive separately from 'connect'.
+  const initial = await send(outsider, 'snapshot');
+  assert.equal(initial.workspaceId, otherId);
+  assert.deepEqual(privateEvents, [['presence', [bob.email]], ['co-presence', []]]);
+  privateEvents.length = 0;
   const received = once(peer, 'chat-message');
   await send(owner, 'chat-message', { text: 'hello', sender: 'Agent', workspaceId: otherId });
   assert.equal((await received)[0].sender, alice.email);
   await send(peer, 'chat-message', { text: '@agent echo hello' });
+  // Bob is in both workspaces. Only his socket in the shared room should see Alice.
+  const edit = { fileId: 'main', version: 0, client: randomUUID() };
+  const joined = once(peer, 'co-presence');
+  assert.equal((await send(owner, 'co-edit', edit)).revision, 0);
+  assert.deepEqual((await joined)[0].map(person => person.name), [alice.email]);
+  const left = once(peer, 'co-presence');
+  await send(owner, 'co-edit', { ...edit, exit: true });
+  assert.deepEqual((await left)[0], []);
   assert.ok((await send(owner, 'tile-moved', { tile: '__proto__', x: 2, y: 3 })).error);
   await send(owner, 'tile-moved', { tile: 'chat', x: 50, y: -22 });
   const code = 'console.log(7 * 6)';
@@ -283,8 +300,10 @@ test('rooms, authentication, revision conflicts, persistence and sign-out', { ti
   const before = (await request('workspaces', a)).data;
   await request('workspaces', a, { name: 'Invalid copy', project: invalid }, 400);
   assert.deepEqual((await request('workspaces', a)).data, before);
-  assert.deepEqual((await send(outsider, 'snapshot')).messages, []);
-  assert.deepEqual(leaked.filter(e => e !== 'presence'), []);
+  const final = await send(outsider, 'snapshot');
+  assert.deepEqual(final.messages, []);
+  assert.deepEqual(final.project, initial.project);
+  assert.deepEqual(privateEvents, []);
   const closed = once(owner, 'disconnect');
   await request('logout', a, {});
   await closed;
