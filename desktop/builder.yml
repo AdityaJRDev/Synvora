@@ -58,6 +58,9 @@ win:
   icon: desktop/icon.ico
   target: nsis
 nsis:
+  # Embed the compressed CPython distribution directly in the installer.
+  # Avoid re-compressing the ZIP inside the main 7-Zip archive.
+  preCompressedFileExtensions: [".zip"]
   oneClick: false
   perMachine: false
   selectPerMachineByDefault: false

@@ -23,6 +23,13 @@ jobs:
         env: &windows-packaging
           ELECTRON_BUILDER_7ZIP_PATH: 'C:\Program Files\7-Zip\7z.exe'
           ELECTRON_BUILDER_COMPRESSION_LEVEL: '3'
+      - &packaging-diagnostics
+        name: Show partial installer files on build failure
+        if: failure()
+        shell: pwsh
+        run: |
+          if (Test-Path release) { Get-ChildItem release -File | Select-Object Name, Length, LastWriteTimeUtc }
+          Get-Process -Name 7z,7za,makensis -ErrorAction SilentlyContinue | Select-Object Name, CPU, WorkingSet
       - name: Verify current setup wizard as a temporary non-admin user
         shell: pwsh
         env:
@@ -44,6 +51,7 @@ jobs:
       - run: npm run desktop:dist
         timeout-minutes: 8
         env: *windows-packaging
+      - *packaging-diagnostics
       - run: npm run desktop:test:payload
       - name: Test Windows setup, shortcuts, upgrade, uninstall and reinstall
         shell: pwsh
