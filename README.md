@@ -4,7 +4,9 @@
 
 A workspace for students and small teams. Co-edit code across computers, preview websites and run Python projects and standalone JavaScript and TypeScript files.
 
-**1.5.0-beta.2 · Windows and browser · ISC**
+**1.6.0-beta.1 · Windows and browser · ISC**
+
+**Use Python packages offline.** Open a Python file, choose **Packages** under the console and install `more-itertools`. Try `from more_itertools import chunked` and `print(list(chunked(range(6), 2)))`. Editors can also [import requirements.txt](docs/PROJECTS.md#python-packages). The project stores dependencies in plain text. The host supplies 14 bundled libraries, including Markdown rendering, SQL formatting, date parsing and table output.
 
 **Run multi-file Python projects offline.** Choose **Start by language → Python → Create Python project** and click **Run**. The study tracker imports `tracker.py`, reads `hours.csv` and generates `report.json`. Click **Review files** to inspect the report before adding it to the project. Try [a script with input](docs/PROJECTS.md#run-python) or co-edit a file with a teammate. The host runs the saved script and shares the output. No separate Python installation, API key or paid service is required.
 
@@ -73,7 +75,7 @@ Desktop and browser installations have separate data by default. Shared saves go
 
 ## Run the browser version for ₹0
 
-Setup downloads the [pinned CPython WASI archive](https://github.com/brettcannon/cpython-wasi-build/releases/tag/v3.14.11) once from GitHub and verifies its SHA-256. To reuse a local copy, set `SYNVORA_PYTHON_ARCHIVE` to its absolute path before setup. The Windows installer includes the runtime. Running Python never needs a download.
+Setup downloads the [pinned CPython WASI archive](https://github.com/brettcannon/cpython-wasi-build/releases/tag/v3.14.11) from GitHub and [14 pinned wheels](backend/python-packages.json) from PyPI. It checks SHA-256 digests before caching these files under `backend/runtime/`. To use local copies, set `SYNVORA_PYTHON_ARCHIVE` to the archive path and `SYNVORA_WHEELHOUSE` to the directory of wheels before setup. The Windows installer includes both. Adding packages and running Python need no downloads.
 
 Use an existing computer with Node.js 22.13+ and npm. Node 22.20 was used for the local checks. The first setup downloads dependencies. The default installation requires no subscription, card, paid API, external database, Docker or AI model.
 

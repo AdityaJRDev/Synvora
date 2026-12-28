@@ -15,6 +15,7 @@ files:
   - desktop/icon.ico
   - backend/project.js
   - backend/languages.json
+  - backend/python-packages.json
   - backend/history.js
   - LICENSE
 extraResources:
@@ -28,6 +29,9 @@ extraResources:
       - backend/auth.js
       - backend/quickjs.js
       - backend/python.js
+      - backend/python-packages.json
+      - backend/requirements.cjs
+      - backend/python-cache.js
       - backend/install-python.js
       - backend/python-fs.mjs
       - backend/runtime/python-3.14.11.zip

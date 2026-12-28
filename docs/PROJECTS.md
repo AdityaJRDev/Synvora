@@ -50,8 +50,38 @@ Open **Program input** below the console. Enter `Mira` on the first line and `41
 
 - Program input is kept in memory for this file in this window. Leaving the workspace or reloading clears it. Each run sends up to 4,000 characters to the host. Output and tracebacks are shared, so keep secrets out of code and input.
 - The person who started a run can press **Stop** in the console. A run also stops if that connection closes. Other editors can run the next script after this one finishes. Viewers can read shared output.
-- The runtime supports project imports and bundled modules such as `statistics`, `math`, `json`, `random` and `datetime`. It cannot install packages, access your computer's files or open network connections. Use **Export project** for those workflows.
-- A fresh CPython 3.14.11 interpreter runs on the host in WebAssembly, even in Docker mode. Choose **5 s · 64 MiB** or **10 s · 128 MiB** below the console. The memory limit covers WebAssembly linear memory. Console output stops at 16,000 bytes. The temporary filesystem caps cumulative writes and growth at 1,024,000 bytes. Symbolic links and renames are unsupported. Keep all devices on the same v1.5 build.
+- The runtime supports project imports, offline packages and bundled modules such as `statistics`, `math`, `json`, `random` and `datetime`. Python cannot access your computer's files or open network connections.
+- A fresh CPython 3.14.11 interpreter runs on the host in WebAssembly, even in Docker mode. Choose **5 s · 64 MiB** or **10 s · 128 MiB** below the console. The memory limit covers WebAssembly linear memory. Console output stops at 16,000 bytes. The temporary filesystem caps cumulative writes and growth at 1,024,000 bytes. Symbolic links and renames are unsupported. Keep all devices on the same v1.6 build.
+
+## Python packages
+
+![Synvora showing the installed Markdown library and its mdurl dependency](python-packages.png)
+
+1. Open a `.py` file and choose **Packages** below the console. Search by library or import name. **Install** pins a version in the root `requirements.txt` and saves it for the team.
+2. Open **requirements.txt** inside Packages to import a file or paste text. Review the list before selecting **Save requirements**. Saving replaces the shared list. You can also edit the file in Explorer.
+3. **In project** shows the full set, including dependencies. Remove a direct package to drop dependencies that nothing else needs. Cached copies remain available for other projects.
+
+For example, save this list and run the script below.
+
+```text
+# Prepare a short report
+python-dateutil==2.9.0.post0
+tabulate==0.10.0
+```
+
+```python
+from dateutil.parser import parse
+from tabulate import tabulate
+
+day = parse("2026-06-05").date()
+print(tabulate([[day, 3]], headers=["Day", "Hours"]))
+```
+
+The host adds `six` for `python-dateutil` and `mdurl` for `markdown-it-py`. The [catalog](../backend/python-packages.json) also includes attrs, humanize, inflection, more-itertools, packaging, sortedcontainers, sqlparse, tomli-w and toolz. Check the import name on each row. Features that need operating-system services may be unavailable in WebAssembly.
+
+Use one name or `name==version` per line. Bare names use the bundled version. Blank lines and # comments are supported. Paths, links, version ranges, extras, pip flags, native extensions and packages outside the catalog are unsupported. Invalid requirements stop the run with a line number. For other libraries, export the project and use a separate Python environment.
+
+The saved root file travels with project exports and history. Nested and archived lists are ignored. Save your requirements draft before running. A new run sees only that project's selected packages in a read-only directory. If a cached wheel is missing or damaged, reinstall the Windows build or run `node backend/install-python.js` in the source checkout.
 
 ## Work in the editor
 

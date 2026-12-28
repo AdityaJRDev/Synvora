@@ -117,7 +117,7 @@ export function Console({ state, model, run }) {
   }
   return <div className="column terminal">
     <div className="output" ref={ref} role="log" aria-label="Console output">
-      <div className="hint">{model.isPython ? !settings.python ? 'Update the host to Synvora 1.5 to run Python.' :
+      <div className="hint">{model.isPython ? !settings.python ? 'Update the host to run Python.' :
         model.viewer ? 'Python · View shared output.' : 'Python 3.14 · Uses saved files · Results shared with your team' :
         state.guest ? 'Team output · Guests can see shared runs.' : settings.useDocker ? 'Bash · Each command runs in a fresh shell.' : 'QuickJS · Enter a JavaScript expression or type run.'}</div>
       {lines.map((line, i) => line.command ?
@@ -126,7 +126,7 @@ export function Console({ state, model, run }) {
           {(line.files || line.omitted) && <PythonResults result={line} model={model} state={state}/>}
         </div>)}
     </div>
-    {model.isPython || model.pythonRun ? <PythonBar key={model.file.id} model={model} clear={clear}/> :
+    {model.isPython || model.pythonRun ? <PythonBar key={model.file.id} model={model} state={state}/> :
       !state.guest && <form onSubmit={submit}><b>›</b>
       <input aria-label="Console command" maxLength="4000" placeholder={settings.useDocker ? 'Enter a shell command' : 'Try 6 * 7'} value={input} onChange={e => setInput(e.target.value)} />
       <button title="Clear console" type="button" onClick={clear}><Trash2/></button>

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Keyboard, Square, Trash2, X } from 'lucide-react'
+import PythonPackages from './PythonPackages'
 import './PythonConsole.css'
 
 function InputDialog({ model, close }) {
@@ -23,7 +24,7 @@ function InputDialog({ model, close }) {
   </dialog>
 }
 
-export function PythonBar({ model, clear }) {
+export function PythonBar({ model, state }) {
   const [editing, setEditing] = useState(false)
   const { pythonRun, stdin, viewer, runnable, busy } = model
   const count = stdin ? stdin.replace(/\n$/, '').split('\n').length : 0
@@ -41,7 +42,8 @@ export function PythonBar({ model, clear }) {
       {count > 0 && <span>{count} {count === 1 ? 'line' : 'lines'}</span>}
       {editing && <InputDialog model={model} close={() => setEditing(false)}/>}
     </>}
+    {!pythonRun && state.settings.pythonPackages && <PythonPackages model={model} state={state}/>}
     <div className="spacer"/>
-    <button title="Clear console" onClick={clear}><Trash2/></button>
+    <button title="Clear console" onClick={state.clear}><Trash2/></button>
   </div>
 }

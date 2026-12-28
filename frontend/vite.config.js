@@ -1,8 +1,12 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
+import { fileURLToPath } from 'node:url'
 
 export default defineConfig({
   plugins: [react()],
+  // Prebundle the host's CommonJS resolver for native ES modules in Vite dev.
+  resolve: { alias: { 'synvora-requirements': fileURLToPath(new URL('../backend/requirements.cjs', import.meta.url)) } },
+  optimizeDeps: { include: ['synvora-requirements'] },
   build: {
     license: { fileName: 'third-party-licenses.md' },
     rolldownOptions: {

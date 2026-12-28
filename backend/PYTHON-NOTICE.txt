@@ -21,3 +21,9 @@ https://github.com/bjorn3/browser_wasi_shim
 
 Archive reading uses fflate 0.8.4 under the MIT license.
 See node_modules/fflate/LICENSE.
+
+Synvora ships the unmodified pure-Python wheels listed in python-packages.json.
+That catalog gives the version, PyPI file URL and SHA-256 for each package.
+The wheels are ZIP archives under runtime/wheels. Each retains the original
+copyright and license files in its .dist-info directory or licenses subfolder.
+The package manager mounts selected wheels from this cache at run time.

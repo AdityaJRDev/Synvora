@@ -1,0 +1,29 @@
+dialog.packageManager { width: min(600px, 94vw); padding: clamp(14px, 4vw, 26px); line-height: 1.5 }
+.packageManager h2 { margin-top: 5px; letter-spacing: -.03em }
+.packageManager p { margin: 8px 0 15px; color: #c2c5cf }
+.packageManager [role=alert] { color: #ffb7ad }
+.packageManager [role=status] { display: flex; align-items: center; gap: 6px; color: var(--accent) }
+.packageManager .packageNote { color: #eec48b }
+.packageViews { display: flex; flex-wrap: wrap; gap: 4px; padding-bottom: 10px; border-bottom: 1px solid var(--border) }
+.packageViews button { border-radius: 8px; padding: 8px 11px }
+.packageViews button[aria-pressed=true] { color: var(--accent); background: #2a3323 }
+.packageSearch { position: relative; display: flex; align-items: center; margin: 14px 0 6px }
+.packageSearch svg { position: absolute; left: 13px; color: var(--muted) }
+.packageSearch input { width: 100%; color: #fff; background: #101114; border: 1px solid var(--border); padding: 10px 12px 10px 40px }
+.packageManager ul { max-height: min(44dvh, 390px); overflow-y: auto; margin: 0; padding: 0 8px 0 0; overscroll-behavior: contain }
+.packageManager li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 14px 1px; color: #bec1cb; font-size: 13px }
+.packageManager li + li { border-top: 1px solid var(--border) }
+.packageManager strong { color: #f8f9fb; font-size: 15px }
+.packageManager small { color: var(--muted); font-size: 12px; margin-left: 8px }
+.packageManager li code { display: inline-block; font-size: 12px; margin-top: 5px }
+.packageManager li button { min-width: 86px; justify-content: center; padding: 8px; border: 1px solid var(--border) }
+.packageManager .installPackage { background: #293422; border-color: #455a36; color: var(--accent) }
+.packageManager li button:hover { background: #383b43 }
+.packageManager button:disabled { opacity: .5; cursor: default }
+.requirementEdit .row { margin-top: 12px; flex-wrap: wrap }
+.packageManager .primary { padding: 10px 14px }
+@media (max-width: 480px) {
+  .packageManager li small { display: block; margin-left: 0 }
+  .packageManager li { font-size: 12px }
+  .packageViews button { font-size: 12px; padding: 7px }
+}

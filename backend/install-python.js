@@ -35,8 +35,8 @@ async function install() {
     await rename(temp, file);
   } finally { await rm(temp, { force: true }); }
 }
-if (require.main === module) install().catch(error => {
-  console.error(error, 'Use SYNVORA_PYTHON_ARCHIVE to supply a local copy of', url);
+if (require.main === module) install().then(() => require('./python-cache').populate()).catch(error => {
+  console.error(error, 'For offline setup, supply SYNVORA_PYTHON_ARCHIVE and SYNVORA_WHEELHOUSE.');
   process.exitCode = 1;
 });
 module.exports = { archive };

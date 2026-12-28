@@ -2,6 +2,8 @@ const { Worker } = require('node:worker_threads');
 const { promisify } = require('node:util');
 const { unzip } = require('fflate');
 const { archive } = require('./install-python');
+const { requirementsFile, resolveRequirements } = require('./requirements.cjs');
+const { packageFiles } = require('./python-cache');
 
 // Cache compiled instructions only. Every run creates a new interpreter and memory.
 let distribution;
@@ -34,17 +36,23 @@ const unavailable = { ok: false, output: 'Python could not start. Check the Synv
 
 async function python(source, path, stdin = '', signal, options = {}) {
   if (signal?.aborted) return stopped;
+  const entries = options.entries || [{ path, code: source, folder: false }];
+  const resolved = resolveRequirements(requirementsFile(entries)?.code);
+  if (resolved.error) return { ok: false, output: resolved.error };
+  let modules;
+  try { modules = await packageFiles(resolved.packages); }
+  catch (error) { return { ok: false, output: error.message }; }
+  if (signal?.aborted) return stopped;
   try {
     const extended = options.extended === true;
     const seconds = extended ? 10 : 5;
     if (!compiled.has(extended)) compiled.set(extended, compilePython(extended)
       .catch(error => { compiled.delete(extended); throw error; }));
     const { runtime, library } = await compiled.get(extended);
-    const entries = options.entries || [{ path, code: source, folder: false }];
     if (signal?.aborted) return stopped;
     return await new Promise(resolve => {
       const worker = new Worker(require.resolve('./python-worker.mjs'), {
-        workerData: { runtime, library, entries, path, stdin }, env: {},
+        workerData: { runtime, library: library.concat(modules), entries, path, stdin }, env: {},
         resourceLimits: { maxOldGenerationSizeMb: 48, maxYoungGenerationSizeMb: 8 },
       });
       let finished = false;

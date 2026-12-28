@@ -9,6 +9,8 @@ const required = [
   'backend/preview.js', 'backend/preview-runtime.js', 'backend/quickjs.js', 'backend/runner.js',
   'backend/python.js', 'backend/python-worker.mjs', 'backend/PYTHON-LICENSE.txt', 'backend/PYTHON-NOTICE.txt',
   'backend/install-python.js', 'backend/python-fs.mjs', 'backend/PYTHON-BUILD-LICENSE.txt',
+  'backend/python-cache.js', 'backend/requirements.cjs', 'backend/python-packages.json',
+  ...require('../backend/python-packages.json').map(item => 'backend/runtime/wheels/' + item.url.split('/').at(-1)),
   'backend/runtime/python-3.14.11.zip', 'backend/node_modules/fflate/lib/index.cjs',
   'backend/node_modules/fflate/package.json', 'backend/node_modules/fflate/lib/node.cjs',
   'backend/node_modules/fflate/lib/node-worker.cjs',

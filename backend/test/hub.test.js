@@ -296,6 +296,12 @@ test('rooms, authentication, revision conflicts, persistence and sign-out', { ti
   await send(peer, 'stop-python', { runId: 'cancel-early' });
   await executing;
   assert.match((await stopOutput)[0].output, /stopped/);
+  const requirements = await send(owner, 'project', { action: 'create', seq: loop.project.seq, path: 'requirements.txt', code: 'six' });
+  const next = await send(owner, 'project', { action: 'move', id: requirements.created, seq: requirements.project.seq, path: 'notes.txt' });
+  const stale = await send(peer, 'project', { action: 'save', id: requirements.created, revision: 0,
+    code: 'tabulate', seq: requirements.project.seq });
+  assert.match(stale.error, /project changed/);
+  assert.deepEqual((await send(owner, 'snapshot')).project, next.project);
   const invalid = { version: 1, entries: [{ path: '../bad.js', folder: false, code }] };
   const before = (await request('workspaces', a)).data;
   await request('workspaces', a, { name: 'Invalid copy', project: invalid }, 400);

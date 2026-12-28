@@ -22,7 +22,7 @@ function collect(bytes) {
   if (n < bytes.length) throw overflow
 }
 const system = new WASI(['/python', '-S', '-B', '-u', '/' + path],
-  ['PYTHONHOME=/.runtime', 'PYTHONPATH=/.runtime/lib/python3.14:/', 'PYTHON_COLORS=0'],
+  ['PYTHONHOME=/.runtime', 'PYTHONPATH=/.runtime/lib/python3.14:/:/.runtime/lib/site-packages', 'PYTHON_COLORS=0'],
   [input, new ConsoleStdout(collect), new ConsoleStdout(collect), fs.root, fs.lib], { debug: false })
 fs.restrict(system)
 const instance = await WebAssembly.instantiate(runtime, { wasi_snapshot_preview1: system.wasiImport })
@@ -40,6 +40,7 @@ let output = new TextDecoder().decode(buffer.subarray(0, length)).trimEnd()
 if (!ok) {
   output = output.replace(/File "\/(?!\.runtime\/)/g, 'File "')
   if (output.includes('EOFError: EOF when reading a line')) message = 'Add one line per input() in Program input, then run again.'
+  if (output.includes('ModuleNotFoundError:')) message = 'Check your saved files or open Packages to find a library by its import name.'
 }
 if (message) output = output.slice(0, limit - message.length - 1) + (output ? '\n' : '') + message
 const result = { ok, output: output.slice(0, limit).toWellFormed() }

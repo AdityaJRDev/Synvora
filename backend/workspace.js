@@ -1,4 +1,5 @@
 const { python } = require('./python');
+const { catalogId } = require('./requirements.cjs');
 const { docker, javascript } = require('./runner');
 const { readProject, editProject, checkCode, ProjectError } = require('./project');
 const { hostControls, joinTeam } = require('./team');
@@ -153,7 +154,7 @@ function registerWorkspace({ io, auth, db, newId, useDocker, model, issuePreview
       const main = script(project);
       const messages = await db.messages(id);
       return { project, workspaceId: id, history: true, code: main?.code, revision: main?.revision, layout: workspace.layout, coedit: true, mergeReview: true, python: true, pythonProjects: true,
-        presentation: shared.demo.snapshot(), messages, model: !role && Boolean(model), useDocker: !role && useDocker };
+        pythonPackages: catalogId, presentation: shared.demo.snapshot(), messages, model: !role && Boolean(model), useDocker: !role && useDocker };
     });
     on('tile-moved', async ({ tile, x, y }) => {
       if (!['editor', 'console', 'chat'].includes(tile) ||
@@ -169,6 +170,9 @@ function registerWorkspace({ io, auth, db, newId, useDocker, model, issuePreview
         if (!socket.connected) return;
         const current = readProject(w);
         if (op.action === 'save') {
+          // Package changes target a specific project snapshot, including the file path.
+          if (op.seq !== undefined && op.seq !== current.seq)
+            return { error: 'The project changed. Review the latest requirements before saving.' };
           const file = script(current, op.id);
           if (!file || op.revision !== file.revision) {
             return { conflict: true, project: current, code: file?.code, revision: file?.revision };

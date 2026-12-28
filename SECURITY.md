@@ -25,6 +25,12 @@ The preview installer is unsigned. Verify its source and checksum, follow Window
 - Data is stored locally in plaintext except password hashes. Protect database files, volumes, backups and browser access. Chat history is retained. There is no automatic deletion or quota. Use synthetic data and keep secrets out of code, chat, prompts and terminal commands.
 - Local model answers can be wrong. Review suggestions before applying them. The assistant receives a portion of the saved file when enabled. Do not configure a hosted model.
 
+## Python packages
+
+Only source setup fetches pinned pure-Python wheels from the URLs in `backend/python-packages.json`. Setup checks the SHA-256 of each file before caching it. The Windows installer includes those wheels. Each run verifies the selected archives before reading them into the worker's read-only virtual library. The host ignores client-supplied package locations and resolves only saved project requirements. No pip commands or installation scripts run. Review third-party code before changing the catalog, including transitive dependencies and licensing.
+
+Editors can change the shared requirements and project files. Review both before running a teammate's changes. A project module can shadow an installed library. The sandbox limits still apply to imported code.
+
 ## Team demos
 
 Only follow a demo after reviewing the entire saved website. Participants explicitly approve a saved project version. The presenter can switch between its HTML pages and width modes. Each participant runs the code in their own preview frame. A code change ends the session. Leaving or pausing stops the local frame. A personal canvas layout only changes tile positions and has no effect on permissions, shared edits or chat.

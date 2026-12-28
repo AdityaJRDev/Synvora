@@ -285,6 +285,16 @@ async function run() {
   await expect(page.getByLabel('Generated file contents')).toContainText('"total": 15');
   await page.getByRole('button', { name: 'Add to project' }).click();
   await expect(page.getByText('Added report.json to the project.')).toBeVisible();
+  await page.getByRole('button', { name: 'Close results' }).click();
+  await page.getByRole('button', { name: 'Packages', exact: true }).click();
+  await page.getByRole('button', { name: 'Install more-itertools' }).click();
+  await expect(page.getByText('Installed more-itertools from the offline cache.')).toBeVisible();
+  await page.getByRole('button', { name: 'Close packages' }).click();
+  await page.getByLabel('Code editor for main.py').focus();
+  await page.keyboard.press('Control+a');
+  await page.keyboard.insertText('from more_itertools import chunked\nprint(list(chunked(range(4), 2)))');
+  await page.getByRole('button', { name: 'Run', exact: true }).click();
+  await expect(page.getByLabel('Console output')).toContainText('[[0, 1], [2, 3]]');
   assert.deepEqual(errors, []);
   console.log('Desktop test passed:', profile);
 }
