@@ -7,6 +7,8 @@ const required = [
   'desktop/service.cjs', 'backend/package.json', 'backend/config/db.js', 'backend/server.js',
   'backend/auth.js', 'backend/workspace.js', 'backend/history.js', 'backend/coedit.js',
   'backend/preview.js', 'backend/preview-runtime.js', 'backend/quickjs.js', 'backend/runner.js',
+  'backend/sql-worker.js', 'backend/node_modules/sql.js/package.json', 'backend/node_modules/sql.js/LICENSE',
+  'backend/node_modules/sql.js/dist/sql-wasm.js', 'backend/node_modules/sql.js/dist/sql-wasm.wasm',
   'backend/python.js', 'backend/python-worker.mjs', 'backend/PYTHON-LICENSE.txt', 'backend/PYTHON-NOTICE.txt',
   'backend/install-python.js', 'backend/python-fs.mjs', 'backend/PYTHON-BUILD-LICENSE.txt',
   'backend/python-cache.js', 'backend/requirements.cjs', 'backend/python-packages.json',

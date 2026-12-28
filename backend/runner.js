@@ -2,6 +2,28 @@ const { Worker } = require('node:worker_threads');
 const { spawn } = require('node:child_process');
 const { randomUUID } = require('node:crypto');
 
+function sql(source, signal) {
+  const stopped = { ok: false, output: 'SQL execution stopped.' };
+  const failed = { ok: false, output: 'SQLite could not finish. Check the installation or try a smaller query.' };
+  if (signal?.aborted) return Promise.resolve(stopped);
+  return new Promise(resolve => {
+    const worker = new Worker(require.resolve('./sql-worker'), { workerData: source, env: {},
+      resourceLimits: { maxOldGenerationSizeMb: 48, maxYoungGenerationSizeMb: 8 } });
+    const abort = () => finish(stopped);
+    const timer = setTimeout(() => finish({ ok: false, output: 'SQL timed out after 5 seconds.' }), 5000);
+    function finish(result) {
+      clearTimeout(timer);
+      signal?.removeEventListener('abort', abort);
+      worker.terminate();
+      resolve(result);
+    }
+    signal?.addEventListener('abort', abort, { once: true });
+    worker.once('message', finish);
+    worker.once('error', () => finish(failed));
+    worker.once('exit', () => finish(failed));
+  });
+}
+
 function javascript(source, echo = false, check = false, typescript = false) {
   return new Promise(resolve => {
     const worker = new Worker(require.resolve('./quickjs'), { workerData: { source, echo, check, typescript }, env: {} });
@@ -53,4 +75,4 @@ function docker(workspace, program, input) {
   });
 }
 
-module.exports = { javascript, docker, dockerArgs };
+module.exports = { javascript, sql, docker, dockerArgs };

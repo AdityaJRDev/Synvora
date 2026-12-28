@@ -1,6 +1,6 @@
 const { python } = require('./python');
 const { catalogId } = require('./requirements.cjs');
-const { docker, javascript } = require('./runner');
+const { docker, javascript, sql } = require('./runner');
 const { readProject, editProject, checkCode, ProjectError } = require('./project');
 const { hostControls, joinTeam } = require('./team');
 const { coediting } = require('./coedit');
@@ -85,7 +85,7 @@ function registerWorkspace({ io, auth, db, newId, useDocker, model, issuePreview
       shared.queue = result.catch(() => {});
       return result;
     }
-    let pythonRun;
+    let activeRun;
     clients.add(socket);
     function visible(data, guest) {
       if (!guest || !data?.project) return data;
@@ -102,7 +102,7 @@ function registerWorkspace({ io, auth, db, newId, useDocker, model, issuePreview
     presence();
     editing.presence();
     socket.on('disconnect', () => {
-      pythonRun?.controller.abort();
+      activeRun?.controller.abort();
       clients.delete(socket);
       shared.demo.leave(socket);
       editing.leave(socket);
@@ -154,7 +154,7 @@ function registerWorkspace({ io, auth, db, newId, useDocker, model, issuePreview
       const main = script(project);
       const messages = await db.messages(id);
       return { project, workspaceId: id, history: true, code: main?.code, revision: main?.revision, layout: workspace.layout, coedit: true, mergeReview: true, python: true, pythonProjects: true,
-        pythonPackages: catalogId, presentation: shared.demo.snapshot(), messages, model: !role && Boolean(model), useDocker: !role && useDocker };
+        sql: true, pythonPackages: catalogId, presentation: shared.demo.snapshot(), messages, model: !role && Boolean(model), useDocker: !role && useDocker };
     });
     on('tile-moved', async ({ tile, x, y }) => {
       if (!['editor', 'console', 'chat'].includes(tile) ||
@@ -224,9 +224,11 @@ function registerWorkspace({ io, auth, db, newId, useDocker, model, issuePreview
         room.emit('thinking', false);
       }
     });
-    on('stop-python', ({ runId }) => {
-      if (pythonRun && pythonRun.id === runId) pythonRun.controller.abort();
-    });
+    function stopRun({ runId }) {
+      if (activeRun && activeRun.id === runId) activeRun.controller.abort();
+    }
+    on('stop-python', stopRun);
+    on('stop-run', stopRun);
     on('execute', async ({ command, revision, fileId, stdin = '', runId, path, seq, extended = false }) => {
       if (role && command !== 'run') return { error: 'Guests can only run saved scripts.' };
       if (typeof command !== 'string' || !command.trim() || command.length > 4000) return { error: 'Invalid command.' };
@@ -237,13 +239,13 @@ function registerWorkspace({ io, auth, db, newId, useDocker, model, issuePreview
         // A Stop request can arrive while the saved revision is loading.
         if (run && runId !== undefined && (typeof runId !== 'string' || runId.length > 64))
           return { error: 'Invalid run identifier.' };
-        if (run) pythonRun = { id: runId, controller: new AbortController() };
+        if (run) activeRun = { id: runId, controller: new AbortController() };
         const project = run && readProject(await db.workspace(id));
         const file = run && script(project, fileId);
         if (!socket.connected) return;
         if (run && (!file || revision !== file.revision || (path !== undefined && path !== file.path) ||
-            !/\.(js|ts|py)$/i.test(file.path) || /\.d\.ts$/i.test(file.path)))
-          return { error: 'Review the saved JavaScript, TypeScript or Python file before running.' };
+            !/\.(js|ts|py|sql)$/i.test(file.path) || /\.d\.ts$/i.test(file.path)))
+          return { error: 'Review the saved JavaScript, TypeScript, Python or SQL file before running.' };
         const py = file && /\.py$/i.test(file.path);
         if (py && seq !== project.seq)
           return { error: 'Project files have changed. Review the latest saved files before running Python.' };
@@ -252,11 +254,15 @@ function registerWorkspace({ io, auth, db, newId, useDocker, model, issuePreview
           return { error: 'Use up to 4,000 characters of text for Python input.' };
         const source = file ? file.code : command;
         room.emit('command', { sender: user.email, command: file ? 'run ' + file.path + ' · v' + revision : command });
+        if (file && /\.sql$/i.test(file.path)) {
+          room.emit('output', await sql(source, activeRun.controller.signal));
+          return;
+        }
         if (py) {
           // Only saved, active files from the checked snapshot enter the interpreter.
           const entries = project.entries.filter(item => !item.archive)
             .map(({ path, folder, code }) => ({ path, folder, code }));
-          const result = await python(source, file.path, stdin, pythonRun.controller.signal, { entries, extended });
+          const result = await python(source, file.path, stdin, activeRun.controller.signal, { entries, extended });
           room.emit('output', result);
           return;
         }
@@ -264,7 +270,7 @@ function registerWorkspace({ io, auth, db, newId, useDocker, model, issuePreview
         const result = ts ? await javascript(source, false, false, true)
           : useDocker && !role ? await docker(id, file ? 'node' : 'bash', source) : await javascript(source, !file);
         room.emit('output', result);
-      } finally { pythonRun = undefined; running.delete(id); }
+      } finally { activeRun = undefined; running.delete(id); }
     });
   }
 }

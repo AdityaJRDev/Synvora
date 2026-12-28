@@ -11,7 +11,7 @@ const secret = () => randomBytes(32).toString('base64url');
 const verifier = value => createHash('sha256').update(value).digest('hex');
 const tokenPattern = /^[\w-]{43}$/;
 const capacity = 4;
-const actions = ['snapshot', 'save', 'project', 'chat-message', 'execute', 'stop-python', 'live-edit', 'co-edit', 'history', 'present'];
+const actions = ['snapshot', 'save', 'project', 'chat-message', 'execute', 'stop-python', 'stop-run', 'live-edit', 'co-edit', 'history', 'present'];
 const updates = ['presence', 'saved', 'thinking', 'chat-message', 'command', 'output', 'tile-moved', 'live-edit', 'co-update', 'co-presence', 'presentation'];
 
 function privateIP(ip) {

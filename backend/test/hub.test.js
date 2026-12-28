@@ -272,8 +272,17 @@ test('rooms, authentication, revision conflicts, persistence and sign-out', { ti
     const other = await send(owner, 'project', { action: 'create', seq, path });
     seq = other.project.seq;
     const blocked = await send(peer, 'execute', { command: 'run', fileId: other.created, revision: 0 });
-    assert.match(blocked.error, /JavaScript, TypeScript or Python/);
+    assert.match(blocked.error, /JavaScript, TypeScript, Python or SQL/);
   }
+  const query = await send(owner, 'project', { action: 'create', seq, path: 'team.SQL', code: 'SELECT 6 * 7 AS result' });
+  assert.equal(snapshot.sql, true);
+  const sqlRequest = { command: 'run', fileId: query.created, path: 'team.SQL', revision: 0 };
+  assert.ok((await send(peer, 'execute', { ...sqlRequest, revision: 1 })).error);
+  assert.ok((await send(peer, 'execute', { ...sqlRequest, path: 'old.sql' })).error);
+  const sharedTable = once(owner, 'output');
+  await send(peer, 'execute', sqlRequest);
+  assert.deepEqual((await sharedTable)[0].tables[0].rows, [['42']]);
+  seq = query.project.seq;
   const script = await send(owner, 'project', { action: 'create', seq, path: 'grade.PY' });
   const fileId = script.created;
   const pythonSave = await send(owner, 'save', { fileId, revision: 0,

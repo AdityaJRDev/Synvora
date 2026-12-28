@@ -10,10 +10,11 @@ Choose **Start by language** on the dashboard. Search by name or primary extensi
 
 | What you can do | Supported file types |
 | --- | --- |
+| Run a SQLite script and export results | SQL (`.sql`) |
 | Run multi-file projects | Python (`.py`) with CSV (`.csv`), JSON and text data |
 | Edit, co-edit, export and run standalone scripts | JavaScript (`.js`) and TypeScript (`.ts`) |
 | Build a website with Preview | HTML (`.html`), CSS (`.css`) and JavaScript (`.js`) |
-| Edit, co-edit and export for external tools | Java (`.java`), C (`.c`, `.h`), C++ (`.cpp`, `.cc`, `.cxx`, `.hpp`), C# (`.cs`), Go (`.go`), Rust (`.rs`), SQL (`.sql`), JSX (`.jsx`), TSX (`.tsx`), Kotlin (`.kt`), Dart (`.dart`), Swift (`.swift`) and Ruby (`.rb`) |
+| Edit, co-edit and export for external tools | Java (`.java`), C (`.c`, `.h`), C++ (`.cpp`, `.cc`, `.cxx`, `.hpp`), C# (`.cs`), Go (`.go`), Rust (`.rs`), JSX (`.jsx`), TSX (`.tsx`), Kotlin (`.kt`), Dart (`.dart`), Swift (`.swift`) and Ruby (`.rb`) |
 | Write data, configuration and notes | JSON (`.json`), YAML (`.yaml`, `.yml`), Markdown (`.md`) and plain text (`.txt`) |
 
 Try **TypeScript → Create TypeScript project → Run**. The console shows `Average temperature 30`. Change the first reading from 29 to 33 and run again to get 32.
@@ -21,6 +22,29 @@ Try **TypeScript → Create TypeScript project → Run**. The console shows `Ave
 TypeScript runs in QuickJS even on hosts with Docker enabled. A worker uses the experimental Node.js type stripping API before execution. You can use annotations, interfaces and type aliases. Synvora skips type checking. Avoid enums, parameter properties, JSX and runtime imports. Declaration files ending in `.d.ts` are edit-only. Website preview does not compile TypeScript or JSX.
 
 For a mixed project, use **New file** in Explorer to add another supported file. Use **Export project → Source files (.zip)** to take the project to your own compiler or interpreter. Review exported code before running it. Use the same Synvora version on both devices. Older versions may reject project copies with new extensions.
+
+## Run SQL
+
+1. Choose **Start by language → SQL → Create SQL project**. Press **Run** or Ctrl+Enter to save and run `query.sql`. The campus store example shows two notebook orders worth 80 in total.
+2. Add `SELECT SUM(amount) AS daily_total FROM sales;` at the end. Run again and choose **Statement 4** in the console to see 130. Switch back to **Statement 3** for the product breakdown.
+3. Choose **Explore & export**. Filter by `sketch`. **Export CSV** downloads the filtered rows locally. **Add to project** saves a new shared file, `result-3.csv`. Choose another name if that file already exists.
+4. Create `report.py` in Explorer and run this script to print `Sketchbook 30`.
+
+```python
+import csv
+
+with open("result-3.csv", encoding="utf-8") as source:
+    for row in csv.DictReader(source):
+        print(row["product"], row["revenue"])
+```
+
+![A campus store SQL script and the resulting sales table](sql.png)
+
+The host runs the active saved script in a fresh SQLite database using sql.js. Include setup, inserts and queries in one file. Each run discards the database, including changes made with COMMIT. The project retains your script and any CSV files you explicitly add. SQL cannot query Synvora's own storage, open project files or connect to an external database. ATTACH, DETACH, PRAGMA and VACUUM are unavailable.
+
+Everyone connected sees the result tables or the failing statement number. Filters stay local. Only the person running the script can stop it. Each run lasts up to five seconds and accepts up to 64 statements. A script can return six tables with up to 24 columns and 100 rows each. The total budget for serialized column names and rows is 24,000 bytes. For partial results, narrow your selection or use a consistent ORDER BY with LIMIT and OFFSET. Only returned rows are available to filter and export.
+
+CSV uses quoted fields, empty fields for NULL and hex notation for binary values. Formula-like text gets a leading apostrophe. If you need to preserve the digits of large integers, import the column as text in your spreadsheet.
 
 ## Run Python
 
@@ -51,7 +75,7 @@ Open **Program input** below the console. Enter `Mira` on the first line and `41
 - Program input is kept in memory for this file in this window. Leaving the workspace or reloading clears it. Each run sends up to 4,000 characters to the host. Output and tracebacks are shared, so keep secrets out of code and input.
 - The person who started a run can press **Stop** in the console. A run also stops if that connection closes. Other editors can run the next script after this one finishes. Viewers can read shared output.
 - The runtime supports project imports, offline packages and bundled modules such as `statistics`, `math`, `json`, `random` and `datetime`. Python cannot access your computer's files or open network connections.
-- A fresh CPython 3.14.11 interpreter runs on the host in WebAssembly, even in Docker mode. Choose **5 s · 64 MiB** or **10 s · 128 MiB** below the console. The memory limit covers WebAssembly linear memory. Console output stops at 16,000 bytes. The temporary filesystem caps cumulative writes and growth at 1,024,000 bytes. Symbolic links and renames are unsupported. Keep all devices on the same v1.6 build.
+- A fresh CPython 3.14.11 interpreter runs on the host in WebAssembly, even in Docker mode. Choose **5 s · 64 MiB** or **10 s · 128 MiB** below the console. The memory limit covers WebAssembly linear memory. Console output stops at 16,000 bytes. The temporary filesystem caps cumulative writes and growth at 1,024,000 bytes. Symbolic links and renames are unsupported. Keep all devices on the same v1.7 build.
 
 ## Python packages
 

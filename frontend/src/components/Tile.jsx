@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowUp, Bot, Check, Download, Play, Save, Trash2 } from 'lucide-react'
+import { ArrowUp, Bot, Check, Database, Download, Play, Save, Trash2 } from 'lucide-react'
 import CodeMirror from '@uiw/react-codemirror'
 import { editorAccess } from './editorAccess'
 import { modeFor } from './modes'
@@ -7,6 +7,7 @@ import { languageName } from '../languages'
 import { Tabs } from './Explorer'
 import { PythonBar } from './PythonConsole'
 import PythonResults from './PythonResults'
+import { SqlBar, SqlResults } from './SqlResults'
 import SharedEditor from './SharedEditor'
 import MergeReview from './MergeReview'
 import { oneDark } from '@codemirror/theme-one-dark'
@@ -116,17 +117,21 @@ export function Console({ state, model, run }) {
     setInput('')
   }
   return <div className="column terminal">
-    <div className="output" ref={ref} role="log" aria-label="Console output">
-      <div className="hint">{model.isPython ? !settings.python ? 'Update the host to run Python.' :
+    <div className={'output' + (model.isSql ? ' sqlOutput' : '')} ref={ref} role="log" aria-label="Console output">
+      <div className="hint">{model.isSql ? !settings.sql ? 'Update the host to run SQL.' :
+        'Run a saved SQLite script to share results with your team. Each run starts with an empty database.' :
+        model.isPython ? !settings.python ? 'Update the host to run Python.' :
         model.viewer ? 'Python · View shared output.' : 'Python 3.14 · Uses saved files · Results shared with your team' :
         state.guest ? 'Team output · Guests can see shared runs.' : settings.useDocker ? 'Bash · Each command runs in a fresh shell.' : 'QuickJS · Enter a JavaScript expression or type run.'}</div>
       {lines.map((line, i) => line.command ?
         <div key={i} className="command">{line.sender.split('@')[0]} › {line.command}</div> :
+        line.tables ? <SqlResults key={i} result={line} model={model} state={state}/> :
         <div key={i}><pre className={line.ok ? '' : 'failed'}>{line.output || (line.ok ? 'Done' : 'Execution failed')}</pre>
           {(line.files || line.omitted) && <PythonResults result={line} model={model} state={state}/>}
         </div>)}
     </div>
-    {model.isPython || model.pythonRun ? <PythonBar key={model.file.id} model={model} state={state}/> :
+    {model.sqlRun || (model.isSql && !model.pythonRun) ? <SqlBar model={model} clear={clear}/> :
+      model.isPython || model.pythonRun ? <PythonBar key={model.file.id} model={model} state={state}/> :
       !state.guest && <form onSubmit={submit}><b>›</b>
       <input aria-label="Console command" maxLength="4000" placeholder={settings.useDocker ? 'Enter a shell command' : 'Try 6 * 7'} value={input} onChange={e => setInput(e.target.value)} />
       <button title="Clear console" type="button" onClick={clear}><Trash2/></button>
@@ -134,7 +139,7 @@ export function Console({ state, model, run }) {
   </div>
 }
 
-export function Chat({ state, user, python }) {
+export function Chat({ state, user, python, sql }) {
   const { messages, send, thinking, settings } = state
   const [input, setInput] = useState('')
   const ref = useBottom(messages)
@@ -146,7 +151,10 @@ export function Chat({ state, user, python }) {
   }
   return <div className="column">
     <div className="messages" ref={ref} role="log" aria-label="Team messages">
-      {python ? <div className="intro"><Play/><strong>Running Python together</strong>
+      {sql ? <div className="intro"><Database/><strong>Running SQL together</strong>
+        <p>{state.guest?.role === 'viewer' ? 'Explore shared results and export the rows you need as CSV.' :
+          'Include your setup and queries in one script. Run starts a fresh database. Everyone sees the results, and filters stay private.'}</p>
+      </div> : python ? <div className="intro"><Play/><strong>Running Python together</strong>
         <p>{state.guest?.role === 'viewer' ? 'Follow the team’s results in the console.' :
           'Save imported modules and data before running. Review generated files in the console. Use Program input for input().'}</p>
       </div> : !state.guest && <div className="intro"><Bot/><strong>Synvora Agent</strong>

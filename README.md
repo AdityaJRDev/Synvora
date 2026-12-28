@@ -2,15 +2,17 @@
 
 *A new space to build together.*
 
-A workspace for students and small teams. Co-edit code across computers, preview websites and run Python projects and standalone JavaScript and TypeScript files.
+A workspace for students and small teams. Co-edit code across computers, preview websites and run Python projects, SQL queries and standalone JavaScript and TypeScript files.
 
-**1.6.0-beta.1 · Windows and browser · ISC**
+**1.7.0-beta.1 · Windows and browser · ISC**
+
+**Run SQL together offline.** Choose **Start by language → SQL → Create SQL project** and press **Run**. The campus store example groups sales by product. Open **Explore & export** to filter the shared results, download CSV or [save rows for a Python report](docs/PROJECTS.md#run-sql). Each run starts with a fresh SQLite database.
 
 **Use Python packages offline.** Open a Python file, choose **Packages** under the console and install `more-itertools`. Try `from more_itertools import chunked` and `print(list(chunked(range(6), 2)))`. Editors can also [import requirements.txt](docs/PROJECTS.md#python-packages). The project stores dependencies in plain text. The host supplies 14 bundled libraries, including Markdown rendering, SQL formatting, date parsing and table output.
 
 **Run multi-file Python projects offline.** Choose **Start by language → Python → Create Python project** and click **Run**. The study tracker imports `tracker.py`, reads `hours.csv` and generates `report.json`. Click **Review files** to inspect the report before adding it to the project. Try [a script with input](docs/PROJECTS.md#run-python) or co-edit a file with a teammate. The host runs the saved script and shares the output. No separate Python installation, API key or paid service is required.
 
-Explore [23 languages and file formats](docs/PROJECTS.md#start-by-language). Java, C++, Go, Rust and SQL support editing, collaboration and export. Run those files with your own tools.
+Explore [23 languages and file formats](docs/PROJECTS.md#start-by-language). Java, C++, Go and Rust support editing, collaboration and export. Run those files with your own tools.
 
 You can still use [offline merge review](docs/RECOVERY.md#review-offline-edits). When two editors replace the same text during a disconnect, the first accepted edit stays shared and the other editor can compare a private draft with the saved file. Synvora checks the revision again before saving the reviewed result.
 
@@ -55,7 +57,7 @@ Read the [₹0 network setup, permissions and troubleshooting guide](docs/TEAMS.
 
 ![Two editors making changes on the same line with a named cursor](docs/coedit.png)
 
-Choose **Editor** when inviting a coding partner. Use Synvora 1.0.0 on both computers. Save private drafts first. In **Co-edit**, colored cursors show where teammates are typing. Undo and redo apply to your changes. A brief network interruption can be reconciled while the window stays open. If sync cannot resume, use **Keep as draft** and export the file before leaving. See [co-editing and recovery](docs/TEAMS.md#co-editing-and-recovery).
+Choose **Editor** when inviting a coding partner. Use the same Synvora version on both computers. Save private drafts first. In **Co-edit**, colored cursors show where teammates are typing. Undo and redo apply to your changes. A brief network interruption can be reconciled while the window stays open. If sync cannot resume, use **Keep as draft** and export the file before leaving. See [co-editing and recovery](docs/TEAMS.md#co-editing-and-recovery).
 
 ## Try a website
 
@@ -65,7 +67,7 @@ See [Project files and live preview](docs/PROJECTS.md) for supported features, t
 
 ## Windows desktop preview
 
-The Windows x64 build includes the app, local server, SQLite and the Python, JavaScript and TypeScript runtimes. It runs offline and requires no separate developer tools. This preview is unsigned. Only use a build you trust and respect your device's software policies.
+The Windows x64 build includes the app, local server, SQLite library and the SQL, Python, JavaScript and TypeScript runtimes. It runs offline and requires no separate developer tools. This preview is unsigned. Only use a build you trust and respect your device's software policies.
 
 1. Run the verified Synvora installer or [build it from source](docs/DESKTOP.md). Choose a folder for Synvora, leave **Run Synvora** checked and click **Finish**. Reopen it from the desktop shortcut or the Windows Start menu.
 2. Choose **Continue on this device** and open **Quiz scorer**. Click **Run** to see your score. Choose **Import source** to open a copy of a supported UTF-8 file.

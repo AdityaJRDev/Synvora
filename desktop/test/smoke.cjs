@@ -295,6 +295,19 @@ async function run() {
   await page.keyboard.insertText('from more_itertools import chunked\nprint(list(chunked(range(4), 2)))');
   await page.getByRole('button', { name: 'Run', exact: true }).click();
   await expect(page.getByLabel('Console output')).toContainText('[[0, 1], [2, 3]]');
+  await page.getByTitle('All workspaces').click();
+  await page.getByRole('button', { name: 'Start by language' }).click();
+  await page.getByLabel('Search languages').fill('SQL');
+  await page.getByRole('button', { name: 'Create SQL project' }).click();
+  await page.getByRole('button', { name: 'Run', exact: true }).click();
+  await expect(page.getByRole('cell', { name: 'Notebook' })).toBeVisible();
+  await page.getByRole('button', { name: 'Explore & export' }).click();
+  const csv = path.join(profile, 'results.csv');
+  await app.evaluate(({ dialog }, filePath) => {
+    dialog.showSaveDialog = async () => ({ filePath });
+  }, csv);
+  await page.getByRole('button', { name: 'Export CSV' }).click();
+  await expect.poll(() => fs.existsSync(csv) && fs.readFileSync(csv, 'utf8')).toContain('"Notebook","2","80"');
   assert.deepEqual(errors, []);
   console.log('Desktop test passed:', profile);
 }

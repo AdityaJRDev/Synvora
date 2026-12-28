@@ -29,9 +29,10 @@ export function useProject({ project, send, setError, guest, edits, sharing, con
   const conflict = draft && (file.missing || draft.recovered || (draft.revision !== file.revision && draft.code !== file.code))
   const [inputs, setInputs] = useState({})
   const [extended, setExtended] = useState(false)
-  const [pythonRun, setPythonRun] = useState(null)
+  const [activeRun, setActiveRun] = useState(null)
+  const isSql = Boolean(file && /\.sql$/i.test(file.path))
   const isPython = Boolean(file && /\.py$/i.test(file.path))
-  const runnable = file && !file.missing && canRun(file.path) && (!isPython || settings.python)
+  const runnable = file && !file.missing && canRun(file.path) && (!isPython || settings.python) && (!isSql || settings.sql)
   const stdin = isPython ? inputs[file.id] ?? '' : ''
   function setStdin(value) {
     setInputs(previous => ({ ...previous, [file.id]: value }))
@@ -159,13 +160,13 @@ export function useProject({ project, send, setError, guest, edits, sharing, con
       }
       discard(file.id)
       if (run) {
-        const runId = isPython ? crypto.randomUUID() : undefined
-        if (isPython) setPythonRun(runId)
+        const runId = isPython || isSql ? crypto.randomUUID() : undefined
+        if (runId) setActiveRun({ runId, sql: isSql })
         await send('execute', { command: 'run', fileId: file.id, revision, path: file.path, runId,
           seq: isPython ? seq : undefined, extended: isPython ? extended : undefined,
           stdin: isPython ? stdin : undefined })
       }
-    } finally { setPythonRun(null); setBusy(false) }
+    } finally { setActiveRun(null); setBusy(false) }
   }
 
   function ask(action, item) {
@@ -190,7 +191,9 @@ export function useProject({ project, send, setError, guest, edits, sharing, con
   }
 
   return { entries, tabs, file, drafts, draft, dirty, busy, conflict, runnable, viewer, guest,
-    extended, setExtended, isPython, stdin, setStdin, pythonRun, stopPython: () => send('stop-python', { runId: pythonRun }),
+    extended, setExtended, isPython, stdin, setStdin, isSql, sqlRun: activeRun?.sql,
+    pythonRun: activeRun && !activeRun.sql,
+    stopRun: () => send(activeRun.sql ? 'stop-run' : 'stop-python', { runId: activeRun.runId }),
     reviewOffline, reviewing: reviewId === file?.id, reviewDraft: () => setReviewId(file.id),
     closeReview: () => setReviewId(null), applyMerge, mergeReview: settings.mergeReview,
     canCoedit: Boolean(settings.coedit && !viewer && status === 'Live' && !file?.missing),

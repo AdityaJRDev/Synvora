@@ -168,7 +168,8 @@ test(mode + ': two independent hubs share one workspace only after approval, wit
   await ask(guest, 'live-edit', edit);
   assert.equal((await watching).code, edit.code);
   assert.equal((await ask(owner, 'snapshot')).code, 'console.log(1)');
-  for (const event of ['save', 'execute', 'project', 'live-edit', 'co-edit']) assert.match((await ask(viewer, event, edit)).error, /read-only/);
+  for (const event of ['save', 'execute', 'stop-run', 'project', 'live-edit', 'co-edit'])
+    assert.match((await ask(viewer, event, edit)).error, /read-only/);
   const saved = wait(owner, 'saved');
   const cancelledDemo = wait(owner, 'presentation');
   assert.equal((await ask(guest, 'save', edit)).revision, 1);

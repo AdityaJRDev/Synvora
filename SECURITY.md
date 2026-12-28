@@ -25,6 +25,12 @@ The preview installer is unsigned. Verify its source and checksum, follow Window
 - Data is stored locally in plaintext except password hashes. Protect database files, volumes, backups and browser access. Chat history is retained. There is no automatic deletion or quota. Use synthetic data and keep secrets out of code, chat, prompts and terminal commands.
 - Local model answers can be wrong. Review suggestions before applying them. The assistant receives a portion of the saved file when enabled. Do not configure a hosted model.
 
+## SQL playground
+
+Saved SQL runs in a new sql.js WebAssembly worker on the host, using its own in-memory filesystem. The worker receives only the active script. It has no handle to the Synvora library, project filesystem or host database connections. The runner restricts statement types and sets a 16 MiB SQLite heap limit, a 2,048-page database limit and a five-second deadline. These limits exclude WebAssembly and worker overhead. The initiating connection can stop a query and disconnecting cancels it.
+
+Results and errors go to the team. Keep secrets out of queries. CSV exports quote fields and prefix formula-like text with an apostrophe. Treat team data as untrusted and inspect it before opening in a spreadsheet.
+
 ## Python packages
 
 Only source setup fetches pinned pure-Python wheels from the URLs in `backend/python-packages.json`. Setup checks the SHA-256 of each file before caching it. The Windows installer includes those wheels. Each run verifies the selected archives before reading them into the worker's read-only virtual library. The host ignores client-supplied package locations and resolves only saved project requirements. No pip commands or installation scripts run. Review third-party code before changing the catalog, including transitive dependencies and licensing.

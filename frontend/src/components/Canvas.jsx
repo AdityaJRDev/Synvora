@@ -200,7 +200,8 @@ export default function Canvas({ room, user, leave, settings }) {
   const content = {
     editor: file && <Editor model={model} reportError={setError} jump={jump}/>,
     console: <Console state={state} model={model} run={() => save(true)} />,
-    chat: <Chat state={state} python={model.isPython && state.settings.python} user={state.guest?.user || user}/>,
+    chat: <Chat state={state} python={model.isPython && state.settings.python} sql={model.isSql && state.settings.sql}
+      user={state.guest?.user || user}/>,
   }
   return <div style={{ '--code-size': settings.preferences.size }}
     className={'workspace' + (canvas ? '' : ' docked') + (showTree && !canvas ? ' withTree' : '') + (preview ? ' previewing' : '')}>
@@ -273,7 +274,8 @@ export default function Canvas({ room, user, leave, settings }) {
                 title={canvas && (personal || !room.invite) ? 'Drag or use arrow keys to move. Hold Shift for larger steps.' : undefined}
                 onKeyDown={e => nudge(e, id)}>
                 {box.icon}<strong>{id === 'editor' ? file.path : box.title}</strong>
-                <small>{id === 'editor' ? file.missing ? 'Draft' : languageName(file.path) + ' · v' + file.revision : id === 'console' ? model.isPython ? 'Python 3.14' : state.settings.useDocker ? 'Docker · Bash' : 'QuickJS' : ''}</small>
+                <small>{id === 'editor' ? file.missing ? 'Draft' : languageName(file.path) + ' · v' + file.revision : id === 'console' ?
+                  model.isSql ? 'SQLite' : model.isPython ? 'Python 3.14' : state.settings.useDocker ? 'Docker · Bash' : 'QuickJS' : ''}</small>
                 <div className="spacer"/><GripHorizontal/>
               </div>
               {content[id]}

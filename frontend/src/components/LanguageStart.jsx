@@ -14,7 +14,7 @@ const examples = {
   cs: 'using System;\n\nint[] points = {10, 5, 20};\nint total = 0;\nforeach (int value in points) total += value;\nConsole.WriteLine($"Score {total}");',
   go: 'package main\n\nimport "fmt"\n\nfunc main() {\n    for i, task := range []string{"Plan", "Build", "Test"} {\n        fmt.Println(i+1, task)\n    }\n}',
   rs: 'fn main() {\n    let values = [4, 8, 15, 16, 23, 42];\n    let total: i32 = values.iter().sum();\n    println!("Total {total}");\n}',
-  sql: "WITH sales(product, amount) AS (\n  VALUES ('Notebook', 40), ('Pen', 12), ('Pen', 8)\n)\nSELECT product, SUM(amount) AS revenue\nFROM sales\nGROUP BY product\nORDER BY revenue DESC;",
+  sql: "-- Campus store · daily sales\nCREATE TABLE sales (product TEXT, amount INTEGER);\nINSERT INTO sales VALUES\n  ('Notebook', 40), ('Pen', 12), ('Pen', 8),\n  ('Sketchbook', 30), ('Notebook', 40);\n\nSELECT product, COUNT(*) AS orders, SUM(amount) AS revenue\nFROM sales\nGROUP BY product\nORDER BY revenue DESC;",
   html: '<!doctype html>\n<html lang="en">\n<title>Campus club</title>\n<style>\n  body { background: #121614; color: #c0fc76;\n         padding: 12vw; font: 22px system-ui; }\n</style>\n<h1>Build night</h1>\n<p>Friday at 6 PM · Studio 8</p>\n</html>',
   css: ':root {\n  --ink: #101114;\n  --accent: #c0fc76;\n}\n\nbody {\n  background: var(--ink);\n  color: var(--accent);\n}',
   jsx: 'export default function Greeting({ name }) {\n  return <h1>Welcome, {name}!</h1>\n}',
@@ -80,6 +80,7 @@ export default function LanguageStart({ close, create, busy, error }) {
         <pre>{blank ? 'Empty file' : code}</pre>
         <p>{ext === 'py' && blank ? 'Start with an empty main.py and add your own modules and data.' :
           ext === 'py' ? 'Python 3.14 · Run the study tracker with tracker.py and hours.csv. Review report.json in the console.' :
+          ext === 'sql' ? 'Run SQLite offline. Each run starts fresh and shares result tables with your team.' :
           ext === 'ts' ? 'Run standalone scripts with erasable types. No type checking, imports or JSX.' :
           ext === 'js' ? 'Run a standalone script in the console.' : ext === 'html' ? 'Open Preview to see the page.' :
           'Edit, share and co-edit this file. Export it to use with your own tools.'}</p>

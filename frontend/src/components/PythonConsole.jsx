@@ -31,7 +31,7 @@ export function PythonBar({ model, state }) {
   return <div className="pythonBar">
     {pythonRun ? <>
       <span role="status">Running Python…</span>
-      <button className="stopPython" onClick={model.stopPython}><Square/> Stop</button>
+      <button className="stopPython" onClick={model.stopRun}><Square/> Stop</button>
     </> : runnable && !viewer && <>
       <button disabled={busy} onClick={() => setEditing(true)}><Keyboard/> Program input</button>
       <select aria-label="Python limits" disabled={busy} value={model.extended ? 'extended' : 'standard'}

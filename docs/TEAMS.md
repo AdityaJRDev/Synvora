@@ -1,4 +1,4 @@
-# Synvora 1.6 beta · Pair two computers for ₹0
+# Synvora 1.7 beta · Pair two computers for ₹0
 
 Use the same build on both computers. Each person opens their own Synvora installation. Windows users can choose **Continue on this device**. Browser users [run Synvora locally](../README.md#run-the-browser-version-for-0) on their own computer and open their own loopback URL. You do not need to share a login, database, desktop credentials or the web server address.
 
@@ -43,6 +43,7 @@ Synvora offers local IPv4 addresses in 10/8, 172.16/12, 192.168/16 and 100.64/10
 | Present a saved website | No | Yes | Yes |
 | Share typing, create, move, edit, save and export files | No | Yes | Yes |
 | Run saved standalone JavaScript or TypeScript | No | QuickJS | Yes |
+| Run saved SQL scripts | No | SQLite in WebAssembly | Yes |
 | Run saved Python projects | No | CPython in WebAssembly | Yes |
 | Manage guest access and archived files | No | No | Yes |
 
@@ -73,11 +74,13 @@ One presenter can lead at a time. Any project save, including a co-edit batch, f
 
 ## Co-editing and recovery
 
+For [SQL scripts](PROJECTS.md#run-sql), everyone connected sees the result tables and errors. Each person can filter a table and export a local CSV. Only editors can add a CSV to the project. Only the person running a query can stop it. The host discards the database after each run.
+
 For [Python scripts](PROJECTS.md#run-python), the host receives program input and executes a snapshot of the active saved files. The command, output and reviewable result files are shared. Editors can add generated files under new names. Viewers can inspect them. Input is never echoed by Synvora, but the script can print it or include it in errors. Avoid private data. Only the participant who started a Python run can use its Stop button.
 
 The [Python package manager](PROJECTS.md#python-packages) saves dependencies to the project's root `requirements.txt`. Editors can change this file. Viewers can inspect packages. The host supplies the same offline cache to everyone. If another editor changes the list while you are typing, copy your edits before reloading the saved file. No package archives need to travel through the relay.
 
-Use the same 1.6 beta on both computers. After upgrading, start a fresh session. Co-editing also works with local accounts and desktop windows without an external relay.
+Use the same 1.7 beta on both computers. After upgrading, start a fresh session. Co-editing also works with local accounts and desktop windows without an external relay.
 
 After reconnecting, overlapping replacements or deletions can open [Review changes](RECOVERY.md#review-offline-edits). Compare the local draft with the host's save before combining them. Synvora checks the shared revision again when you select **Save merge**.
 

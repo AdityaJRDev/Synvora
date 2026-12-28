@@ -153,7 +153,11 @@ test('all starter samples can share a mixed project and keep their run controls'
   for (const { path, code } of entries) {
     await button(page, 'Open ' + path).click()
     await expect(page.getByLabel('Code editor for ' + path, { exact: true })).toHaveText(code, { useInnerText: true })
-    await expect(button(page, 'Run')).toHaveCount(['main.js', 'main.ts', 'main.py'].includes(path) ? 1 : 0)
+    await expect(button(page, 'Run')).toHaveCount(['main.js', 'main.ts', 'main.py', 'query.sql'].includes(path) ? 1 : 0)
+    if (path === 'query.sql') {
+      await button(page, 'Run').click()
+      await expect(page.getByRole('cell', { name: 'Sketchbook' })).toBeVisible()
+    }
   }
   expect(errors).toEqual([])
 })

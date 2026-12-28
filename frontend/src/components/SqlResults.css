@@ -1,0 +1,26 @@
+.output.sqlOutput { padding-block: 7px }
+.sqlResult, .sqlBar, .sqlDialog { font: 13px/1.45 'Manrope Variable', sans-serif }
+.sqlBar, .sqlTools, .sqlSave { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; color: var(--muted) }
+.sqlBar { border-top: 1px solid var(--border); padding: 2px 12px; font-size: 12px }
+.sqlTools { margin-bottom: 6px; color: #e1e4eb }
+.sqlTools > svg, .sqlBar > svg { color: var(--accent); width: 15px; height: 15px }
+.sqlTools select { font: inherit; background: #212329; border: 1px solid #363940; padding: 4px; border-radius: 6px }
+.sqlTools button { padding: 5px 8px; color: var(--accent); background: #25311e }
+.sqlGrid { overflow: auto; border-radius: 8px; border: 1px solid #363940; background: #16171a; max-height: 132px }
+.sqlGrid table { border-spacing: 0; width: 100%; font: 13px/1.4 var(--mono); text-align: left }
+.sqlGrid th, .sqlGrid td { padding: 4px 12px; min-width: 110px; max-width: 42ch; white-space: pre-wrap; overflow-wrap: anywhere; vertical-align: top }
+.sqlGrid th { background: #282b31; position: sticky; top: 0; color: #b5bfd0; font-weight: 400 }
+.sqlGrid i { color: #b39bcc }
+.sqlGrid tbody tr:nth-child(even) { background: #1d1f24 }
+.sqlGrid tbody tr:hover { background: #283124 }
+.sqlGrid p { text-align: center; padding: 12px }
+.sqlResult p, .sqlDialog p { margin: 6px 0; font-size: 12px }
+.sqlDialog { width: min(820px, 94vw); max-height: 93dvh; color: #f4f5f7 }
+.sqlDialog .sqlGrid { max-height: 48dvh }
+.sqlDialog td, .sqlDialog th { padding: 9px 14px }
+.sqlDialog .sqlTools { margin: 16px 0 }
+.sqlTools label { display: flex; align-items: center; flex: 1; min-width: 140px; color: var(--muted) }
+.sqlDialog input { background: #101114; font: 13px var(--mono); padding: 9px 12px; flex: 1; min-width: 120px }
+.sqlSave { padding-top: 15px; margin-top: 15px; border-top: 1px solid var(--border) }
+.sqlSave button.primary { background: var(--accent); color: #142008 }
+.sqlLimit { color: #ffd498 }

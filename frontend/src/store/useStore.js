@@ -110,7 +110,7 @@ export function useWorkspace(workspace) {
           m.timestamp > (snapshot.messages.at(-1)?.timestamp || ''))))
         setLayout(snapshot.layout || {})
         presentation(snapshot.presentation)
-        setSettings({ python: snapshot.pythonProjects, pythonPackages: snapshot.pythonPackages,
+        setSettings({ sql: snapshot.sql, python: snapshot.pythonProjects, pythonPackages: snapshot.pythonPackages,
           useDocker: snapshot.useDocker, model: snapshot.model, coedit: snapshot.coedit,
           workspaceId: snapshot.workspaceId, history: snapshot.history, mergeReview: snapshot.mergeReview, demos: snapshot.presentation !== undefined })
         setConnection(socket)
