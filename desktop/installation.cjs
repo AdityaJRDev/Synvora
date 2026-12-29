@@ -11,7 +11,7 @@ const required = [
   'backend/node_modules/@sqlite.org/sqlite-wasm/package.json',
   'backend/node_modules/@sqlite.org/sqlite-wasm/dist/node.mjs',
   'backend/node_modules/@sqlite.org/sqlite-wasm/dist/sqlite3.wasm',
-  'backend/audit.js', 'backend/external.js', 'backend/external-query.js', 'backend/database-sync.js', 'backend/sync-merge.js', 'backend/node_modules/mysql2/package.json', 'backend/node_modules/pg-cursor/package.json',
+  'backend/audit.js', 'backend/external.js', 'backend/external-query.js', 'backend/database-sync.js', 'backend/sync-merge.js', 'backend/connection-vault.js', 'backend/connection-manager.js', 'backend/node_modules/mysql2/package.json', 'backend/node_modules/pg-cursor/package.json',
   'backend/access.js', 'backend/postgres.js', 'backend/node_modules/pg/package.json', 'backend/node_modules/pg/lib/index.js',
   'backend/database.js', 'backend/csv.js', 'backend/synvora.py',
   'backend/sql-worker.js', 'backend/node_modules/sql.js/package.json', 'backend/node_modules/sql.js/LICENSE',

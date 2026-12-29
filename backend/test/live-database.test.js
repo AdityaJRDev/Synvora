@@ -20,7 +20,7 @@ test('external SQL only accepts a single read query with bounded parameters', ()
 });
 
 const start = { action: 'start', confirm: true, engine: 'mysql', table: 'live_tests', interval: 60, preview: 'ok', seq: 0 };
-function fixture(t) {
+function fixture(t, manager) {
   const folder = fs.mkdtempSync(join(tmpdir(), 'synvora-live-'));
   const file = join(folder, 'library.sqlite');
   const path = join(folder, 'copy.jsonl');
@@ -41,7 +41,7 @@ function fixture(t) {
   const databaseFor = current => ({ file, workspace: 'one', ref: current.databaseRef });
   const running = new Set(['one']);
   const sync = synchronizer({
-    socket, id: 'one', running, read: async () => ({ ...project }), databaseFor, record() {},
+    socket, manager, id: 'one', running, read: async () => ({ ...project }), databaseFor, record() {},
     take: (engine, key) => key === 'ok' ? session : undefined,
     async persist(seq, ref, signal, beforeSave) {
       if (seq !== project.seq || signal.aborted) return false;
@@ -188,7 +188,7 @@ test('two accounts see live saves while source credentials, query results and sy
   const owner = a.open(_id), member = b.open(_id);
   const current = await owner('snapshot');
   assert.equal((await member('snapshot')).mysql, undefined);
-  for (const action of ['start','stop','refresh','review','apply'])
+  for (const action of ['start','stop','refresh','review','apply','pause','resume'])
     assert.match((await member('database-sync', { ...start, action })).error, /owner/);
   const query = { engine: 'mysql', action: 'query', source: 'SELECT 1' };
   assert.match((await member('postgres', query)).error, /owner/);
@@ -325,4 +325,49 @@ test('a refresh requested immediately after Live is accepted before snapshot cle
   await f.refresh();
   assert.deepEqual(await retry.promise, {});
   assert.equal(f.states.at(-1).state, 'waiting');
+});
+
+test('transient source failures back off, stop after six attempts and resume without duplicating data', async t => {
+  let available = false, attempts = 0;
+  const f = fixture(t, { async reopen() { attempts++; return available; } });
+  f.session.binding = () => ({});
+  const read = f.session.exportTable;
+  f.session.exportTable = async () => ({ retry:true, error:'temporary' });
+  await f.sync.request(start);
+  for (const seconds of [5,10,20,40,80]) {
+    await f.refresh();
+    assert.match(f.states.at(-1).message, new RegExp('in ' + seconds + ' seconds'));
+  }
+  await f.refresh();
+  assert.equal(f.states.at(-1).state,'paused');
+  assert.equal(attempts,5);
+  assert.equal(f.project.seq,0);
+  assert.ok((await f.sync.request({ action:'refresh' })).error);
+  f.session.exportTable = read;
+  available = true;
+  f.running.add('one');
+  assert.deepEqual(await f.sync.request({ action:'resume' }),{});
+  await f.refresh();
+  assert.equal(f.states.at(-1).state,'live');
+  assert.equal(f.states.at(-1).attempts,0);
+  assert.equal(f.project.seq,1);
+});
+
+test('background links need a saved login, survive leaving the editor and retain pause state', async t => {
+  let saved = false, updates = [];
+  const f = fixture(t, { matches:() => saved, update:(item,remove) => updates.push(remove ? 'removed' : item.paused ? 'paused' : 'live') });
+  f.session.binding = () => ({});
+  const request = { ...start, background:true };
+  assert.match((await f.sync.request(request)).error,/saved login/);
+  saved = true;
+  const { linkId } = await f.sync.request(request);
+  await f.refresh();
+  f.sync.detach(f.socket);
+  assert.equal(f.sync.list().length,1);
+  assert.ok(!JSON.stringify(f.sync.list()).includes('Alice'));
+  await f.sync.request({ action:'pause', linkId });
+  assert.equal(f.sync.list()[0].paused,true);
+  await f.sync.request({ action:'stop', linkId });
+  assert.deepEqual(updates,['live','paused','removed']);
+  assert.deepEqual(f.sync.list(),[]);
 });

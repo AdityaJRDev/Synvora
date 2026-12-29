@@ -18,7 +18,7 @@ function reviewFiles(files) {
     if (parts.some(p => ['node_modules', '.test-data', '.wrangler', 'release', 'playwright-report', 'test-results'].includes(p)) ||
         parts.some(p => p.startsWith('.dev.vars')) ||
         parts.some(p => /^\.env($|\.)/.test(p) && p !== '.env.example') ||
-        /\.(?:sqlite\d*|db)(?:-.+)?$|\.(?:pem|key|pfx|log)$/i.test(name) || /^backend\/data\//i.test(file)) {
+        /\.(?:sqlite\d*|db|synvora-links)(?:-.+)?$|\.(?:pem|key|pfx|log)$/i.test(name) || /^backend\/data\//i.test(file)) {
       throw new Error('Review excluded release path: ' + file);
     }
   }

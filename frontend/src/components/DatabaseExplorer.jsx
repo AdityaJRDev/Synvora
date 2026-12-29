@@ -255,6 +255,8 @@ function Panel({ model, state, close, owner }) {
             { action: 'inspect', table, offset: table ? page.offset : 0, column: table ? page.column : 0 })
           return backgroundRead.current
         }
+        await backgroundRead.current?.catch(() => {})
+        if (!active) return
         let reply = await inspect(page.name)
         if (active && reply.error && page.name) reply = await inspect()
         if (!active) return
@@ -264,7 +266,7 @@ function Panel({ model, state, close, owner }) {
       } catch { if (active) setError('Reconnect to refresh this table.') }
     }, 400)
     return () => { active = false; clearTimeout(timer) }
-  }, [connection, stale, page, busy, editing, importing, history, error, tool])
+  }, [connection, stale, state.project.seq, page, busy, editing, importing, history, error, tool])
   const rows = page?.rows?.filter(row => row.some(cell => String(cell).toLowerCase().includes(filter.toLowerCase()))) || []
   const next = page?.offset + page?.rows?.length
   const size = model.database?.bytes ?? (model.database?.length || 0) * 0.75

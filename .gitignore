@@ -24,6 +24,8 @@ frontend/test-results/
 *.sqlite*
 *.db
 *.db-journal
+*.synvora-links*
+connections.key
 *.db-shm
 *.db-wal
 

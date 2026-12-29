@@ -15,6 +15,7 @@ async function verify(password, stored) {
 
 function sessions(io, secure) {
   const active = new Map();
+  const listeners = new Set();
   const lifetime = 12 * 3600;
   function revoke(key) {
     const session = active.get(key);
@@ -22,6 +23,7 @@ function sessions(io, secure) {
     clearTimeout(session.timer);
     active.delete(key);
     io.in('session:' + key).disconnectSockets(true);
+    for (const listener of listeners) listener(session);
   }
   return {
     get(req) {
@@ -35,6 +37,7 @@ function sessions(io, secure) {
       res.cookie('synvora', key, { httpOnly: true, sameSite: 'strict', secure, maxAge: lifetime * 1000 });
     },
     revoke,
+    onRevoke(listener) { listeners.add(listener); return () => listeners.delete(listener); },
     close() { for (const key of active.keys()) revoke(key); },
   };
 }

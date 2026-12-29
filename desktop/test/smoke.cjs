@@ -179,7 +179,7 @@ async function run() {
   await page.getByText('Save checkpoint', { exact: true }).click();
   await expect(page.getByText('Checkpoint saved.')).toBeVisible();
   await page.getByTitle('Close history').click();
-  if (['1.8.0-beta.1', '1.9.0-beta.1', '1.10.0-beta.1', '1.11.0-beta.1', '1.12.0-beta.1'].includes(previousVersion) || !previous) {
+  if (['1.8.0-beta.1', '1.9.0-beta.1', '1.10.0-beta.1', '1.11.0-beta.1', '1.12.0-beta.1', '1.13.0-beta.1'].includes(previousVersion) || !previous) {
     await page.getByRole('button', { name: 'Database', exact: true }).click();
     await page.getByRole('button', { name: 'Import CSV' }).click();
     await page.getByLabel('Choose CSV file').setInputFiles({
@@ -239,7 +239,7 @@ async function run() {
   await page.getByText('History', { exact: true }).click();
   await expect(page.getByText('Desktop checkpoint', { exact: true })).toBeVisible();
   await page.getByTitle('Close history').click();
-  if (['1.8.0-beta.1', '1.9.0-beta.1', '1.10.0-beta.1', '1.11.0-beta.1', '1.12.0-beta.1'].includes(previousVersion) || !previous) {
+  if (['1.8.0-beta.1', '1.9.0-beta.1', '1.10.0-beta.1', '1.11.0-beta.1', '1.12.0-beta.1', '1.13.0-beta.1'].includes(previousVersion) || !previous) {
     await page.getByRole('button', { name: 'Database', exact: true }).click();
     await expect(page.getByLabel('Database rows')).toContainText('Salem');
     await page.getByRole('button', { name: 'Close database' }).click();

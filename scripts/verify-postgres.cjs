@@ -41,7 +41,7 @@ async function verify() {
     await admin.query('CREATE TABLE "Campus marks" ("Student" text, score integer); CREATE TABLE private_records(id int)');
     await admin.query('INSERT INTO "Campus marks" SELECT $1::text, nullif(i,2) FROM generate_series(1,30) i', ["O'Brien"]);
     await admin.query('GRANT SELECT ON "Campus marks" TO reader');
-    let page, db, _id;
+    let page, db, _id, signInAgain;
     if (process.argv[2]) {
       const { _electron } = require('../frontend/node_modules/playwright');
       const profile = path.join(temp, 'profile');
@@ -63,7 +63,7 @@ async function verify() {
       db = { workspace: contents, versions: contents };
     } else {
       db = sqliteStore(':memory:');
-      hub = createHub({ db, teamLoopback: true });
+      hub = createHub({ db, vaultKey:randomBytes(32).toString('base64'), teamLoopback: true });
       hub.server.listen(0, '127.0.0.1');
       await once(hub.server, 'listening');
       const origin = 'http://127.0.0.1:' + hub.server.address().port;
@@ -75,7 +75,13 @@ async function verify() {
         assert.ok(response.ok(), String(response.status()));
         return response.json();
       };
-      await post('register', { email: 'pg-check@example.org', password: login });
+      const account = { email: 'pg-check@example.org', password: login };
+      await post('register', account);
+      signInAgain = async () => {
+        await post('logout', {});
+        await post('login', account);
+        await page.goto(origin);
+      };
       ({ _id } = await post('workspaces', { name: 'PostgreSQL lab' }));
       Object.assign(process.env, { SYNVORA_PG_WORKSPACE: _id, SYNVORA_PG_HOST: '127.0.0.1', SYNVORA_PG_PORT: String(port) });
       await page.goto(origin);
@@ -121,10 +127,11 @@ async function verify() {
     assert.ok(!await page.evaluate(p => JSON.stringify(localStorage).includes(p), login));
     await expect.poll(async () => (await admin.query("SELECT count(*) FROM pg_stat_activity WHERE usename='reader'")).rows[0].count).toBe('0');
     await admin.query('GRANT INSERT,UPDATE,DELETE ON "Campus marks" TO reader');
-    const open = async () => {
+    const open = async (save = false) => {
       await page.getByLabel('Database name').fill('postgres');
       await page.getByLabel('Username').fill('reader');
       await page.getByLabel('Password', { exact: true }).fill(login);
+      if (save) await page.getByLabel('Save login on this host').check();
       await page.getByLabel('Allow PostgreSQL writes').check();
       await button('Connect').click();
       await tables.selectOption({ label: 'public.Campus marks' });
@@ -191,8 +198,9 @@ async function verify() {
     await admin.query("INSERT INTO public.sync_people VALUES(1,80,'first'),(2,70,'second')");
     await admin.query("GRANT SELECT,INSERT,UPDATE,DELETE ON public.sync_people TO reader");
     await button('PostgreSQL').click();
-    await open();
+    await open(true);
     await tables.selectOption({ label: 'public.sync_people' });
+    await page.getByLabel('Keep syncing in the background').check();
     await page.getByLabel('Two-way sync').check();
     await page.getByLabel('New project table').fill('people_live');
     await page.getByLabel('Check source').selectOption('60');
@@ -201,6 +209,17 @@ async function verify() {
     const people = page.getByRole('region', { name: 'Live sync status' }).filter({ hasText: 'people_live' });
     const control = name => people.getByRole('button', { name, exact: true });
     await expect(people).toContainText('2 rows');
+    await expect(people).toContainText('Background');
+    await control('Pause sync').click();
+    await expect(people).toContainText('Paused.');
+    await control('Resume sync').click();
+    await expect(people).toContainText('Live ·');
+    // End only this fixture's reader connection, on its isolated cluster.
+    await admin.query("SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE usename='reader'");
+    await control('Sync now').click();
+    await expect(people).toContainText('Reconnecting');
+    await expect(people).toContainText('Live ·', { timeout:18000 });
+    console.log('Saved PostgreSQL link paused, resumed and reconnected after the test connection ended.');
     await button('SQL workspace').click();
     const sql = page.getByLabel('SQL editor');
     await sql.fill("UPDATE people_live SET score='90' WHERE id='1'");
@@ -249,6 +268,35 @@ async function verify() {
     assert.deepEqual((await admin.query('SELECT score FROM public.sync_people ORDER BY id')).rows,
       [{ score: 95 }, { score: 70 }]);
     console.log('PostgreSQL two-way sync verified. Stale review rejected, custom resolution saved on both sides and invalid multi-row batch rolled back.');
+    if (process.argv[2]) {
+      await browser.close();
+      const { _electron } = require('../frontend/node_modules/playwright');
+      const profile = path.join(temp, 'profile');
+      browser = await _electron.launch({ executablePath: path.resolve(process.argv[2]),
+        args: ['--user-data-dir=' + profile, '--team-loopback-only'],
+        env: { ...process.env, SYNVORA_PG_HOST: '127.0.0.1', SYNVORA_PG_PORT: String(port) } });
+      page = await browser.firstWindow();
+      page.setDefaultTimeout(15000);
+      await page.getByText('Continue on this device').click();
+    } else {
+      await button('Close database').click();
+      await page.getByTitle('All workspaces').click();
+      await signInAgain();
+    }
+    await page.getByText('PostgreSQL lab', { exact:true }).click();
+    await button('Database').click();
+    const restored = page.getByRole('region', { name:'Live sync status' }).filter({hasText:'people_live'});
+    await expect(restored).toContainText('Owner review required', { timeout:15000 });
+    await expect(restored).toContainText('2 changes');
+    await button('PostgreSQL').click();
+    await button('Connect with saved login').click();
+    await expect(page.getByLabel('Source table')).toContainText('public.sync_people');
+    await expect(button('Add source row')).toHaveCount(0);
+    page.once('dialog', d => d.accept());
+    await button('Forget connection').click();
+    await expect(page.getByLabel('Database name')).toBeVisible();
+    await expect(restored).toContainText('Stopped.');
+    console.log('Reopened with pending edits, connected with a saved login and removed its links.');
     console.log('PostgreSQL passed. Bound CTE, result cap, CRUD, stale write, full import, manual sync and protection of local changes verified.');
   } finally {
     try { await browser?.close(); await hub?.close(); await admin?.end(); }

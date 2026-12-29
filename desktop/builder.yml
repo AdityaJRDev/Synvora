@@ -48,6 +48,8 @@ extraResources:
       - backend/external-query.js
       - backend/database-sync.js
       - backend/sync-merge.js
+      - backend/connection-vault.js
+      - backend/connection-manager.js
       - backend/postgres.js
       - backend/engine.js
       - backend/pages.js

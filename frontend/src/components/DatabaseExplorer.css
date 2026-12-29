@@ -87,3 +87,7 @@
 .dbDecision textarea { background: #111216; border: 1px solid #505460; color: inherit; border-radius: 6px; padding: 8px; min-width: 0 }
 .dbSync [role=alert] { color: #ffa598 }
 .dbSync .dbControls > div:first-child { min-width: 0 }
+
+.dbProfile { border: 1px solid #42533a; border-radius: 10px; padding: 14px; background: #1a211a; overflow-wrap: anywhere }
+.dbProfile strong { color: var(--accent) }
+.dbBackground { display: inline-block; font-size: 11px; font-weight: 700; margin-left: 10px; color: #c6eaa6; background: #303c29; padding: 3px 7px; border-radius: 6px }

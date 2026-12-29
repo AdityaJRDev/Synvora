@@ -34,7 +34,25 @@ function fail(error) {
   app.quit();
 }
 
-function startHub(database, key) {
+// The renderer never receives the key. Fail closed when the OS vault is unavailable.
+async function connectionKey() {
+  if (process.platform !== 'win32') return;
+  const { safeStorage } = require('electron');
+  const file = path.join(app.getPath('userData'), 'connections.key');
+  try {
+    if (!await safeStorage.isAsyncEncryptionAvailable()) return;
+    try {
+      const secret = await fs.readFile(file);
+      return (await safeStorage.decryptStringAsync(secret)).result;
+    } catch (error) { if (error.code !== 'ENOENT') throw error; }
+    const value = randomBytes(32).toString('base64');
+    await fs.writeFile(file, await safeStorage.encryptStringAsync(value), { flag:'wx', mode:0o600 });
+    return value;
+  } catch { return undefined; }
+}
+
+async function startHub(database, key) {
+  const vaultKey = await connectionKey();
   const script = app.isPackaged
     ? path.join(process.resourcesPath, 'hub', 'desktop', 'service.cjs')
     : path.join(__dirname, 'service.cjs');
@@ -55,7 +73,7 @@ function startHub(database, key) {
       if (!Number.isInteger(message.port)) return reject(new Error(message.error || 'Service unavailable.'));
       resolve('http://127.0.0.1:' + message.port);
     });
-    proc.postMessage({ database, key, teamLoopback: app.commandLine.hasSwitch('team-loopback-only') });
+    proc.postMessage({ database, key, vaultKey, teamLoopback: app.commandLine.hasSwitch('team-loopback-only') });
   });
 }
 

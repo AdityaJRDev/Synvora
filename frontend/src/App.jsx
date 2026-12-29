@@ -208,7 +208,7 @@ function Dashboard({ user, onOpen, logout, settings, notice }) {
         <button className="primary" disabled={busy} onClick={walkthrough}>Start walkthrough <ArrowRight/></button>
       </section>}
       <div className="rooms" role="group" aria-label="Saved workspaces">{rooms?.map(w => <button key={w._id} className="room" onClick={() => onOpen(w)}>
-        <Box/><strong>{w.name}</strong><span>{w.tenantId === user.id ? 'Owner' : 'Member'}</span><ArrowUpRight/>
+        <Box/><strong>{w.name}</strong><span>{w.syncStatus || (w.tenantId === user.id ? 'Owner' : 'Member')}</span><ArrowUpRight/>
       </button>)}</div>
     </main>
   </div>

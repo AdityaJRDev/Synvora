@@ -253,14 +253,17 @@ function SyncLink({ state, link }) {
     await state.send('database-sync', { action, linkId: link.linkId }, setError)
   }
   return <div className="dbSync" aria-label="Live sync status" role="region">
-    <div className="dbControls"><div><strong>{link.engine === 'mysql' ? 'MySQL' : 'PostgreSQL'} · {link.source} {link.twoWay ? '↔' : '→'} {link.table}</strong>
+    <div className="dbControls"><div><strong>{link.engine === 'mysql' ? 'MySQL' : 'PostgreSQL'} · {link.source} {link.twoWay ? '↔' : '→'} {link.table}</strong>{link.background && <span className="dbBackground">Background</span>}
       <p role="status">{link.message}{link.review ? ' · ' + link.review.count + ' changes · ' + link.review.conflicts + ' conflicting rows' :
         active && link.checked ? ' · ' + link.count + ' rows · Checked ' + new Date(link.checked).toLocaleTimeString() + ' · Every ' + link.interval + 's' : ''}</p>
       {error && <p role="alert">{error}</p>}</div>
       <div className="spacer"/>
       {active ? <>
         {link.review && <button className="primary" onClick={() => setReviewing(true)}>Review changes</button>}
-        <button disabled={link.state === 'checking'} onClick={() => control('refresh')}>{link.review ? 'Check again' : 'Sync now'}</button>
+        {!link.blocked && <>
+          {!link.paused && <button disabled={link.state === 'checking'} onClick={() => control('refresh')}>{link.review ? 'Check again' : link.state === 'retrying' ? 'Retry now' : 'Sync now'}</button>}
+          <button disabled={link.state === 'checking'} onClick={() => control(link.paused ? 'resume' : 'pause')}>{link.paused ? 'Resume sync' : 'Pause sync'}</button>
+        </>}
         <button onClick={() => control('stop')}>Stop sync</button>
       </> : <button onClick={() => state.dismissSync(link.linkId)}>Dismiss</button>}
     </div>

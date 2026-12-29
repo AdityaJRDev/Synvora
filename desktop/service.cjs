@@ -2,8 +2,8 @@ const { once } = require('node:events');
 const { createHub } = require('../backend/server');
 const { sqliteStore } = require('../backend/config/db');
 
-async function start({ database, key, teamLoopback }) {
-  const hub = createHub({ db: sqliteStore(database), desktopKey: key, teamLoopback });
+async function start({ database, key, teamLoopback, vaultKey }) {
+  const hub = createHub({ db: sqliteStore(database), desktopKey: key, teamLoopback, vaultKey });
   hub.server.listen(0, '127.0.0.1');
   await once(hub.server, 'listening');
   process.parentPort.once('message', async () => {

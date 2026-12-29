@@ -1,6 +1,6 @@
 # Database Engine 2.0
 
-Synvora 1.13.0 Beta 1 runs SQLite on the host computer. The Windows package includes the engine. The browser edition uses the same backend. No hosted database, subscription, API key or new paid service is required.
+Synvora 1.14.0 Beta 1 runs SQLite on the host computer. The Windows package includes the engine. The browser edition uses the same backend. No hosted database, subscription, API key or new paid service is required.
 
 ## Control database access
 
@@ -48,7 +48,7 @@ The owner can open **Database → Activity** and filter the latest 500 logged op
 
 1. Use a dedicated login on a trusted PostgreSQL server. Windows desktop defaults to `127.0.0.1:5432`. The optional host and port settings are `SYNVORA_PG_HOST` and `SYNVORA_PG_PORT`.
 2. For browser hosting, open **Database → PostgreSQL** as the owner and copy the displayed `SYNVORA_PG_WORKSPACE` line into the host's local `backend/.env`. Restart Synvora. The desktop app reads its settings from the environment at launch.
-3. Verify the displayed server and enter the database name, user and password. Connect and select a table. The default connection is read-only. Credentials stay in the host process for this connection.
+3. Verify the displayed server and enter the database name, user and password. Connect and select a table. The default connection is read-only. Credentials stay in memory unless you opt into a [saved login](#saved-connections-and-background-sync).
 4. For direct changes, grant only the necessary source privileges, reconnect and explicitly select **Allow PostgreSQL writes for this connection**. Choose **Add source row** or **Edit**. Check the server, table and action in the confirmation. Updates and deletes compare the previewed row version, address and values. Refresh if the source changed. If a connection drops during a write, check PostgreSQL before retrying.
 5. Changes affect the source directly and can trigger constraints, cascades and other database actions. Synvora checkpoints cannot undo them. Back up the source separately.
 
@@ -84,6 +84,35 @@ SELECT student, score FROM public.marks WHERE score >= $1 ORDER BY score DESC LI
 - Direct SQL uses a separate read-only transaction, even when row editing is enabled. Only the requesting owner sees the result. The host and database server still process the statement. Server logging policies apply. Use a dedicated, low-privilege account and avoid functions with side effects.
 - **Database → SQL workspace** continues to query project SQLite. Use that workspace for local writes or query plans.
 
+## Saved connections and background sync
+
+You can use PostgreSQL and MySQL without saving a password. Each workspace owner can optionally save one login per engine per workspace. The saved login is available to anyone using that owner account on this host, including anyone with access to **Continue on this device** in the same Windows profile. Use a dedicated database account and restrict its permissions.
+
+### Set up the host
+
+- **Windows desktop** uses [Electron safeStorage](https://www.electronjs.org/docs/latest/api/safe-storage) to protect a randomly generated key in the Synvora user profile. No paid service or cloud account is required. Windows login protection does not isolate other applications running as the same Windows user.
+- **Browser server** keeps connections in memory by default. To opt in, generate a private key on the server once using the command below. Put the output in the server's private `backend/.env` as `SYNVORA_SYNC_KEY=<output>` or set the equivalent environment variable. Restart the host. Keep the same key across restarts, restrict file access and never commit or send it to teammates. The host must also enable the engine for this workspace.
+- If secure storage is unavailable, the login form stays in session-only mode. Losing the original key or moving the library can leave saved profiles locked. Restore the key or forget the affected login and set up a fresh connection.
+
+```sh
+node -e "console.log(require('node:crypto').randomBytes(32).toString('base64'))"
+```
+
+### Save, use and remove a login
+
+1. Open **Database → PostgreSQL** or **MySQL** as owner. Check the configured host, enter the database name, username and password, then select **Save login on this host for this workspace** and **Connect**. Failed logins are not saved.
+2. The next time, choose **Connect with saved login**. Interactive connections default to read-only each time. **Use another login** opens a temporary connection. Synvora refuses to reuse credentials if the configured endpoint changes.
+3. To save a live link as well, preview a table and select **Keep syncing in the background and save this link**. Choose a new destination, direction and interval. Wait for the first successful check before leaving the workspace. Saving a login alone does not start polling.
+4. **Forget connection** removes the saved login and its link records for that engine in this workspace. It stops the engine's live links and closes this panel's connection. Close any other interactive sessions separately. Existing project data, versions and exported backups retain their copies.
+
+### What happens when you leave
+
+- Saved background links run on the host while you work in another project or minimize Synvora. Refresh **All workspaces** on the dashboard to see the latest status. This does not keep a team sharing session open.
+- After the last participating owner session signs out or expires, polling stops. Quitting the app or server stops the host. After signing in again, open the workspace to resume saved links. There is no installed Windows background service. Ordinary links still end when their initiating connection closes.
+- Each saved link remembers the original source identity, columns, access revision and last successful comparison. Reopening checks the existing destination. It does not create another copy. Pending two-way edits return for owner review. Unsaved review choices are discarded.
+- For a temporary read outage, automatic retries wait 5, 10, 20, 40 and 80 seconds. **Retry now** requests an earlier attempt. After six consecutive failures the link pauses. **Pause sync** keeps the last copy and baseline. **Resume sync** reconnects and compares again. **Stop sync** removes the link, leaving the saved login and project table.
+- External writes always require owner approval. If an interrupted transaction is flagged, inspect both databases before stopping and recreating the link. Synvora does not replay a submitted write automatically.
+
 ## Live sync
 
 ### Link up to four tables
@@ -91,7 +120,7 @@ SELECT student, score FROM public.marks WHERE score >= $1 ORDER BY score DESC LI
 1. Check **Database → Access**. People with read access can see future source data and may keep copies. Choose **Only me** for private data. Back up both databases before trying two-way sync.
 2. As owner, connect to MySQL or PostgreSQL. Leave writes off for a one-way copy. For two-way sync, enable writes at sign-in and use a dedicated account with only the necessary privileges.
 3. Preview a table, enter an unused **New project table** name and optionally select **Two-way sync with owner review**. Choose 5, 15 (default) or 60 seconds, then confirm **Start live sync**.
-4. Repeat with a fresh connection for each additional table. Up to four links per owner connection can mix engines, directions and intervals. The first check creates a SQLite table of text values and SQL NULLs. Keys, types and constraints stay at the source.
+4. Repeat with a fresh connection for each additional table. Up to four links per workspace can mix engines, directions and intervals. The first check creates a SQLite table of text values and SQL NULLs. Keys, types and constraints stay at the source.
 5. Close the explorer and keep working. Each link has its own **Sync now** and **Stop sync**. Changes to an unrelated project table no longer end a link. Checks can wait for busy projects. The Database button shows when a review is pending.
 
 Every check reads a complete source snapshot. Source-only additions, changes and deletions flow into the project. Identical snapshots skip the save. Row reordering can count as a change for one-way links. Changing the linked data locally stops a one-way link to protect those edits.
@@ -139,13 +168,13 @@ UPDATE sync_practice SET name = 'Asha Rao', score = 85 WHERE id = 1;
 ### Limits and recovery
 
 - One-way links allow up to 16 MiB per snapshot and 1 MiB per row. Two-way links allow 2,000 rows, 1 MiB total, 16 KiB per row and 100 changed project rows per review. Sizes include JSON serialization. Both modes allow up to 24 columns and remain subject to preview, time and project capacity limits. A full one-time copy is available for larger sources.
-- A duplicate or NULL project key pauses comparison until corrected. Keep the project table structure unchanged. Triggers on the copy and foreign keys pointing to it block refresh. Changes to access or detected schema changes stop the link. Review expires after about five minutes. **Stop sync**, owner disconnect or shutdown leaves the last project copy intact. Starting again requires a fresh connection and a new destination. Reconcile any pending edits first.
+- A duplicate or NULL project key pauses comparison until corrected. Keep the project table structure unchanged. Triggers on the copy and foreign keys pointing to it block refresh. Changes to access or detected schema changes stop the link. After about five minutes, an open review expires. A saved background link rechecks the data and prepares a fresh review. An ordinary link ends. **Stop sync** leaves the copy intact. Creating a replacement link requires a fresh destination. Reconcile any pending edits first.
 - The source transaction and project save are separate. Source-side triggers, cascades or sequence changes may affect other data. If a commit is uncertain or the project save fails after a source commit, check both databases before retrying. Project history cannot undo source changes. Stop links before restoring backups.
 - Polling uses host storage for temporary snapshots and consumes bandwidth and source resources. Use local MySQL or PostgreSQL for ₹0 operation. Check quotas before connecting to a hosted service.
 
 ## Import a snapshot
 
-Both connectors are optional. The local SQLite engine works offline without any subscription. For remote sources use a trusted DNS name and a valid TLS certificate. Use credentials only in the owner's panel. Disconnect or close it when finished. Connections expire after five idle minutes.
+Both connectors are optional. The local SQLite engine works offline without any subscription. For remote sources use a trusted DNS name and a valid TLS certificate. Use credentials only in the owner's panel. Disconnect or close it when finished. Interactive connections expire after five idle minutes. Saved profiles and active sync links have separate lifetimes.
 
 - Choose **Copy page to project** to import the displayed rows, or **Copy full table** to read the source again from the beginning, even from a later preview page. Choose an unused destination name. Review access before confirming.
 - Copies contain text and preserve NULL. They omit keys, indexes and source column types. A snapshot does not sync subsequent changes. Use **New SQL query** or **New Python report** to analyze the copy.

@@ -79,6 +79,12 @@ export function ExternalDatabase({ state, close, engine, setUploading }) {
   const [direct, setDirect] = useState(false)
   const [seconds, setSeconds] = useState(15)
   const [twoWay, setTwoWay] = useState(false)
+  const [remembered, setRemembered] = useState(false)
+  const [background, setBackground] = useState(false)
+  const profile = settings.profiles?.[engine]
+  const [manual, setManual] = useState(false)
+  const saved = profile && !profile.locked && !manual
+  const enabled = settings.profiles?.enabled
   const linked = state.liveLinks.length >= 4
   const selected = tables?.find(t => t.id === view?.table)
   const delimiter = mysql ? String.fromCharCode(96) : '"'
@@ -93,7 +99,12 @@ export function ExternalDatabase({ state, close, engine, setUploading }) {
     setError('')
     const reply = await state.send('postgres', { engine, ...body }, setError)
     setBusy(false)
-    if (reply?.tables) { setTables(reply.tables); setWritable(reply.writable) }
+    if (reply?.tables) {
+      setTables(reply.tables)
+      setWritable(reply.writable)
+      setRemembered(!!reply.remembered)
+      setBackground(false)
+    }
     if (reply?.view) setView({ ...reply.view, table: body.table, seq: state.project.seq })
     if (reply?.closed || !reply) {
       setDirect(false); setTables(null); setView(null); setIndex(null); setWritable(false)
@@ -105,17 +116,22 @@ export function ExternalDatabase({ state, close, engine, setUploading }) {
     event.preventDefault()
     const form = event.currentTarget
     const data = Object.fromEntries(new FormData(form))
-    form.elements.password.value = ''
+    if (form.elements.password) form.elements.password.value = ''
     setNotice('')
-    request({ action: 'connect', ...data, writable: data.writable === 'on' })
+    request({ action: 'connect', ...data, writable: data.writable === 'on', saved: !!saved, remember: data.remember === 'on' })
+  }
+  async function forget() {
+    if (!confirm('Forget the saved ' + title + ' login and stop all its links in this workspace? Project copies will remain.')) return
+    const result = await request({ action: 'forget', confirm: true })
+    if (result) { setManual(false); setRemembered(false); setBackground(false) }
   }
   async function startSync() {
     if (!confirm((twoWay ? 'Enable two-way sync with owner review for ' : 'Sync ') + selected.schema + '.' + selected.name + ' into a new project table called ' + name +
-      ' every ' + seconds + ' seconds? This includes future changes and deletions. People with access can see and copy the data. Snapshots may remain in history and backups.')) return
+      ' every ' + seconds + ' seconds?' + (background ? ' This link will continue outside this workspace while signed in and resume when you reopen it.' : '') + ' This includes future changes and deletions. People with access can see and copy the data. Snapshots may remain in history and backups.')) return
     setError('')
     setBusy(true)
     const reply = await state.send('database-sync', {
-      engine, action: 'start', twoWay: twoWay && view.twoWay, confirm: true, preview: view.preview, seq: view.seq, table: name, interval: seconds,
+      engine, action: 'start', background, twoWay: twoWay && view.twoWay, confirm: true, preview: view.preview, seq: view.seq, table: name, interval: seconds,
     }, setError)
     setBusy(false)
     if (reply?.started) close()
@@ -163,14 +179,26 @@ export function ExternalDatabase({ state, close, engine, setUploading }) {
       <p>Windows desktop connects to {title} on this computer by default. Set {prefix}HOST and {prefix}PORT on the host for a different server.</p>
     </> : <>
       <p>{target.host}:{target.port} · {target.tls ? 'Verified TLS required' : 'Local connection'} · The preview stays private until you copy rows. Sessions close after five minutes of inactivity.</p>
+      {profile && <section className="dbProfile" aria-label="Saved database connection">
+        <div className="dbControls"><strong>{profile.locked ? 'Saved login locked' : 'Saved connection'}</strong>
+          <div className="spacer"/>
+          {!tables && !profile.locked && <button disabled={busy} onClick={() => setManual(!manual)}>{manual ? 'Use saved login' : 'Use another login'}</button>}
+          <button disabled={busy} onClick={forget}>Forget connection</button></div>
+        <p>{profile.locked ? 'Restore your original host key or forget this login and its links.' :
+          profile.user + ' · ' + profile.database + ' · ' + profile.host + ':' + profile.port + ' · ' + profile.links + ' saved links'}</p>
+      </section>}
       {!tables ? <form className="dbConnect" onSubmit={connect} autoComplete="off">
+        {!saved && <>
         <label>Database name<input name="database" required maxLength={63} placeholder="analytics"/></label>
         <label>Username<input name="user" required maxLength={63} placeholder="report_reader"/></label>
         <label>Password<input name="password" type="password" autoComplete="new-password" required maxLength={512}/></label>
+        {enabled && !profile && <label className="dbMode"><input type="checkbox" name="remember"/>Save login on this host for this workspace</label>}
+        </>}
         <label className="dbMode"><input type="checkbox" name="writable"/>Allow {title} writes for this connection</label>
-        <button className="primary" disabled={busy}>Connect</button>
+        <button className="primary" disabled={busy}>{saved ? 'Connect with saved login' : 'Connect'}</button>
         {mysql && !target.tls && <p>For MySQL 8 set SYNVORA_MYSQL_PUBLIC_KEY on the host to the trusted public_key.pem file before starting Synvora.</p>}
-        <p>Use a dedicated login with minimal privileges. Credentials stay in memory for this session.</p>
+        <p>Use a dedicated login with minimal privileges. {enabled ? 'Saved logins are encrypted on the host and excluded from project backups. Anyone using this owner account can reconnect.' :
+          'Session only. Saving requires Windows desktop secure storage or a server configured with SYNVORA_SYNC_KEY.'}</p>
       </form> : <>
         <div className="dbControls"><button aria-pressed={!direct} disabled={busy} onClick={() => setDirect(false)}>Browse tables</button>
           <button aria-pressed={direct} disabled={busy || index !== null} onClick={() => setDirect(true)}>Direct SQL</button></div>
@@ -199,8 +227,11 @@ export function ExternalDatabase({ state, close, engine, setUploading }) {
             <label className="dbMode"><input type="checkbox" checked={twoWay} disabled={!view.twoWay || busy}
               onChange={e => setTwoWay(e.target.checked)}/>Two-way sync with owner review</label>
             {!view.twoWay && <p>Enable writes and choose a table with a primary key and no generated columns for two-way sync.</p>}
+            {remembered && profile && <label className="dbMode"><input type="checkbox" checked={background} disabled={busy}
+              onChange={e => setBackground(e.target.checked)}/>Keep syncing in the background and save this link</label>}
             <p>{twoWay ? 'Up to 2,000 rows and 1 MiB. Review project changes before writing to the source. Key changes become a delete and an insert.' :
-              'Each check reads up to 16 MiB. A local edit to this table stops its one-way sync.'} Links end on disconnect or permission changes.</p>
+              'Each check reads up to 16 MiB. A local edit to this table stops its one-way sync.'} {background ? 'Checks continue after leaving this workspace while signed in. After restart, reopen this workspace to resume. Project writes to the source still need approval.' :
+              'Leave this workspace to end the link. Save the login and enable background sync to keep it.'}</p>
             <div className="dbControls"><label>Check source<select value={seconds} disabled={busy} onChange={e => setSeconds(Number(e.target.value))}>
               {[5,15,60].map(n => <option key={n} value={n}>Every {n} seconds</option>)}</select></label>
               <button disabled={linked || busy || !name || view.seq !== state.project.seq} onClick={startSync}>

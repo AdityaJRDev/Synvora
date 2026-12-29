@@ -60,7 +60,7 @@ async function verify() {
       await page.getByLabel('Workspace name').fill('MySQL lab');
       await page.getByText('Create workspace').click();
     } else {
-      hub = createHub({ db: sqliteStore(':memory:'), teamLoopback: true });
+      hub = createHub({ db: sqliteStore(':memory:'), vaultKey:randomBytes(32).toString('base64'), teamLoopback: true });
       hub.server.listen(0, '127.0.0.1');
       await once(hub.server, 'listening');
       const origin = 'http://127.0.0.1:' + hub.server.address().port;
@@ -124,10 +124,11 @@ async function verify() {
     await expect(page.getByLabel('Database audit log')).not.toContainText('SELECT student');
     await button('Back to tables').click();
     await admin.query("GRANT INSERT, UPDATE, DELETE ON lab.marks TO 'reader'@'localhost'");
-    async function open() {
+    async function open(save = false) {
       await page.getByLabel('Database name').fill('lab');
       await page.getByLabel('Username').fill('reader');
       await page.getByLabel('Password', { exact: true }).fill(login);
+      if (save) await page.getByLabel('Save login on this host').check();
       await page.getByLabel('Allow MySQL writes').check();
       await button('Connect').click();
       await tables.selectOption({ label: 'lab.marks' });
@@ -196,11 +197,12 @@ async function verify() {
     await admin.query("INSERT INTO lab.sync_people VALUES(1,80,'first'),(2,70,'second')");
     await admin.query("GRANT SELECT,INSERT,UPDATE,DELETE ON lab.sync_people TO 'reader'@'localhost'");
     await button('MySQL').click();
-    await open();
+    await open(true);
     await tables.selectOption({ label: 'lab.sync_people' });
+    await page.getByLabel('Keep syncing in the background').check();
     await page.getByLabel('Two-way sync').check();
     await page.getByLabel('New project table').fill('people_live');
-    await page.getByLabel('Check source').selectOption('60');
+    await page.getByLabel('Check source').selectOption('15');
     page.once('dialog', d => d.accept());
     await button('Start live sync').click();
     const people = page.getByRole('region', { name: 'Live sync status' }).filter({ hasText: 'people_live' });
@@ -233,12 +235,27 @@ async function verify() {
       [{ id: 1, score: 90, note: 'remote' }, { id: 3, score: 75, note: 'third' }]);
     await button('people_live').click();
     await expect(page.getByLabel('Database rows')).toContainText('remote');
-    await control('Stop sync').click();
-    await expect(people).toContainText('Stopped.');
+    await expect(people).toContainText('Background');
     await expect(status).toContainText('Live');
     console.log('MySQL two-way sync verified. Two simultaneous links, independent edits and approved insert/update/delete.');
     await status.getByRole('button', { name: 'Stop sync' }).click();
     await expect(status).toContainText('Stopped.');
+    await button('Close database').click();
+    await page.getByTitle('All workspaces').click();
+    await expect(page.getByText('1 background link', {exact:true})).toBeVisible();
+    await admin.query("UPDATE lab.sync_people SET note='background delivered' WHERE id=1");
+    if (peer) {
+      await peer.getByRole('button', {name:'people_live', exact:true}).click();
+      await expect(peer.getByLabel('Database rows')).toContainText('background delivered', {timeout:35000});
+      await expect(peer.getByRole('region',{name:'Live sync status'})).toHaveCount(0);
+      console.log('Background save reached a teammate while the owner remained on the dashboard.');
+    }
+    await page.getByText('MySQL lab', {exact:true}).click();
+    await button('Database').click();
+    await button('people_live').click();
+    await expect(page.getByLabel('Database rows')).toContainText('background delivered', {timeout:35000});
+    await control('Stop sync').click();
+    await expect(people).toContainText('Stopped.');
     await button('Activity').click();
     await expect(page.getByLabel('Database audit log')).toContainText('MySQL update');
     console.log('MySQL passed. Restricted catalog, direct query, read-only checks, full import, stale edit, writes, automatic sync and stop verified.');

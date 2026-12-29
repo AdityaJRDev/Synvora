@@ -29,7 +29,7 @@ function emailOf(body) {
   return email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email : null;
 }
 
-function createHub({ db, port = 5000, origin, useDocker = false, model, desktopKey, teamLoopback = false }) {
+function createHub({ db, port = 5000, origin, useDocker = false, model, desktopKey, vaultKey, teamLoopback = false }) {
   const app = express();
   const server = http.createServer(app);
   const configured = origin && new URL(origin);
@@ -134,7 +134,10 @@ function createHub({ db, port = 5000, origin, useDocker = false, model, desktopK
     res.clearCookie('synvora').json({ ok: true });
   });
   app.get('/api/me', (req, res) => res.json(req.user));
-  app.get('/api/workspaces', async (req, res) => res.json(await db.list(req.user.id)));
+  app.get('/api/workspaces', async (req, res) => {
+    const list = await db.list(req.user.id);
+    res.json(list.map(w => ({ ...w, syncStatus:backgroundStatus(w._id, req.user.id) })));
+  });
   app.post('/api/workspaces', async (req, res) => {
     const name = typeof req.body?.name === 'string' && req.body.name.trim();
     if (!name || name.length > 60) return res.status(400).json({ error: 'Choose a name up to 60 characters.' });
@@ -173,13 +176,19 @@ function createHub({ db, port = 5000, origin, useDocker = false, model, desktopK
     if (status >= 500) console.error(err.message);
     res.status(status).json({ error: status >= 500 ? 'Server error.' : 'Invalid request.' });
   });
-  registerWorkspace({ io, auth, db, newId, useDocker, model, issuePreview, teamLoopback, desktop: !!desktopKey });
+  let vault;
+  if (vaultKey) {
+    try { vault = require('./connection-vault').openVault(db.engineFile(), vaultKey); }
+    catch { console.warn('Saved database logins unavailable. Check the local connection store.'); }
+  }
+  const backgroundStatus = registerWorkspace({ io, auth, db, newId, useDocker, model, issuePreview, teamLoopback, desktop: !!desktopKey, vault });
   return {
     server,
     async close() {
       clearInterval(cleanup);
       auth.close();
       await io.close();
+      vault?.close();
       await db.close();
     },
   };
@@ -216,7 +225,7 @@ async function main() {
   const data = path.join(__dirname, 'data');
   if (SYNVORA_DB === 'sqlite' && !SQLITE_FILE) fs.mkdirSync(data, { recursive: true });
   const db = SYNVORA_DB === 'mongo' ? await mongoStore(MONGO_URI) : sqliteStore(SQLITE_FILE || defaultDatabase(data));
-  const hub = createHub({ db, port: PORT, origin: APP_ORIGIN, useDocker: SYNVORA_RUNNER === 'docker', model: OLLAMA_MODEL });
+  const hub = createHub({ db, vaultKey:process.env.SYNVORA_SYNC_KEY, port: PORT, origin: APP_ORIGIN, useDocker: SYNVORA_RUNNER === 'docker', model: OLLAMA_MODEL });
   const url = 'http://127.0.0.1:' + PORT;
   try {
     hub.server.listen(Number(PORT), '127.0.0.1');

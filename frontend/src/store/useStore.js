@@ -113,7 +113,8 @@ export function useWorkspace(workspace) {
           m.timestamp > (snapshot.messages.at(-1)?.timestamp || ''))))
         setLayout(snapshot.layout || {})
         presentation(snapshot.presentation)
-        setSettings({ postgres: snapshot.postgres, mysql: snapshot.mysql, database: snapshot.database, sql: snapshot.sql, python: snapshot.pythonProjects, pythonPackages: snapshot.pythonPackages,
+        setSync(snapshot.sync || [])
+        setSettings({ profiles: snapshot.profiles, postgres: snapshot.postgres, mysql: snapshot.mysql, database: snapshot.database, sql: snapshot.sql, python: snapshot.pythonProjects, pythonPackages: snapshot.pythonPackages,
           useDocker: snapshot.useDocker, model: snapshot.model, coedit: snapshot.coedit,
           workspaceId: snapshot.workspaceId, history: snapshot.history, mergeReview: snapshot.mergeReview, demos: snapshot.presentation !== undefined })
         setConnection(socket)
@@ -130,13 +131,14 @@ export function useWorkspace(workspace) {
       if (workspace.invite) setGuest(info)
       refresh()
     })
+    socket.on('database-profiles', profiles => setSettings(old => ({ ...old, profiles })))
     socket.on('database-sync-status', item => setSync(old => {
       const current = old.filter(link => link.linkId !== item.linkId && (link.table !== item.table || !['stopped','error'].includes(link.state)))
       if (old.some(link => link.linkId === item.linkId)) return old.map(link => link.linkId === item.linkId ? item : link)
       return [...current.filter(link => !['stopped','error'].includes(link.state)), ...current.filter(link => ['stopped','error'].includes(link.state)).slice(-3), item]
     }))
     socket.on('disconnect', () => {
-      setSync(old => old.map(link => ({ ...link, review: null, state: 'stopped', message: 'Connection lost. Reconnect to start a new sync.' })))
+      setSync(old => old.map(link => ({ ...link, review: null, state: 'stopped', message: link.background ? 'Checking background links on reconnect.' : 'Connection lost. Reconnect to start a new sync.' })))
       offline(socket.active ? 'Reconnecting' : 'Signed out')
     })
     socket.on('connect_error', e => {

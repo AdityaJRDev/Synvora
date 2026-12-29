@@ -300,6 +300,15 @@ function session(endpoint, engine, publicKeyPath) {
     return { view };
   }
 
+  // Used only by the host to re-open an exact, previously previewed table.
+  // Never include these fields in a socket reply or activity entry.
+  function binding(key) {
+    if (!page(key) || !credentials) return;
+    const { database, user, password } = credentials;
+    const { schema, name, id } = cached.table;
+    return { login: { database, user, password }, endpoint, schema, name,
+      oid: mysql ? undefined : id, fields: cached.fields };
+  }
   async function request(body) {
     const { action, table, offset = 0 } = body;
     if (action === 'disconnect') { close(); return { closed: true }; }
@@ -325,8 +334,10 @@ function session(endpoint, engine, publicKeyPath) {
       if (action !== 'browse' || !selected || !Number.isSafeInteger(offset) || offset < 0 || offset > 1000000)
         return { error: 'Choose an available table and page.' };
       return await browse(client, selected, offset);
-    } catch {
+    } catch (error) {
       close();
+      if (action === 'connect' && ['28P01','28000','ER_ACCESS_DENIED_ERROR','ER_DBACCESS_DENIED_ERROR'].includes(error.code))
+        return { closed:true, denied:true, error:'Source login rejected. Check the account and permissions.' };
       if (mysql && action === 'connect' && !endpoint.tls && !publicKeyPath)
         return { closed: true, error: 'MySQL login failed. Check credentials, port and SYNVORA_MYSQL_PUBLIC_KEY for local MySQL 8 authentication.' };
       return { closed: true, error: name + ' connection closed. Check credentials, permissions, values, TLS and server availability. Refresh before retrying a write.' };
@@ -336,7 +347,7 @@ function session(endpoint, engine, publicKeyPath) {
   // One source SELECT streams into a private temporary file. The caller
   // cleans up on success and publishes SQLite only after a complete import.
   async function exportTable(key, signal, live = false) {
-    if (busy || !page(key) || !client || signal.aborted) return { error: 'Refresh the external preview before copying.' };
+    if (busy || !page(key) || !client || signal.aborted) return { retry: !client, error: 'Refresh the external preview before copying.' };
     busy = true;
     clearTimeout(timer);
     const limit = setTimeout(close, 120000).unref();
@@ -355,7 +366,7 @@ function session(endpoint, engine, publicKeyPath) {
         if (signal.aborted || db !== client || row.some(v => v !== null && (typeof v !== 'string' || v.includes('\0')))) throw Error();
         const line = JSON.stringify(row) + '\n';
         const size = Buffer.byteLength(line);
-        if (size > 1048576 || (bytes += size) > (live ? 16777216 : 1073741824)) throw Error();
+        if (size > 1048576 || (bytes += size) > (live ? 16777216 : 1073741824)) throw new RangeError();
         count++;
         if (live) hash.update(line);
         buffer += line;
@@ -366,13 +377,13 @@ function session(endpoint, engine, publicKeyPath) {
       await file.close();
       if (signal.aborted || db !== client) throw Error();
       return { path, page: { columns, count }, digest: live ? hash.digest('hex') : undefined };
-    } catch {
+    } catch (error) {
       close();
       if (file) {
         await file.close().catch(() => {});
         await fs.rm(path, { force: true, maxRetries: 3 });
       }
-      return { error: 'Copy stopped. Check the connection, time and size limits, then reconnect.' };
+      return { retry: !(error instanceof RangeError) && !['42501','ER_TABLEACCESS_DENIED_ERROR','ENOSPC'].includes(error.code), error: 'Copy stopped. Check the connection, time and size limits, then reconnect.' };
     } finally {
       signal.removeEventListener('abort', close);
       clearTimeout(limit);
@@ -389,6 +400,6 @@ function session(endpoint, engine, publicKeyPath) {
     try { await commitBatch(client, mysql, cached, plan, resolution, signal); }
     finally { clearTimeout(deadline); busy = false; renew(); }
   }
-  return { endpoint, request, close, page, exportTable, apply, get busy() { return busy; } };
+  return { endpoint, request, close, page, binding, exportTable, apply, get busy() { return busy; } };
 }
 module.exports = { session };
