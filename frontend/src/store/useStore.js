@@ -17,6 +17,7 @@ export function useWorkspace(workspace) {
     setDemo(old => old?.ended ? null : old && { ...old, approved: null })
     if (demo?.mine) send('present', { action: 'stop', id: demo.id })
   }
+  const [sync, setSync] = useState(null)
   const [sharing, setSharing] = useState(null)
   const [guest, setGuest] = useState(null)
   const [edits, setEdits] = useState({})
@@ -129,7 +130,9 @@ export function useWorkspace(workspace) {
       if (workspace.invite) setGuest(info)
       refresh()
     })
+    socket.on('database-sync-status', setSync)
     socket.on('disconnect', () => {
+      setSync(old => old ? { ...old, state: 'stopped', message: 'Connection lost. Reconnect to start a new sync.' } : null)
       offline(socket.active ? 'Reconnecting' : 'Signed out')
     })
     socket.on('connect_error', e => {
@@ -155,7 +158,7 @@ export function useWorkspace(workspace) {
       return response
     } catch (e) { report(e.message); return null }
   }
-  return { status, error, setError, people, project, connection, messages, layout, setLayout, settings, sharing, guest, edits,
+  return { status, error, setError, sync, dismissSync: () => setSync(null), people, project, connection, messages, layout, setLayout, settings, sharing, guest, edits,
     retrySync: () => {
       if (!retry.current) return
       setStatus('Syncing')

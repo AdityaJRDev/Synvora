@@ -118,3 +118,58 @@ export function Workbench({ state, page, close }) {
       </div>)}</>}
   </section>
 }
+
+export function SourceQuery({ state, engine, example }) {
+  const mysql = engine === 'mysql'
+  const [sql, setSql] = useState(example)
+  const [raw, setRaw] = useState('')
+  const [result, setResult] = useState(null)
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  async function run() {
+    if (busy) return
+    setResult(null)
+    setError('')
+    let params
+    try { params = JSON.parse(raw.trim() || '[]') }
+    catch { return setError('Enter parameters as a JSON array.') }
+    setBusy(true)
+    const reply = await state.send('postgres', { engine, action: 'query', source: sql, params }, setError)
+    setBusy(false)
+    if (reply?.result) setResult({ ...reply.result, ms: reply.ms })
+  }
+  return <section className="dbWorkbench dbDirect">
+    <h3>Query {mysql ? 'MySQL' : 'PostgreSQL'} directly</h3>
+    <p>Run one read-only SELECT or WITH statement against the source. Only you see the results. Use unique column names and omit comments.</p>
+    <textarea aria-label="External SQL" spellCheck={false} value={sql} onChange={e => setSql(e.target.value)}
+      onKeyDown={e => { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); run() } }}/>
+    <div className="dbControls"><label>Query parameters · {mysql ? '? placeholders' : '$1, $2, …'}
+      <input value={raw} onChange={e => setRaw(e.target.value)} placeholder='[80, "Sam"]'/></label>
+      <button className="primary" disabled={busy || !sql.trim()} onClick={run}><Play/>{busy ? 'Running…' : 'Run external SQL'}</button></div>
+    {error && <p role="alert">{error}</p>}
+    {result && <><p role="status">{result.rows.length} rows · {result.ms} ms{result.truncated ? ' · Results clipped. Select fewer columns or use LIMIT.' : ''}</p>
+      <Grid columns={result.columns} rows={result.rows} label="External SQL results"/></>}
+  </section>
+}
+
+export function SyncStatus({ state }) {
+  const sync = state.sync
+  const [error, setError] = useState('')
+  if (!sync) return null
+  const active = ['live', 'checking', 'waiting'].includes(sync.state)
+  async function control(action) {
+    setError('')
+    await state.send('database-sync', { action }, setError)
+  }
+  return <div className="dbSync dbControls" aria-label="Live sync status" role="region">
+    <div><strong>{sync.engine === 'mysql' ? 'MySQL' : 'PostgreSQL'} → {sync.table}</strong>
+      <p role="status">{sync.message}{active && sync.checked ?
+        ' · ' + sync.count + ' rows · Checked ' + new Date(sync.checked).toLocaleTimeString() + ' · Every ' + sync.interval + 's' : ''}</p>
+      {error && <p role="alert">{error}</p>}</div>
+    <div className="spacer"/>
+    {active ? <>
+      <button disabled={sync.state === 'checking'} onClick={() => control('refresh')}>Sync now</button>
+      <button onClick={() => control('stop')}>Stop sync</button>
+    </> : <button onClick={state.dismissSync}>Dismiss</button>}
+  </div>
+}

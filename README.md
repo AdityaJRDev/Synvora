@@ -4,9 +4,9 @@
 
 A workspace for students and small teams. Co-edit code across computers, preview websites and run Python projects, SQL queries and standalone JavaScript and TypeScript files.
 
-**1.11.0-beta.1 · Windows and browser · ISC**
+**1.12.0-beta.1 · Windows and browser · ISC**
 
-**Advanced database connectivity.** Preview PostgreSQL or MySQL privately and import one page or an entire table. PostgreSQL also supports confirmed row changes when the owner enables writes. Use **Database → Access** for individual and table restrictions, **Activity** for the local audit log and **SQL workspace** for private queries and query plans. [Set up the connectors](docs/DATABASE.md#connect-postgresql) with your own database. No paid service is required.
+**Live database sync and direct SQL.** Connect to MySQL 8 or PostgreSQL as the workspace owner. [Run read-only queries](docs/DATABASE.md#run-direct-sql) against the source or [sync a table](docs/DATABASE.md#live-sync) to project SQLite every 5, 15 or 60 seconds. Local edits stop sync to protect your work. Both connectors support opt-in, confirmed row changes. MySQL editing requires InnoDB and a primary key. You can run everything locally without a paid service.
 
 **Database Engine 2.0** brings shared SQLite tables to the host’s disk. Open **Database → Import CSV**, preview your file and choose **Create table**. Edit rows, use SQL or Python to analyze the data, and restore a checkpoint without reverting newer code. [Project databases](docs/PROJECTS.md#project-database) work offline with a 1 GiB logical limit. By default all participants can browse saved data. Review access before importing. [Benchmark and storage notes](docs/DATABASE.md).
 

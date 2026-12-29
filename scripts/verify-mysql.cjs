@@ -49,7 +49,7 @@ async function verify() {
     await admin.query('INSERT INTO lab.marks VALUES ?', [Array.from({ length: 81 }, (_, i) => [i, i === 2 ? null : "O'Brien · " + i])]);
     await admin.query("CREATE USER 'reader'@'localhost' IDENTIFIED BY '" + login + "'");
     await admin.query("GRANT SELECT ON lab.marks TO 'reader'@'localhost'");
-    let page;
+    let page, peer;
     const env = { SYNVORA_MYSQL_PUBLIC_KEY: path.join(temp, 'data', 'public_key.pem'), SYNVORA_MYSQL_HOST: '127.0.0.1', SYNVORA_MYSQL_PORT: String(port) };
     if (process.argv[2]) {
       const { _electron } = require('../frontend/node_modules/playwright');
@@ -66,14 +66,21 @@ async function verify() {
       const origin = 'http://127.0.0.1:' + hub.server.address().port;
       browser = await chromium.launch({ channel: 'chrome' });
       page = await browser.newPage();
-      const post = async (route, data) => {
-        const response = await page.request.post(origin + '/api/' + route, { data, headers: { Origin: origin } });
+      const post = async (route, data, client = page) => {
+        const response = await client.request.post(origin + '/api/' + route, { data, headers: { Origin: origin } });
         assert.ok(response.ok());
         return response.json();
       };
       await post('register', { email: 'my-check@example.org', password: login });
       const { _id } = await post('workspaces', { name: 'MySQL lab' });
       Object.assign(process.env, env, { SYNVORA_MYSQL_WORKSPACE: _id });
+      peer = await browser.newPage();
+      await post('register', { email: 'teammate@example.org', password: login }, peer);
+      await post('workspaces/' + _id + '/members', { email: 'teammate@example.org' });
+      await peer.goto(origin);
+      await peer.getByText('MySQL lab', { exact: true }).click();
+      await peer.getByRole('button', { name: 'Database', exact: true }).click();
+      await expect(peer.getByRole('button', { name: 'MySQL', exact: true })).toHaveCount(0);
       await page.goto(origin);
       await page.getByText('MySQL lab', { exact: true }).click();
     }
@@ -91,6 +98,20 @@ async function verify() {
     await tables.selectOption({ label: 'lab.marks' });
     await expect(page.getByLabel('MySQL preview')).toContainText("O'Brien · 1");
     await expect(button('Add source row')).toHaveCount(0);
+    await button('Direct SQL').click();
+    const editor = page.getByLabel('External SQL', { exact: true });
+    await editor.fill('SELECT student FROM marks WHERE id=?');
+    await page.getByLabel('Query parameters').fill('[1]');
+    await button('Run external SQL').click();
+    await expect(page.getByLabel('External SQL results')).toContainText("O'Brien · 1");
+    if (peer) {
+      await expect(peer.getByLabel('External SQL results')).toHaveCount(0);
+      await expect(peer.getByLabel('Database rows')).toHaveCount(0);
+    }
+    await editor.fill('DELETE FROM marks');
+    await button('Run external SQL').click();
+    await expect(page.getByText(/Use one read-only/)).toBeVisible();
+    await button('Browse tables').click();
     await button('Next page').click();
     await expect(page.getByText('25 rows · Page 2')).toBeVisible();
     page.once('dialog', d => d.accept());
@@ -99,7 +120,83 @@ async function verify() {
     await expect(page.getByLabel('Database rows')).toContainText('NULL');
     await button('Activity').click();
     await expect(page.getByLabel('Database audit log')).toContainText('MySQL browse');
-    console.log('MySQL passed. Restricted catalog, read-only preview, full import from page two, NULL and audit verified.');
+    await expect(page.getByLabel('Database audit log')).toContainText('MySQL query');
+    await expect(page.getByLabel('Database audit log')).not.toContainText('SELECT student');
+    await button('Back to tables').click();
+    await admin.query("GRANT INSERT, UPDATE, DELETE ON lab.marks TO 'reader'@'localhost'");
+    async function open() {
+      await page.getByLabel('Database name').fill('lab');
+      await page.getByLabel('Username').fill('reader');
+      await page.getByLabel('Password', { exact: true }).fill(login);
+      await page.getByLabel('Allow MySQL writes').check();
+      await button('Connect').click();
+      await tables.selectOption({ label: 'lab.marks' });
+      await expect(page.getByLabel('MySQL preview')).toContainText("O'Brien · 1");
+    }
+    await admin.query('CREATE TABLE lab.no_key(label varchar(50))');
+    await admin.query("GRANT SELECT,INSERT ON lab.no_key TO 'reader'@'localhost'");
+    await button('MySQL').click();
+    await open();
+    await tables.selectOption({ label: 'lab.no_key' });
+    await expect(page.getByText(/Editing requires an InnoDB/)).toBeVisible();
+    await expect(button('Add source row')).toHaveCount(0);
+    await tables.selectOption({ label: 'lab.marks' });
+    await button('Direct SQL').click();
+    await editor.fill('UPDATE marks SET student=NULL');
+    await button('Run external SQL').click();
+    await expect(page.getByText(/Use one read-only/)).toBeVisible();
+    await editor.fill('SELECT student FROM marks WHERE id < 0');
+    await button('Run external SQL').click();
+    await expect(page.getByText(/0 rows · .*ms/)).toBeVisible();
+    await button('Browse tables').click();
+    await button('Edit').first().click();
+    await page.getByLabel('student', { exact: true }).fill('stale');
+    await admin.query("UPDATE lab.marks SET student='new source' WHERE id=0");
+    page.once('dialog', d => d.accept());
+    await button('Save to MySQL').click();
+    await expect(page.getByText(/row changed/)).toBeVisible();
+    await open();
+    await expect(page.getByLabel('MySQL preview')).toContainText('new source');
+    await button('Edit').first().click();
+    await page.getByLabel('student', { exact: true }).fill("Amy's book");
+    page.once('dialog', d => d.accept());
+    await button('Save to MySQL').click();
+    await expect(page.getByLabel('MySQL preview')).toContainText("Amy's book");
+    await button('Add source row').click();
+    await page.getByLabel('id', { exact: true }).fill('-1');
+    await page.getByLabel('student', { exact: true }).fill('remove me');
+    page.once('dialog', d => d.accept());
+    await button('Save to MySQL').click();
+    await expect(page.getByLabel('MySQL preview')).toContainText('remove me');
+    await button('Edit').first().click();
+    page.once('dialog', d => d.accept());
+    await button('Delete source row').click();
+    await expect(page.getByText('MySQL delete completed.')).toBeVisible();
+    await page.getByLabel('New project table').fill('mysql_live');
+    await page.getByLabel('Check source').selectOption('5');
+    page.once('dialog', d => d.accept());
+    await button('Start live sync').click();
+    const status = page.getByRole('region', { name: 'Live sync status' });
+    await expect(status).toContainText('81 rows');
+    await button('mysql_live').click();
+    const grid = page.getByLabel('Database rows');
+    await expect(grid).toContainText("Amy's book");
+    if (peer) {
+      await peer.getByRole('button', { name: 'mysql_live', exact: true }).click({ timeout: 10000 });
+      await expect(peer.getByLabel('Database rows')).toContainText("Amy's book");
+      await expect(peer.getByRole('button', { name: 'Stop sync' })).toHaveCount(0);
+    }
+    await admin.query("UPDATE lab.marks SET student='automatic refresh' WHERE id=0");
+    await expect(grid).toContainText('automatic refresh', { timeout: 15000 });
+    if (peer) {
+      await expect(peer.getByLabel('Database rows')).toContainText('automatic refresh');
+      console.log('Separate teammate received the sync with no connector controls or direct query results.');
+    }
+    await button('Stop sync').click();
+    await expect(status).toContainText('Stopped.');
+    await button('Activity').click();
+    await expect(page.getByLabel('Database audit log')).toContainText('MySQL update');
+    console.log('MySQL passed. Restricted catalog, direct query, read-only checks, full import, stale edit, writes, automatic sync and stop verified.');
   } finally {
     try { await browser?.close(); await hub?.close(); }
     finally {

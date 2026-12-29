@@ -87,14 +87,31 @@ function registerWorkspace({ io, auth, db, newId, useDocker, model, issuePreview
       shared.queue = result.catch(() => {});
       return result;
     }
-    const external = socket.data.owner ? require('./postgres').session(id, desktop) : null;
-    const mysql = socket.data.owner ? require('./postgres').session(id, desktop, process.env, 'mysql') : null;
-    const connector = payload => payload.engine === 'mysql' ? mysql : external;
-    if (external) socket.once('disconnect', () => { external.close(); mysql.close(); });
+    const openSource = engine => require('./postgres').session(id, desktop, process.env, engine);
+    const sources = socket.data.owner ? { postgres: openSource('postgres'), mysql: openSource('mysql') } : {};
+    const connector = payload => payload.engine === 'mysql' ? sources.mysql : sources.postgres;
+    if (socket.data.owner) socket.once('disconnect', () => {
+      sync.stop();
+      sources.postgres.close();
+      sources.mysql.close();
+    });
     const audit = require('./audit');
     const upload = require('./upload').uploads();
     let activeRun, importing;
     const databaseFor = project => ({ file: db.engineFile(), workspace: id, limits: access.limits(project, socket.data), ref: project.databaseRef, legacy: project.database });
+    const sync = require('./database-sync').synchronizer({
+      id, socket, running, databaseFor, persist, read: async () => readProject(await db.workspace(id)),
+      take(engine, preview) {
+        const session = sources[engine];
+        if (session?.busy || !session?.page(preview)) return;
+        sources[engine] = openSource(engine);
+        return session;
+      },
+      record(operation, outcome) {
+        try { audit.log(db.engineFile(), id, user.email, operation, outcome); }
+        catch { console.warn('Database activity unavailable.'); }
+      },
+    });
     clients.add(socket);
     function visible(data, actor) {
       if (!data?.project) return data;
@@ -163,6 +180,7 @@ function registerWorkspace({ io, auth, db, newId, useDocker, model, issuePreview
       }
       return { people: [...people.values()] };
     });
+    on('database-sync', sync.request);
     on('postgres', async payload => connector(payload) ? connector(payload).request(payload) : { error: 'Only the owner can connect.' });
     on('database-policy', payload => write(async () => {
       if (!socket.data.owner) return { error: 'Only the owner can change database access.' };
@@ -207,7 +225,7 @@ function registerWorkspace({ io, auth, db, newId, useDocker, model, issuePreview
       const main = script(project);
       const messages = await db.messages(id);
       return { project, workspaceId: id, history: true, code: main?.code, revision: main?.revision, layout: workspace.layout, coedit: true, mergeReview: true, python: true, pythonProjects: true,
-        postgres: external?.endpoint, mysql: mysql?.endpoint, sql: true, database: true, pythonPackages: catalogId, presentation: shared.demo.snapshot(), messages, model: !role && Boolean(model), useDocker: !role && useDocker };
+        postgres: sources.postgres?.endpoint, mysql: sources.mysql?.endpoint, sql: true, database: true, pythonPackages: catalogId, presentation: shared.demo.snapshot(), messages, model: !role && Boolean(model), useDocker: !role && useDocker };
     });
     on('tile-moved', async ({ tile, x, y }) => {
       if (!['editor', 'console', 'chat'].includes(tile) ||

@@ -17,8 +17,10 @@ function describe(event, payload) {
   if (event === 'database-policy') return 'Access change';
   if (event === 'execute' && payload?.persistent) return 'Project script';
   if (event === 'history' && ['restore','restore-database'].includes(payload?.action)) return 'Restore';
-  if (event === 'postgres' && ['connect','disconnect','browse','insert','update','delete'].includes(payload?.action))
+  if (event === 'postgres' && ['connect','disconnect','browse','insert','update','delete','query'].includes(payload?.action))
     return (payload.engine === 'mysql' ? 'MySQL ' : 'PostgreSQL ') + payload.action;
+  if (event === 'database-sync' && ['start','stop','refresh'].includes(payload?.action))
+    return 'Table sync ' + payload.action;
   if (event !== 'database') return;
   if (payload?.action === 'edit' && ['insert','update','delete'].includes(payload.change?.action))
     return 'Row ' + payload.change.action;

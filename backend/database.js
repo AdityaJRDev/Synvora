@@ -173,7 +173,8 @@ function importCsv(db, { table, text, allText, upload, page }) {
     if (!upload && !page.rows?.length) throw new Error('Choose a nonempty preview page.');
     const fields = page.columns.map(name => quote(name) + ' TEXT');
     db.run('BEGIN');
-    db.run('CREATE TABLE ' + quote(table) + ' (' + fields.join(',') + ')');
+    if (page.refresh) db.run('DELETE FROM ' + quote(table));
+    else db.run('CREATE TABLE ' + quote(table) + ' (' + fields.join(',') + ')');
     const insert = db.prepare('INSERT INTO ' + quote(table) + ' VALUES (' + fields.map(() => '?').join(',') + ')');
     let count = 0;
     try {

@@ -94,7 +94,7 @@ test('full imports preserve multiline Unicode and NULLs across blocks and reject
   assert.equal(empty.imported, 0);
 });
 
-test('MySQL stays bound to its own host endpoint and never permits writes without a writable PostgreSQL preview', async () => {
+test('MySQL stays bound to its own endpoint and rejects writes on expired sessions', async () => {
   const { target, session } = require('../postgres');
   const env = { SYNVORA_PG_WORKSPACE: 'other', SYNVORA_MYSQL_WORKSPACE: 'lab' };
   assert.equal(target('other', false, env, 'mysql'), null);

@@ -1,6 +1,6 @@
 # Database Engine 2.0
 
-Synvora 1.11.0 Beta 1 runs SQLite on the host computer. The Windows package includes the engine. The browser edition uses the same backend. No hosted database, subscription, API key or new paid service is required.
+Synvora 1.12.0 Beta 1 runs SQLite on the host computer. The Windows package includes the engine. The browser edition uses the same backend. No hosted database, subscription, API key or new paid service is required.
 
 ## Control database access
 
@@ -56,7 +56,47 @@ The owner can open **Database → Activity** and filter the latest 500 logged op
 
 Use **Database → MySQL** with a MySQL 8 account granted SELECT on the intended tables. The Windows app defaults to `127.0.0.1:3306`. For the browser server, set `SYNVORA_MYSQL_WORKSPACE` to the ID shown in that panel. Set `SYNVORA_MYSQL_HOST` and `SYNVORA_MYSQL_PORT` when needed.
 
-Local MySQL 8 password authentication may need a trusted copy of the server's **public** key. Set `SYNVORA_MYSQL_PUBLIC_KEY` to the absolute path to that server's public_key.pem before starting the host. Never supply a private key. Automatic key retrieval is disabled. Binary and spatial columns are unsupported. MySQL access is read-only.
+Local MySQL 8 password authentication may need a trusted copy of the server's **public** key. Set `SYNVORA_MYSQL_PUBLIC_KEY` to the absolute path to that server's public_key.pem before starting the host. Never supply a private key. Automatic key retrieval is disabled. Binary and spatial columns are unsupported.
+
+For source edits, grant only the required INSERT, UPDATE or DELETE privileges on the intended tables alongside SELECT. Reconnect with **Allow MySQL writes for this connection** checked. Editing requires an InnoDB table with a primary key. Tables with a composite primary key are supported. Other tables remain available for browsing and copying within the preview limits.
+
+Choose **Add source row** or **Edit**, then confirm the change. A transaction checks the original key and all previewed values before an update or delete. A mismatch or warning prevents the save. If your preview becomes stale, reconnect and review the latest data. Source triggers and cascades can affect additional records. Project history cannot undo changes to MySQL. Back up the source separately.
+
+## Run direct SQL
+
+Connect as the workspace owner, then select **Direct SQL**. The editor starts with a sample query for the previewed table. Run one SELECT or a read-only WITH statement with **Run external SQL** or **Ctrl+Enter**. The query goes to the connected server, so you can join tables and aggregate data without importing them first.
+
+For example, use a table named `marks` with columns `student` and `score`. Enter `[80]` in **Query parameters**. For MySQL use a question mark.
+
+```sql
+SELECT student, score FROM marks WHERE score >= ? ORDER BY score DESC LIMIT 20;
+```
+
+For PostgreSQL use numbered parameters. Qualify tables outside the public schema and quote mixed-case identifiers.
+
+```sql
+SELECT student, score FROM public.marks WHERE score >= $1 ORDER BY score DESC LIMIT 20;
+```
+
+- Supply up to 100 string, number or null parameters in a JSON array. Use binds for arbitrary text. The SQL and parameter limits are 32,000 characters and 32,000 serialized bytes respectively.
+- Give result columns unique aliases. Synvora wraps the query to limit results, so it must also work as a derived table. Comments, multiple statements, file operations, variable syntax and selected keywords and functions are blocked. This conservative check also applies inside string literals.
+- The grid shows up to 100 rows and 64 columns within a 64,000-byte output budget. Narrow your result if clipped. Database statements have a five-second budget and the connection has a twelve-second overall deadline.
+- Direct SQL uses a separate read-only transaction, even when row editing is enabled. Only the requesting owner sees the result. The host and database server still process the statement. Server logging policies apply. Use a dedicated, low-privilege account and avoid functions with side effects.
+- **Database → SQL workspace** continues to query project SQLite. Use that workspace for local writes or query plans.
+
+## Live sync
+
+1. Review **Database → Access** before linking data. Future source changes will be visible to people with access to the destination. Use **Only me** if the source is private.
+2. Connect to PostgreSQL or MySQL, preview an ordinary table and enter an unused **New project table** name. You can leave external writes off.
+3. Choose a check interval of 5, 15 or 60 seconds and confirm **Start live sync**. The default is 15 seconds. The host takes over the connection and creates a new SQLite table with text columns and preserved NULLs. Only one live table per owner connection is supported.
+4. Open the new table, run a Python report or keep editing code. Checks continue with the explorer closed while the owner stays connected. **Sync now** requests an immediate check. The status area reports the last check, row count and any interruption.
+5. **Stop sync** closes the source connection and keeps the last saved copy. Leaving the workspace, losing the owner connection or shutting down Synvora stops the link. Reconnect and choose a fresh destination to restart.
+
+Sync is one-way polling. Each check reads the entire source table, including additions, updates and deletions. A changed snapshot replaces the linked table in a single project save. Identical snapshots skip the save and history entry. Row order changes can count as a change. Use a stable primary key on MySQL for predictable ordering. Other participants receive the usual project refresh subject to their access rules.
+
+A change to the project database, including an edit to an unrelated local table, stops sync to preserve local work. Changing access or detecting a different source schema also stops sync. Refreshes use the project version at commit time. If another task is running, a check may be delayed. No project edit is pushed back to the source. To update the source, use its confirmed row controls on a separate connection.
+
+The live source snapshot is limited to 16 MiB of serialized data, with 1 MiB per row, plus the preview, time and SQLite capacity limits below. Data is temporarily staged on the host. Use a one-time full copy for larger tables. Polling a remote database consumes network bandwidth and server resources. Use a local server for a zero-cost setup and check any third-party quotas before enabling sync.
 
 ## Import a snapshot
 
@@ -105,7 +145,7 @@ A checkpoint is in the same library as the live data. For an independent backup 
 
 Allow extra space for uploads, staged changes, library journals, older versions and backups. A 1 GiB CSV can exceed the database limit after SQLite adds its own structure. A wide or very large cell can exceed a preview budget. Select fewer or smaller fields in SQL. Use indexed predicates for busy tables. Deep offsets and counts can cost more on large tables or complex views.
 
-External SQL scripts and continuous replication are outside this beta. The SQL workspace runs against project SQLite.
+Direct SQL supports individual reads. Multi-statement external scripts, continuous change feeds and two-way replication remain outside this beta.
 
 ## Reproduce the benchmarks
 

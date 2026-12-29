@@ -65,3 +65,14 @@
 .dbConnect .dbMode { grid-column: 1/-1 }
 .dbDialog .dbAccessRow { overflow-wrap: anywhere }
 @media(max-width: 600px) { .dbRule { grid-template-columns: 1fr 1fr } }
+.dbDirect, .dbLive { display: grid; grid-template-columns: minmax(0,1fr); gap: 14px }
+.dbDirect .dbControls, .dbLive .dbControls { align-items: end }
+.dbDirect textarea { width: 100%; box-sizing: border-box }
+.dbLive { padding: 16px; border: 1px solid #3d4938; background: #1c231d; border-radius: 12px }
+.dbSync { padding: 12px 20px; background: #1c241d; border-bottom: 1px solid #394433 }
+.dbSync strong, .dbPulse, .dbPrivacy button[aria-pressed=true] { color: var(--accent) }
+.dbSync strong { overflow-wrap: anywhere; font: 13px var(--mono) }
+.dbSync p { color: #c0cdba; margin-top: 4px }
+.dbPulse { font-size: 11px }
+.dbPrivacy, .dbDirect { min-width: 0 }
+.dbPrivacy .sqlGrid { max-width: 100% }

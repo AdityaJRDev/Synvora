@@ -45,6 +45,8 @@ extraResources:
       - backend/access.js
       - backend/audit.js
       - backend/external.js
+      - backend/external-query.js
+      - backend/database-sync.js
       - backend/postgres.js
       - backend/engine.js
       - backend/pages.js

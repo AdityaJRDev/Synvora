@@ -98,6 +98,16 @@ async function verify() {
     await tables.selectOption({ label: 'public.Campus marks' });
     await expect(page.getByLabel('PostgreSQL preview')).toContainText("O'Brien");
     assert.ok(!JSON.stringify(db.workspace(_id)).includes("O'Brien"));
+    await button('Direct SQL').click();
+    await page.getByLabel('External SQL', { exact: true }).fill('WITH scores AS (SELECT * FROM "Campus marks") SELECT "Student",score FROM scores WHERE score=$1;');
+    await page.getByLabel('Query parameters').fill('[12]');
+    await button('Run external SQL').click();
+    await expect(page.getByLabel('External SQL results')).toContainText("O'Brien");
+    await page.getByLabel('External SQL', { exact: true }).fill('SELECT generate_series(1,105) AS n');
+    await page.getByLabel('Query parameters').fill('[]');
+    await button('Run external SQL').click();
+    await expect(page.getByText(/100 rows · .*clipped/)).toBeVisible();
+    await button('Browse tables').click();
     await button('Next page').click();
     await expect(page.getByText('5 rows · Page 2')).toBeVisible();
     await button('Previous page').click();
@@ -153,7 +163,30 @@ async function verify() {
     await button('Activity').click();
     await expect(page.getByLabel('Database audit log')).toContainText('PostgreSQL delete');
     await expect(page.getByLabel('Database audit log')).not.toContainText("Kay's");
-    console.log('PostgreSQL passed. Private preview, pagination, stale write rejection, CRUD, full import and activity verified.');
+    await button('Back to tables').click();
+    await button('PostgreSQL').click();
+    await open();
+    await page.getByLabel('New project table').fill('pg_live');
+    page.once('dialog', d => d.accept());
+    await button('Start live sync').click();
+    const sync = page.getByRole('region', { name: 'Live sync status' });
+    await expect(sync).toContainText('30 rows');
+    await expect(page.getByRole('button', { name: 'Stop sync' })).toBeVisible();
+    await button('Close database').click();
+    await admin.query('INSERT INTO "Campus marks" VALUES ($1, 99)', ['new grade']);
+    await button('Database').click();
+    await button('Sync now').click();
+    await expect(sync).toContainText('31 rows');
+    await button('SQL workspace').click();
+    await page.getByLabel('SQL editor').fill("UPDATE pg_live SET score='local' WHERE score='99'");
+    await page.getByLabel('SQL editor').press('Control+Enter');
+    await expect(page.getByText(/1 statement · 1 row changed/)).toBeVisible();
+    await button('Sync now').click();
+    await expect(sync).toContainText('preserve local changes');
+    await page.getByLabel('SQL editor').fill("SELECT score FROM pg_live WHERE score='local'");
+    await page.getByLabel('SQL editor').press('Control+Enter');
+    await expect(page.getByLabel('SQL result 1')).toContainText('local');
+    console.log('PostgreSQL passed. Bound CTE, result cap, CRUD, stale write, full import, manual sync and protection of local changes verified.');
   } finally {
     try { await browser?.close(); await hub?.close(); await admin?.end(); }
     finally {

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { LockKeyhole, Server } from 'lucide-react'
-import { Rules } from './DatabaseTools'
+import { Rules, SourceQuery } from './DatabaseTools'
 import { Grid } from './SqlResults'
 
 export function Access({ state, close, names }) {
@@ -40,11 +40,11 @@ export function Access({ state, close, names }) {
   </form>
 }
 
-function SourceRow({ view, index, save, cancel, busy }) {
+function SourceRow({ title, view, index, save, cancel, busy }) {
   const original = view.rows[index]
   const [fields, setFields] = useState({})
   return <section className="dbSourceRow">
-    <h3>{original ? 'Edit PostgreSQL row' : 'Insert PostgreSQL row'}</h3>
+    <h3>{original ? 'Edit ' : 'Insert '}{title} row</h3>
     <p>Only changed fields are sent. Omitted fields use their defaults on insert.</p>
     {view.columns.map((column, i) => {
       const value = Object.hasOwn(fields, column) ? fields[column] : original ? original[i] : ''
@@ -58,7 +58,7 @@ function SourceRow({ view, index, save, cancel, busy }) {
     <div className="dbControls"><button disabled={busy} onClick={cancel}>Cancel</button>
       {original && <button disabled={busy} onClick={() => save('delete', {})}>Delete source row</button>}
       <button className="primary" disabled={busy || !Object.keys(fields).length}
-        onClick={() => save(original ? 'update' : 'insert', fields)}>Save to PostgreSQL</button></div>
+        onClick={() => save(original ? 'update' : 'insert', fields)}>Save to {title}</button></div>
   </section>
 }
 
@@ -76,6 +76,13 @@ export function ExternalDatabase({ state, close, engine, setUploading }) {
   const [copying, setCopying] = useState(false)
   const [writable, setWritable] = useState(false)
   const [index, setIndex] = useState(null)
+  const [direct, setDirect] = useState(false)
+  const [seconds, setSeconds] = useState(15)
+  const linked = ['checking', 'waiting', 'live'].includes(state.sync?.state)
+  const selected = tables?.find(t => t.id === view?.table)
+  const delimiter = mysql ? String.fromCharCode(96) : '"'
+  const quote = value => delimiter + value.replaceAll(delimiter, delimiter + delimiter) + delimiter
+  const example = selected ? 'SELECT * FROM ' + quote(selected.schema) + '.' + quote(selected.name) + ' LIMIT 25;' : 'SELECT 1 AS example;'
   const [name, setName] = useState(mysql ? 'mysql_sample' : 'pg_sample')
   useEffect(() => () => {
     if (connection.connected) connection.emit('postgres', { engine, action: 'disconnect' })
@@ -88,7 +95,7 @@ export function ExternalDatabase({ state, close, engine, setUploading }) {
     if (reply?.tables) { setTables(reply.tables); setWritable(reply.writable) }
     if (reply?.view) setView({ ...reply.view, table: body.table, seq: state.project.seq })
     if (reply?.closed || !reply) {
-      setTables(null); setView(null); setIndex(null); setWritable(false)
+      setDirect(false); setTables(null); setView(null); setIndex(null); setWritable(false)
       if (!reply && connection.connected) connection.emit('postgres', { engine, action: 'disconnect' })
     }
     return reply
@@ -100,6 +107,17 @@ export function ExternalDatabase({ state, close, engine, setUploading }) {
     form.elements.password.value = ''
     setNotice('')
     request({ action: 'connect', ...data, writable: data.writable === 'on' })
+  }
+  async function startSync() {
+    if (!confirm('Sync ' + selected.schema + '.' + selected.name + ' into a new project table called ' + name +
+      ' every ' + seconds + ' seconds? This includes future changes and deletions. People with access can see and copy the data. Snapshots may remain in history and backups.')) return
+    setError('')
+    setBusy(true)
+    const reply = await state.send('database-sync', {
+      engine, action: 'start', confirm: true, preview: view.preview, seq: view.seq, table: name, interval: seconds,
+    }, setError)
+    setBusy(false)
+    if (reply?.started) close()
   }
   async function copy(full) {
     const policy = state.project.dbPolicy
@@ -125,12 +143,12 @@ export function ExternalDatabase({ state, close, engine, setUploading }) {
   async function save(action, values) {
     const table = tables.find(t => t.id === view.table)
     if (!confirm('Confirm ' + action + ' on ' + table.schema + '.' + table.name + ' at ' + target.host +
-      '? This changes PostgreSQL directly. Project history cannot undo it.')) return
+      '? This changes ' + title + ' directly. Project history cannot undo it.')) return
     setUploading(true)
     const reply = await request({ action, values, index, preview: view.preview, confirm: true })
     setUploading(false)
     if (reply?.changed) {
-      setNotice('PostgreSQL ' + action + ' completed.')
+      setNotice(title + ' ' + action + ' completed.')
       browse(view.table, action === 'delete' && view.rows.length === 1 ? Math.max(0, view.offset - 25) : view.offset)
     }
   }
@@ -147,30 +165,43 @@ export function ExternalDatabase({ state, close, engine, setUploading }) {
         <label>Database name<input name="database" required maxLength={63} placeholder="analytics"/></label>
         <label>Username<input name="user" required maxLength={63} placeholder="report_reader"/></label>
         <label>Password<input name="password" type="password" autoComplete="new-password" required maxLength={512}/></label>
-        {!mysql && <label className="dbMode"><input type="checkbox" name="writable"/>Allow PostgreSQL writes for this connection</label>}
+        <label className="dbMode"><input type="checkbox" name="writable"/>Allow {title} writes for this connection</label>
         <button className="primary" disabled={busy}>Connect</button>
         {mysql && !target.tls && <p>For MySQL 8 set SYNVORA_MYSQL_PUBLIC_KEY on the host to the trusted public_key.pem file before starting Synvora.</p>}
         <p>Use a dedicated login with minimal privileges. Credentials stay in memory for this session.</p>
       </form> : <>
+        <div className="dbControls"><button aria-pressed={!direct} disabled={busy} onClick={() => setDirect(false)}>Browse tables</button>
+          <button aria-pressed={direct} disabled={busy || index !== null} onClick={() => setDirect(true)}>Direct SQL</button></div>
+        {direct ? <SourceQuery state={state} engine={engine} example={example}/> : <>
         {tables.length ? <label>Source table<select disabled={busy} value={view?.table || ''} onChange={e => browse(e.target.value)}>
           <option value="" disabled>Choose a {title} table</option>
           {tables.map(t => <option key={t.id} value={t.id}>{t.schema}.{t.name}</option>)}
         </select></label> : <p>No readable tables found.</p>}
         {notice && <p role="status">{notice}</p>}
-        {view && (index !== null ? <SourceRow view={view} index={index} save={save} busy={busy} cancel={() => setIndex(null)}/> : <>
+        {view && (index !== null ? <SourceRow title={title} view={view} index={index} save={save} busy={busy} cancel={() => setIndex(null)}/> : <>
           <Grid columns={view.columns} rows={view.rows} label={title + ' preview'}
-            edit={writable && !busy ? row => setIndex(view.rows.indexOf(row)) : undefined}/>
+            edit={view.editable && !busy ? row => setIndex(view.rows.indexOf(row)) : undefined}/>
           <div className="dbControls"><span>{view.rows.length} rows · Page {1 + view.offset / 25}</span>
             <button disabled={!view.offset || busy} onClick={() => browse(view.table, view.offset - 25)}>Previous page</button>
             <button disabled={!view.more || busy} onClick={() => browse(view.table, view.offset + 25)}>Next page</button>
             <button disabled={busy} onClick={() => browse(view.table, view.offset)}>Refresh preview</button>
-            {writable && <button disabled={busy} onClick={() => setIndex(-1)}>Add source row</button>}</div>
+            {view.editable && <button disabled={busy} onClick={() => setIndex(-1)}>Add source row</button>}</div>
+          {writable && !view.editable && <p>Editing requires an InnoDB table with a primary key.</p>}
           <div className="dbControls"><label>New project table<input value={name} disabled={busy} onChange={e => setName(e.target.value)} maxLength={63}/></label>
             <button disabled={busy || !view.rows.length || !name || view.seq !== state.project.seq} onClick={() => copy(false)}>Copy page to project</button>
             <button className="primary" disabled={busy || !name || view.seq !== state.project.seq} onClick={() => copy(true)}>Copy full table</button></div>
           <p>{view.seq !== state.project.seq ? 'Project changed. Refresh the preview before copying.' :
             'Imports create a text snapshot with NULLs preserved. Full copies read the source again and include every page.'}</p>
+          <div className="dbLive">
+            <div className="dbControls"><h3>Live sync</h3><span>Source → project SQLite</span></div>
+            <p>Keep a new project table up to date while you work. Each check reads the full source up to 16 MiB. Sync stops if you disconnect, change permissions or edit project data locally.</p>
+            <div className="dbControls"><label>Check source<select value={seconds} disabled={busy} onChange={e => setSeconds(Number(e.target.value))}>
+              {[5,15,60].map(n => <option key={n} value={n}>Every {n} seconds</option>)}</select></label>
+              <button disabled={linked || busy || !name || view.seq !== state.project.seq} onClick={startSync}>
+                {linked ? 'Sync already running' : 'Start live sync'}</button></div>
+          </div>
         </>)}
+        </>}
       </>}
     </>}
     {busy && <p role="status">Working…</p>}

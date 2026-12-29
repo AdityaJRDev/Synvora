@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, Database, FileCode2, KeyRound, RefreshCw, Search, Table2, Upload, X } from 'lucide-react'
 import parser from 'synvora-csv'
-import { Activity, Workbench } from './DatabaseTools'
+import { Activity, Workbench, SyncStatus } from './DatabaseTools'
 import { Access, ExternalDatabase } from './DatabaseControls'
 import { Grid } from './SqlResults'
 import './DatabaseExplorer.css'
@@ -282,6 +282,7 @@ function Panel({ model, state, close, owner }) {
       </>}
       <button aria-label="Close database" disabled={uploading} onClick={close}><X/></button>
     </div>
+    {owner && state.sync && <SyncStatus state={state}/>}
     {tool === 'access' ? <Access names={page?.names || []} state={state} close={finish}/> :
       tool === 'activity' ? <Activity state={state} close={finish}/> :
       tool === 'workbench' ? <Workbench state={state} page={page} close={finish}/> :
@@ -365,7 +366,9 @@ export default function DatabaseExplorer({ model, state, owner }) {
   const [open, setOpen] = useState(false)
   return <>
     <button title="Database explorer" aria-label="Database" disabled={state.status !== 'Live' || model.busy}
-      onClick={() => setOpen(true)}><Database/><span className="dbLabel">Database</span></button>
+      onClick={() => setOpen(true)}><Database/><span className="dbLabel">Database</span>
+      {owner && state.sync && <span className="dbPulse" title={state.sync.message}>
+        {['live', 'checking', 'waiting'].includes(state.sync.state) ? 'Sync on' : 'Sync off'}</span>}</button>
     {open && state.connection && <Panel key={owner ? 'owner' : model.databaseAccess.mode + ':' + model.databaseAccess.revision} owner={owner} model={model} state={state} close={() => setOpen(false)}/>}
   </>
 }
