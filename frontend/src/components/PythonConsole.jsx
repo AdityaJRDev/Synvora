@@ -17,7 +17,7 @@ function InputDialog({ model, close }) {
       <textarea autoFocus aria-label="Python input lines" rows="6" maxLength={4000} spellCheck={false}
         placeholder={'First answer\nSecond answer'} value={value} onChange={e => setValue(e.target.value)}/>
     </label>
-    <p>Input stays in this window until you leave. Each run sends it to the host. Everyone sees the output. Avoid secrets.</p>
+    <p>Input stays in this window until you leave. Each run sends it to the host. Temporary output is shared. Project database output follows the owner’s access settings. Avoid secrets.</p>
     <div className="row">
       <button disabled={!value} onClick={() => setValue('')}>Clear input</button>
       <button className="primary" onClick={() => { model.setStdin(value); close() }}>Apply input</button>

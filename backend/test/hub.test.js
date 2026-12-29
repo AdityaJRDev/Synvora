@@ -220,6 +220,15 @@ test('rooms, authentication, revision conflicts, persistence and sign-out', { ti
   assert.ok((await preview.text()).includes(launch.proof));
   assert.equal((await fetch(url)).status, 404);
   const peer = await connect(b, id);
+  const policy = { member: 'edit', editor: 'edit', viewer: 'read', allowCopies: true, shareResults: true };
+  assert.match((await send(peer, 'database-policy', { seq: 0, policy, owner: true })).error, /owner/);
+  assert.match((await send(peer, 'postgres', { action: 'browse', owner: true })).error, /owner/);
+  assert.match((await send(owner, 'database-policy', { seq: 0, policy: { ...policy, viewer: 'edit' } })).error, /valid access/);
+  assert.match((await send(owner, 'database-policy', { seq: 100, policy })).error, /project changed/);
+  const access = await send(peer, 'snapshot');
+  assert.equal(access.project.dbPolicy, undefined);
+  assert.equal(access.project.dbAccess.copy, false);
+  assert.equal(access.postgres, undefined);
   const privateEvents = [];
   const outsider = await connect(b, otherId, { events: privateEvents });
   // Both presence packets are sent on join. The snapshot acknowledgement comes

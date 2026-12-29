@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, Database, FileCode2, KeyRound, RefreshCw, Search, Table2, Upload, X } from 'lucide-react'
 import parser from 'synvora-csv'
+import { Access, Postgres } from './DatabaseControls'
 import { Grid } from './SqlResults'
 import './DatabaseExplorer.css'
 
@@ -156,7 +157,17 @@ function RowEditor({ page, row, save, close, disabled }) {
   </form>
 }
 
-function Panel({ model, state, close }) {
+function Panel({ model, state, close, owner }) {
+  const [tool, setTool] = useState('')
+  const readOnly = model.databaseAccess.mode !== 'edit'
+  const policy = state.project.dbPolicy
+  const scope = readOnly ? 'Browse only' : !policy ? 'Database editor' :
+    [policy.member, policy.viewer, policy.editor].every(v => v === 'none') ? 'Only you' :
+      [policy.member, policy.viewer, policy.editor].includes('none') ? 'Restricted access' : 'Visible to all participants'
+  function finish(message, table) {
+    setTool('')
+    if (message) browse(table, 0, message)
+  }
   const dialog = useRef(null)
   const [page, setPage] = useState(null)
   const [filter, setFilter] = useState('')
@@ -229,7 +240,7 @@ function Panel({ model, state, close }) {
   const stale = page && page.seq !== state.project.seq
   // Never replace an editor's in-progress form with another person's save.
   useEffect(() => {
-    if (!stale || busy || editing || importing || history || error) return
+    if (!stale || busy || editing || importing || history || error || tool) return
     let active = true
     const timer = setTimeout(async () => {
       try {
@@ -244,25 +255,31 @@ function Panel({ model, state, close }) {
       } catch { if (active) setError('Reconnect to refresh this table.') }
     }, 400)
     return () => { active = false; clearTimeout(timer) }
-  }, [connection, stale, page, busy, editing, importing, history, error])
+  }, [connection, stale, page, busy, editing, importing, history, error, tool])
   const rows = page?.rows?.filter(row => row.some(cell => String(cell).toLowerCase().includes(filter.toLowerCase()))) || []
   const next = page?.offset + page?.rows?.length
   const size = model.database?.bytes ?? (model.database?.length || 0) * 0.75
-  const canEdit = !model.viewer && !!page?.ids && !busy && !stale
+  const canEdit = !readOnly && !!page?.ids && !busy && !stale
   const summary = size < 1048576 ? Math.round(size / 1024) + ' KiB' : (size / 1048576).toFixed(2) + ' MiB'
   return <dialog className="dbDialog" ref={dialog} aria-label="Database explorer" onCancel={e => uploading ? e.preventDefault() : close()}>
     <div className="row dbHead">
       <div className="eyebrow"><Database/> PROJECT DATABASE</div>
       <span>{summary} / 1 GiB</span><div className="spacer"/>
-      {!importing && !editing && <>
-        {!model.viewer && !model.guest && <button aria-pressed={history} onClick={() => setHistory(!history)}>Queries</button>}
-        {!model.viewer && <button disabled={busy || stale || !size} onClick={backup}>Back up</button>}
+      {!importing && !editing && !tool && <>
+        {owner && policy && <>
+          <button disabled={busy} onClick={() => setTool('access')}>Access</button>
+          <button disabled={busy} onClick={() => setTool('postgres')}>PostgreSQL</button>
+        </>}
+        {!readOnly && !model.guest && <button aria-pressed={history} onClick={() => setHistory(!history)}>Queries</button>}
+        {!readOnly && <button disabled={busy || stale || !size} onClick={backup}>Back up</button>}
         <button aria-label="Refresh database" title="Refresh database" disabled={busy} onClick={() => browse()}><RefreshCw/></button>
-        {!model.viewer && <button className="primary" disabled={busy} onClick={() => { setHistory(false); setImporting(true) }}><Upload/> Import CSV</button>}
+        {!readOnly && <button className="primary" disabled={busy} onClick={() => { setHistory(false); setImporting(true) }}><Upload/> Import CSV</button>}
       </>}
       <button aria-label="Close database" disabled={uploading} onClick={close}><X/></button>
     </div>
-    {importing ? <CsvImport setUploading={setUploading} model={model} state={state} close={() => setImporting(false)}
+    {tool === 'access' ? <Access state={state} close={finish}/> :
+      tool === 'postgres' ? <Postgres state={state} close={finish}/> :
+      importing ? <CsvImport setUploading={setUploading} model={model} state={state} close={() => setImporting(false)}
       imported={(name, count, ms) => { setImporting(false); browse(name, 0, 'Imported ' + count + ' rows into ' + name + ' in ' + ms + ' ms.') }}/> :
     <>
       {notice && <p role="status">{notice}</p>}
@@ -273,6 +290,8 @@ function Panel({ model, state, close }) {
         close={() => { setEditing(null); setError('') }}/> : history ? <div className="dbImport">
         <div className="dbControls"><h2>Recent SQL</h2><div className="spacer"/>
           <button onClick={model.clearQueries}>Clear history</button><button onClick={() => setHistory(false)}>Tables</button></div>
+        <label className="dbMode"><input type="checkbox" checked={model.recordQueries}
+          onChange={e => model.setRecordQueries(e.target.checked)}/> Remember queries on this device</label>
         <p>Last 10 distinct queries on this device. Opening a query creates a shared file without running it.</p>
         {model.queries.map(item => <div key={item.started} className="dbRecent">
           <span>{new Date(item.started).toLocaleString()} · {item.ms} ms · {item.persistent ? 'Project' : 'Temporary'}</span>
@@ -316,30 +335,30 @@ function Panel({ model, state, close }) {
                 aria-label="Next rows"><ArrowRight/></button>
             </div>
           </>}
-          {!model.viewer && <div className="dbControls">
+          {!readOnly && <div className="dbControls">
             <button disabled={busy || stale || !!model.sessionFile} onClick={() => create(false)}><FileCode2/> New SQL query</button>
             <button disabled={busy || stale || !!model.sessionFile} onClick={() => create(true)}><FileCode2/> New Python report</button>
             {model.sessionFile && <p>Leave Co-edit to create a file.</p>}
           </div>}
         </section>
       </div> : <div className="dbEmpty"><Database/><h2>No saved tables yet</h2>
-        <p>{model.viewer ? 'An editor can import a CSV or run a script.' :
+        <p>{readOnly ? 'An editor can import a CSV or run a script.' :
           'Import a CSV here or enable Project database below the console and run a CREATE TABLE statement.'}</p></div>)}
       <div className="dbFoot dbControls">
-        {!model.viewer && <label className="dbMode" title="Resets per-file choices for this project on this device">
+        {!readOnly && <label className="dbMode" title="Resets per-file choices for this project on this device">
           <input type="checkbox" disabled={busy} checked={model.defaultMode}
             onChange={e => model.setDefaultMode(e.target.checked)}/> Use project database for all SQL and Python files</label>}
-        <div className="spacer"/><span>Shared with everyone in this workspace</span>
+        <div className="spacer"/><span>{scope}</span>
       </div>
     </>}
   </dialog>
 }
 
-export default function DatabaseExplorer({ model, state }) {
+export default function DatabaseExplorer({ model, state, owner }) {
   const [open, setOpen] = useState(false)
   return <>
     <button title="Database explorer" aria-label="Database" disabled={state.status !== 'Live' || model.busy}
       onClick={() => setOpen(true)}><Database/><span className="dbLabel">Database</span></button>
-    {open && state.connection && <Panel model={model} state={state} close={() => setOpen(false)}/>}
+    {open && state.connection && <Panel key={model.databaseAccess.mode} owner={owner} model={model} state={state} close={() => setOpen(false)}/>}
   </>
 }

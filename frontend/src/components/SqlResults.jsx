@@ -122,7 +122,7 @@ export function SqlBar({ model, clear }) {
     {model.sqlRun ? <><span role="status">Running SQL…</span>
       <button onClick={model.stopRun}><Square/> Stop</button></> :
       <><DatabaseMode model={model}/><Database/>{model.viewer ? 'Shared results' :
-        model.persistent ? 'Changes save for everyone · 5 s' : 'Temporary · 5 s'}</>}
+        model.persistent ? (model.databaseAccess.shareResults ? 'Shared changes · 5 s' : 'Private output · 5 s') : 'Temporary · 5 s'}</>}
     <div className="spacer"/>
     <button title="Clear console" onClick={clear}><Trash2/></button>
   </div>

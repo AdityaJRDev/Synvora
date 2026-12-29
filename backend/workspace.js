@@ -1,3 +1,4 @@
+const access = require('./access');
 const { python } = require('./python');
 const { catalogId } = require('./requirements.cjs');
 const { docker, javascript, sql } = require('./runner');
@@ -40,7 +41,7 @@ async function assistant(model, question, code) {
   }
 }
 
-function registerWorkspace({ io, auth, db, newId, useDocker, model, issuePreview, teamLoopback }) {
+function registerWorkspace({ io, auth, db, newId, useDocker, model, issuePreview, teamLoopback, desktop }) {
   const running = new Set();
   const browsing = new Set();
   const thinking = new Set();
@@ -86,17 +87,19 @@ function registerWorkspace({ io, auth, db, newId, useDocker, model, issuePreview
       shared.queue = result.catch(() => {});
       return result;
     }
+    const external = socket.data.owner ? require('./postgres').session(id, desktop) : null;
+    if (external) socket.once('disconnect', external.close);
     const upload = require('./upload').uploads();
     let activeRun, importing;
     const databaseFor = project => ({ file: db.engineFile(), workspace: id, ref: project.databaseRef, legacy: project.database });
     clients.add(socket);
-    function visible(data, guest) {
-      if (!guest || !data?.project) return data;
-      return { ...data, project: { ...data.project, entries: data.project.entries.filter(e => !e.archive) } };
+    function visible(data, actor) {
+      if (!data?.project) return data;
+      return { ...data, project: access.present(data.project, actor) };
     }
     const room = { emit(event, data, except) {
       for (const peer of clients) {
-        if (peer !== except) peer.emit(event, visible(data, peer.data.role));
+        if (peer !== except) peer.emit(event, visible(data, peer.data));
       }
     } };
     function presence() {
@@ -127,7 +130,7 @@ function registerWorkspace({ io, auth, db, newId, useDocker, model, issuePreview
         if (role === 'viewer' && !['snapshot', 'chat-message'].includes(event) &&
             !(event === 'database' && ['inspect', 'portable'].includes(payload?.action)))
           return ack({ error: 'Viewer access is read-only.' });
-        try { ack(visible(await handler(payload ?? {}) || {}, role)); }
+        try { ack(visible(await handler(payload ?? {}) || {}, socket.data)); }
         catch (error) {
           console.error(event, error.message);
           ack({ error: 'Workspace operation failed.' });
@@ -135,6 +138,18 @@ function registerWorkspace({ io, auth, db, newId, useDocker, model, issuePreview
       });
     }
     if (!role) on('preview-session', issuePreview);
+    on('postgres', async payload => external ? external.request(payload) : { error: 'Only the owner can connect.' });
+    on('database-policy', payload => write(async () => {
+      if (!socket.data.owner) return { error: 'Only the owner can change database access.' };
+      if (!access.valid(payload.policy)) return { error: 'Choose valid access levels.' };
+      const workspace = await db.workspace(id);
+      const before = readProject(workspace);
+      if (before.seq !== payload.seq) return { error: stale };
+      const project = validate({ ...before, seq: before.seq + 1, dbPolicy: payload.policy });
+      if (!await shared.history.commit(socket, workspace, project, 'permissions')) return { error: stale };
+      room.emit('saved', { project }, socket);
+      return { project };
+    }));
     on('present', payload => write(async () => shared.demo.change(socket, payload, readProject(await db.workspace(id)))));
     on('co-edit', payload => write(() => editing.sync(socket, payload)));
     on('history', payload => write(async () => {
@@ -157,7 +172,7 @@ function registerWorkspace({ io, auth, db, newId, useDocker, model, issuePreview
     on('snapshot', async () => {
       const workspace = await db.workspace(id);
       let project = readProject(workspace);
-      if (project.database) {
+      if (project.database && socket.data.owner) {
         // Validate a legacy image inside WASM. Preserve the original as history
         // and only replace it if no other client has changed the project.
         const result = await sql('', undefined, { action: 'migrate', database: databaseFor(project) });
@@ -167,7 +182,7 @@ function registerWorkspace({ io, auth, db, newId, useDocker, model, issuePreview
       const main = script(project);
       const messages = await db.messages(id);
       return { project, workspaceId: id, history: true, code: main?.code, revision: main?.revision, layout: workspace.layout, coedit: true, mergeReview: true, python: true, pythonProjects: true,
-        sql: true, database: true, pythonPackages: catalogId, presentation: shared.demo.snapshot(), messages, model: !role && Boolean(model), useDocker: !role && useDocker };
+        postgres: external?.endpoint, sql: true, database: true, pythonPackages: catalogId, presentation: shared.demo.snapshot(), messages, model: !role && Boolean(model), useDocker: !role && useDocker };
     });
     on('tile-moved', async ({ tile, x, y }) => {
       if (!['editor', 'console', 'chat'].includes(tile) ||
@@ -235,21 +250,30 @@ function registerWorkspace({ io, auth, db, newId, useDocker, model, issuePreview
     const stale = 'The project changed. No database changes saved. Review the latest version and retry.';
     on('database', async payload => {
       const { action, seq, table, offset = 0, column = 0, text, allText, token, change } = payload;
-      if (action === 'chunk') return upload.chunk(payload);
+      const allowed = async () => access.permitted(readProject(await db.workspace(id)), socket.data, action);
+      const denied = { error: 'Database access denied. Ask the workspace owner.' };
+      if (action === 'chunk') {
+        if (!upload.accepts(token) || !await allowed()) return denied;
+        return upload.chunk(payload);
+      }
       if (action === 'cancel') { upload.clear(); importing?.abort(); return {}; }
+      if (!await allowed()) return denied;
       if (action === 'start') {
         if (seq !== readProject(await db.workspace(id)).seq) return { error: stale };
         return upload.start(payload.size, seq);
       }
       const reading = action === 'inspect' || action === 'portable';
-      if (!reading && action !== 'import' && action !== 'edit') return { error: 'Unknown database operation.' };
+      if (!reading && action !== 'import' && action !== 'edit' && action !== 'copy-page') return { error: 'Unknown database operation.' };
       const pool = reading ? browsing : running;
       const key = reading ? socket : id;
       if (pool.has(key) || pool.size >= 4) return { error: 'Database is busy. Try again shortly.' };
       pool.add(key);
       try {
         const project = readProject(await db.workspace(id));
+        if (!access.permitted(project, socket.data, action)) return denied;
         if (!reading && seq !== project.seq) return { error: stale };
+        const page = action === 'copy-page' && external?.page(payload.preview);
+        if (action === 'copy-page' && !page) return { error: 'Refresh the external preview before copying.' };
         const path = action === 'import' && token ? upload.finish(token, seq) : undefined;
         if (token && !path) return { error: 'Incomplete CSV upload. Please retry.' };
         const start = Date.now();
@@ -257,7 +281,8 @@ function registerWorkspace({ io, auth, db, newId, useDocker, model, issuePreview
         if (path) importing = controller;
         try {
           const result = await sql('', controller.signal, { database: databaseFor(project), action,
-            table, offset, column, change, text, allText, upload: path });
+            table, offset, column, change, text, allText, upload: path, page });
+          if (reading && !await allowed()) return denied;
           if (!result.ok) return { error: result.output };
           if (reading) return { view: result.view, database: result.portable, seq: project.seq, ms: Date.now() - start };
           if (result.image && !await persist(seq, result.image, controller.signal)) return { error: stale };
@@ -318,13 +343,23 @@ function registerWorkspace({ io, auth, db, newId, useDocker, model, issuePreview
         const py = file && /\.py$/i.test(file.path);
         if (persistent && (persistent !== true || !file || !/\.(sql|py)$/i.test(file.path) || seq !== project.seq))
           return { error: stale };
+        if (persistent && !access.permitted(project, socket.data, 'execute'))
+          return { error: 'Database access denied. Ask the workspace owner for edit access.' };
         if (py && seq !== project.seq)
           return { error: 'Project files have changed. Review the latest saved files before running Python.' };
         if (py && typeof extended !== 'boolean') return { error: 'Invalid Python limits.' };
         if (py && (typeof stdin !== 'string' || stdin.length > 4000 || !stdin.isWellFormed() || stdin.includes('\0')))
           return { error: 'Use up to 4,000 characters of text for Python input.' };
         const source = file ? file.code : command;
-        room.emit('command', { sender: user.email, command: file ? 'run ' + file.path + ' · v' + revision +
+        function broadcast(event, data, latest = project) {
+          if (!persistent) return room.emit(event, data);
+          for (const peer of clients) {
+            if (access.level(latest, peer.data) === 'none') continue;
+            if (peer === socket || (access.rules(project).shareResults && access.rules(latest).shareResults &&
+                access.level(project, peer.data) !== 'none')) peer.emit(event, { ...data, persistent: true });
+          }
+        }
+        broadcast('command', { sender: user.email, command: file ? 'run ' + file.path + ' · v' + revision +
           (persistent ? ' · Project database' : '') : command });
         if (py || (file && /\.sql$/i.test(file.path))) {
           const signal = activeRun.controller.signal;
@@ -338,12 +373,17 @@ function registerWorkspace({ io, auth, db, newId, useDocker, model, issuePreview
             : await sql(source, signal, { database });
           if (persistent && result.ok) {
             if (image && !await persist(seq, image, signal)) {
-              room.emit('output', { ok: false, output: stale });
+              socket.emit('output', { ok: false, output: stale });
               return;
             }
             result.databaseStatus = (image ? 'Project database saved' : 'Project database unchanged') + ' · ' + (Date.now() - started) + ' ms';
           }
-          room.emit('output', result);
+          if (persistent) {
+            const latest = readProject(await db.workspace(id));
+            if (latest.seq === seq || (image && latest.databaseRef?.id === image.id))
+              broadcast('output', result, latest);
+            else socket.emit('output', { ok: false, output: stale });
+          } else room.emit('output', result);
           return;
         }
         const ts = file && /\.ts$/i.test(file.path);

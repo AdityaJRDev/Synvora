@@ -173,7 +173,7 @@ function createHub({ db, port = 5000, origin, useDocker = false, model, desktopK
     if (status >= 500) console.error(err.message);
     res.status(status).json({ error: status >= 500 ? 'Server error.' : 'Invalid request.' });
   });
-  registerWorkspace({ io, auth, db, newId, useDocker, model, issuePreview, teamLoopback });
+  registerWorkspace({ io, auth, db, newId, useDocker, model, issuePreview, teamLoopback, desktop: !!desktopKey });
   return {
     server,
     async close() {

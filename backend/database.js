@@ -165,9 +165,20 @@ function inspect(db, table, offset, column = 0) {
   return { names: namesList, name, schema, total, column, ...grid };
 }
 
-function importCsv(db, { table, text, allText, upload }) {
+function importCsv(db, { table, text, allText, upload, page }) {
   if (typeof table !== 'string' || !/^[a-z_][a-z0-9_]{0,62}$/i.test(table) || /^sqlite_/i.test(table))
     throw new Error('Use a new table name with letters, digits and underscores.');
+  if (page) {
+    if (!page.rows.length) throw new Error('Choose a nonempty PostgreSQL page.');
+    const fields = page.columns.map(name => quote(name) + ' TEXT');
+    db.run('BEGIN');
+    db.run('CREATE TABLE ' + quote(table) + ' (' + fields.join(',') + ')');
+    const insert = db.prepare('INSERT INTO ' + quote(table) + ' VALUES (' + fields.map(() => '?').join(',') + ')');
+    try { for (const row of page.rows) insert.run(row); }
+    finally { insert.free(); }
+    db.run('COMMIT');
+    return page.rows.length;
+  }
   const { analyze, decoder } = require('./csv');
   function read(accept) {
     const feed = decoder(accept);

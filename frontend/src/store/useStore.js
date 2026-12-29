@@ -39,6 +39,8 @@ export function useWorkspace(workspace) {
     const old = latest.current
     if (old && old.seq >= next.seq) return
     // A skipped revision can contain a peer's changes even on our own save acknowledgement.
+    if (old?.dbAccess && (next.dbAccess?.mode === 'none' || (old.dbAccess.shareResults && !next.dbAccess?.shareResults)))
+      setLines(lines => lines.filter(line => !line.persistent))
     const review = local && old && next.seq === old.seq + 1 ? old.review : next.seq
     latest.current = { ...next, review }
     setProject(latest.current)
@@ -110,7 +112,7 @@ export function useWorkspace(workspace) {
           m.timestamp > (snapshot.messages.at(-1)?.timestamp || ''))))
         setLayout(snapshot.layout || {})
         presentation(snapshot.presentation)
-        setSettings({ database: snapshot.database, sql: snapshot.sql, python: snapshot.pythonProjects, pythonPackages: snapshot.pythonPackages,
+        setSettings({ postgres: snapshot.postgres, database: snapshot.database, sql: snapshot.sql, python: snapshot.pythonProjects, pythonPackages: snapshot.pythonPackages,
           useDocker: snapshot.useDocker, model: snapshot.model, coedit: snapshot.coedit,
           workspaceId: snapshot.workspaceId, history: snapshot.history, mergeReview: snapshot.mergeReview, demos: snapshot.presentation !== undefined })
         setConnection(socket)

@@ -179,7 +179,7 @@ async function run() {
   await page.getByText('Save checkpoint', { exact: true }).click();
   await expect(page.getByText('Checkpoint saved.')).toBeVisible();
   await page.getByTitle('Close history').click();
-  if (previousVersion === '1.8.0-beta.1' || !previous) {
+  if (['1.8.0-beta.1', '1.9.0-beta.1'].includes(previousVersion) || !previous) {
     await page.getByRole('button', { name: 'Database', exact: true }).click();
     await page.getByRole('button', { name: 'Import CSV' }).click();
     await page.getByLabel('Choose CSV file').setInputFiles({
@@ -239,7 +239,7 @@ async function run() {
   await page.getByText('History', { exact: true }).click();
   await expect(page.getByText('Desktop checkpoint', { exact: true })).toBeVisible();
   await page.getByTitle('Close history').click();
-  if (previousVersion === '1.8.0-beta.1' || !previous) {
+  if (['1.8.0-beta.1', '1.9.0-beta.1'].includes(previousVersion) || !previous) {
     await page.getByRole('button', { name: 'Database', exact: true }).click();
     await expect(page.getByLabel('Database rows')).toContainText('Salem');
     await page.getByRole('button', { name: 'Close database' }).click();
@@ -336,6 +336,13 @@ async function run() {
   await page.getByLabel('Choose CSV file').setInputFiles(csv);
   await page.getByRole('button', { name: 'Create table' }).click();
   await expect(page.getByLabel('Database rows')).toContainText('Notebook');
+  await page.getByRole('button', { name: 'Access', exact: true }).click();
+  await page.getByRole('button', { name: 'Only me' }).click();
+  await page.getByRole('button', { name: 'Save access' }).click();
+  await expect(page.getByText('Only you', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'PostgreSQL' }).click();
+  await expect(page.getByLabel('Database name')).toBeVisible();
+  await page.getByRole('button', { name: 'Back to tables' }).click();
   await page.getByRole('button', { name: 'New Python report' }).click();
   await expect(page.getByLabel('Project database', { exact: true })).toBeChecked();
   await page.getByRole('button', { name: 'Run', exact: true }).click();

@@ -156,10 +156,10 @@ export function ProjectDialog({ model, name, seq, exported }) {
     }}>
       <div className="row"><h2>{title}</h2><button type="button" title="Cancel" onClick={dismiss}><X/></button></div>
       {action === 'export' ? <>
-        <p>{model.database?.bytes > 262144 ? 'Large database. Use Libraries → Save backup to keep your data. Source ZIP excludes tables.' : model.database ? 'Synvora copies include the saved database. ZIP files contain only source files and folders.' : 'Only saved source files and folders are included.'} Check your code for secrets before sharing. Chat, accounts and archived files stay here.</p>
+        <p>{!model.databaseAccess.copy ? 'Exports contain source files only. Database copies are restricted.' : model.database?.bytes > 262144 ? 'Large database. Use Libraries → Save backup to keep your data. Source ZIP excludes tables.' : model.database ? 'Synvora copies include the saved database. ZIP files contain only source files and folders.' : 'Only saved source files and folders are included.'} Check your code for secrets before sharing. Chat, accounts and archived files stay here.</p>
         <div className="exportList">{files.map(f => <div key={f.id}>{f.path}{f.folder && '/'}</div>)}</div>
         {dirty && <p role="alert">Unsaved edits will be excluded.</p>}
-        <button type="button" disabled={saving || model.database?.bytes > 262144} className="primary" onClick={() => download('synvora.json')}>Synvora copy (.synvora.json)</button>
+        <button type="button" disabled={saving || (model.databaseAccess.copy && model.database?.bytes > 262144)} className="primary" onClick={() => download('synvora.json')}>Synvora copy (.synvora.json)</button>
         <button type="button" disabled={saving} onClick={() => download('zip')}>Source files (.zip)</button>
         {files.some(f => f.path === 'index.html') && <p>To try your site, extract the ZIP and open index.html in a browser. Only open code you trust.</p>}
       </> : <>

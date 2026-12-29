@@ -25,7 +25,7 @@ For a mixed project, use **New file** in Explorer to add another supported file.
 
 ## Project database
 
-Each workspace can keep one SQLite database on the host, up to 1 GiB. No separate server, Python installation or account with a database provider is needed. Everyone in the workspace can read the saved data. Use sample data when teaching or sharing a project.
+Each workspace can keep one SQLite database on the host, up to 1 GiB. No separate server, Python installation or account with a database provider is needed. Owners can [restrict access](DATABASE.md#control-database-access) before importing. By default all participants can read saved tables. Use sample data when teaching or sharing a project.
 
 1. Open **Database → Import CSV** in any workspace. Choose a local file or a saved CSV from the project. The preview shows the first five records and proposed column types. Choose **Keep every column as text** if exact formatting matters.
 2. Give the new table a name such as `students`. Select **Create table**. Import never replaces another table. **Data** shows up to 25 rows per page. **Structure** shows types, required columns and primary keys. The search field filters the current page. Use **Go to row** for direct navigation and the column selector for wide tables. Open pages refresh after shared changes. An open edit is kept for review if the project changes.
@@ -83,9 +83,9 @@ with open("result-3.csv", encoding="utf-8") as source:
 
 ![A campus store SQL script and the resulting sales table](sql.png)
 
-In temporary mode the host runs the saved script in a fresh SQLite database using sql.js. Include setup, inserts and queries in one file. Temporary mode discards even committed changes. To retain data, enable **Project database** below the console. The project retains your script and any CSV files you explicitly add. SQL cannot query Synvora's own storage, open project files or connect to an external database. ATTACH, DETACH, PRAGMA and VACUUM are unavailable.
+In temporary mode the host runs the saved script in a fresh SQLite database using sql.js. Include setup, inserts and queries in one file. Temporary mode discards even committed changes. To retain data, enable **Project database** below the console. The project retains your script and any CSV files you explicitly add. SQL cannot query Synvora's own storage, open project files or connect to an external database. Use the [owner-only PostgreSQL browser](DATABASE.md#connect-postgresql) for a private preview. ATTACH, DETACH, PRAGMA and VACUUM are unavailable.
 
-Everyone connected sees the result tables or the failing statement number. Filters stay local. Only the person running the script can stop it. Each run lasts up to five seconds and accepts up to 64 statements. A script can return six tables with up to 24 columns and 100 rows each. The total budget for serialized column names and rows is 24,000 bytes. For partial results, narrow your selection or use a consistent ORDER BY with LIMIT and OFFSET. Only returned rows are available to filter and export.
+Temporary output is shared. For project databases, the owner decides who can see the results or error messages. Filters stay local. Only the person running the script can stop it. Each run lasts up to five seconds and accepts up to 64 statements. A script can return six tables with up to 24 columns and 100 rows each. The total budget for serialized column names and rows is 24,000 bytes. For partial results, narrow your selection or use a consistent ORDER BY with LIMIT and OFFSET. Only returned rows are available to filter and export.
 
 CSV uses quoted fields, empty fields for NULL and hex notation for binary values. Formula-like text gets a leading apostrophe. If you need to preserve the digits of large integers, import the column as text in your spreadsheet.
 
@@ -118,7 +118,7 @@ Open **Program input** below the console. Enter `Mira` on the first line and `41
 - Program input is kept in memory for this file in this window. Leaving the workspace or reloading clears it. Each run sends up to 4,000 characters to the host. Output and tracebacks are shared, so keep secrets out of code and input.
 - The person who started a run can press **Stop** in the console. A run also stops if that connection closes. Other editors can run the next script after this one finishes. Viewers can read shared output.
 - The runtime supports project imports, offline packages and bundled modules such as `statistics`, `math`, `json`, `random` and `datetime`. Python cannot access your computer's files or open network connections.
-- A fresh CPython 3.14.11 interpreter runs on the host in WebAssembly, even in Docker mode. Choose **5 s · 64 MiB** or **10 s · 128 MiB** below the console. The memory limit covers WebAssembly linear memory. Console output stops at 16,000 bytes. The temporary filesystem caps cumulative writes and growth at 1,024,000 bytes. Symbolic links and renames are unsupported. Keep all devices on the same v1.9 build.
+- A fresh CPython 3.14.11 interpreter runs on the host in WebAssembly, even in Docker mode. Choose **5 s · 64 MiB** or **10 s · 128 MiB** below the console. The memory limit covers WebAssembly linear memory. Console output stops at 16,000 bytes. The temporary filesystem caps cumulative writes and growth at 1,024,000 bytes. Symbolic links and renames are unsupported. Keep all devices on the same v1.10 build.
 
 ## Python packages
 
@@ -188,7 +188,7 @@ Use the archive icon beside a file or folder and confirm. Open **Archive** to re
 
 ## Share a copy
 
-Use the download icon at the top of **Explorer**. Review the listed files and remove any secrets from the code. Both formats include saved, active source. Synvora copies embed databases up to 256 KiB. Above that size, the copy button is disabled. Use a library backup to preserve larger databases. A source ZIP excludes it. Review the data before sharing. Neither includes chat, identities, session credentials, archives, unsaved text or prior versions.
+Use the download icon at the top of **Explorer**. Review the listed files and remove any secrets from the code. Both formats include saved, active source. Owner exports embed databases up to 256 KiB. Others need explicit permission to include a database. Above that size, the copy button is disabled. Use a library backup to preserve larger databases. A source ZIP excludes it. Review the data before sharing. Neither includes chat, identities, session credentials, archives, unsaved text or prior versions.
 
 Use **Import project** to open older `.nexus.json` copies. New project copies use `.synvora.json`. You can keep your original files unchanged.
 

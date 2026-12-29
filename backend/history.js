@@ -64,7 +64,7 @@ function versionHistory(db, id, onCommit = () => {}) {
       } else {
         const label = { 'co-edit': 'Before co-editing', save: 'Before file save', move: 'Before rename or move',
           create: 'Before creation', archive: 'Before archive', restore: 'Before unarchive',
-          database: 'Before database change', rollback: 'Before version restore' }[action];
+          permissions: 'Before database access change', database: 'Before database change', rollback: 'Before version restore' }[action];
         history = append(list, snapshot(current, socket.data.user.email, label, action === 'rollback' ? 'safety' : 'auto'));
       }
     }
@@ -100,6 +100,8 @@ function versionHistory(db, id, onCommit = () => {}) {
         if ([...clients].some(peer => peer.data.editing))
           return { error: 'Ask everyone to leave Co-edit before restoring.' };
         const project = details(chosen);
+        // Restoring old content must never restore an older sharing policy.
+        project.dbPolicy = current.dbPolicy;
         // Start every file above the previous revision range, including reintroduced files.
         project.seq = Math.max(current.seq, ...current.entries.map(e => e.revision),
           ...project.entries.map(e => e.revision)) + 1;

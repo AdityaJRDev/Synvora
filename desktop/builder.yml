@@ -42,6 +42,8 @@ extraResources:
       - backend/runner.js
       - backend/sql-worker.js
       - backend/database.js
+      - backend/access.js
+      - backend/postgres.js
       - backend/engine.js
       - backend/pages.js
       - backend/upload.js

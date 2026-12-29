@@ -27,6 +27,8 @@ function checkCode(code) {
 function validate(project) {
   check(project?.version === 1 && Number.isSafeInteger(project.seq) && project.seq >= 0 &&
     Array.isArray(project.entries) && project.entries.length <= 100, 'Limit projects to 100 files and folders including the archive.');
+  if (project.dbPolicy !== undefined)
+    check(require('./access').valid(project.dbPolicy), 'Invalid database permissions.');
   if (project.databaseRef !== undefined) {
     const ref = project.databaseRef;
     check(!project.database && typeof ref?.id === 'string' && /^[a-f0-9-]{36}$/.test(ref.id) &&

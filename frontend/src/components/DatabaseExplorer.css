@@ -43,3 +43,17 @@
 .dbDialog .dbPager select { width: auto }
 .dbDialog td button { font-size: 12px; padding: 3px 9px }
 .dbHead button[aria-pressed=true] { color: var(--accent) }
+
+.dbPrivacy { max-width: 790px; margin: 8px auto; gap: 18px }
+.dbPrivacy h2 { font-size: 21px }
+.dbPrivacy p { line-height: 1.6; color: #b7bdc7 }
+.dbPrivacy code { background: #111216; padding: 14px; overflow-wrap: anywhere; color: var(--accent) }
+.dbPrivacy .dbAccessRow { display: grid; grid-template-columns: 1fr minmax(145px,45%); align-items: center; background: #202126; border-radius: 10px; padding: 10px 16px; gap: 8px }
+.dbPrivacy .dbAccessRow + .dbAccessRow { margin-top: -12px }
+.dbPrivacy .dbMode { line-height: 1.55 }
+.dbPrivacy .dbMode input { flex: none }
+.dbConnect { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: end }
+.dbConnect p { grid-column: 1 / -1 }
+.dbConnect input, .dbPrivacy label select { margin-top: 5px }
+.dbPrivacy [role=alert] { color: #ffa598 }
+@media (max-width: 560px) { .dbConnect { grid-template-columns: 1fr } }

@@ -46,9 +46,12 @@ export function useProject({ project, send, setError, guest, edits, sharing, con
     try { localStorage.setItem(scope, JSON.stringify(next)) }
     catch { setError('Database preferences are only available for this session.') }
   }
-  const persistent = !!(settings.database && (isSql || isPython) && (prefs.files?.[file.id] ?? prefs.defaultMode))
+  const databaseAccess = project?.dbAccess || { mode: viewer ? 'read' : 'edit', copy: true, shareResults: true }
+  const databaseEnabled = settings.database && databaseAccess.mode === 'edit'
+  const persistent = !!(databaseEnabled && (isSql || isPython) && (prefs.files?.[file.id] ?? prefs.defaultMode))
   const setPersistent = (enabled, id = file.id) => remember({ files: { ...prefs.files, [id]: enabled } })
   async function portable(seq) {
+    if (!databaseAccess.copy) return undefined
     if (!project.databaseRef) return project.database
     const data = await send('database', { action: 'portable' }, () => {})
     if (!data?.database || data.seq !== seq) throw new Error('Database unavailable or project changed. Refresh before exporting.')
@@ -187,7 +190,7 @@ export function useProject({ project, send, setError, guest, edits, sharing, con
         const result = await send('execute', { command: 'run', fileId: file.id, revision, path: file.path, runId,
           persistent, seq: isPython || persistent ? seq : undefined, extended: isPython ? extended : undefined,
           stdin: isPython ? stdin : undefined })
-        if (result && isSql && !guest) {
+        if (result && isSql && !guest && prefs.recordQueries !== false) {
           const query = draft?.code ?? file.code
           const record = { query, persistent, started, ms: Date.now() - started }
           remember({ queries: [record, ...(prefs.queries || []).filter(q => q.query !== query)].slice(0, 10) })
@@ -218,10 +221,11 @@ export function useProject({ project, send, setError, guest, edits, sharing, con
   }
 
   return { entries, tabs, file, drafts, draft, dirty, busy, conflict, runnable, viewer, guest,
-    database: project?.databaseRef || project?.database, portable,
+    database: project?.databaseRef || project?.database, portable, databaseAccess,
     defaultMode: !!prefs.defaultMode, setDefaultMode: defaultMode => remember({ defaultMode, files: {} }),
+    recordQueries: prefs.recordQueries !== false, setRecordQueries: recordQueries => remember({ recordQueries }),
     queries: prefs.queries || [], clearQueries: () => remember({ queries: [] }),
-    databaseEnabled: settings.database, persistent, setPersistent,
+    databaseEnabled, persistent, setPersistent,
     extended, setExtended, isPython, stdin, setStdin, isSql, sqlRun: activeRun?.sql,
     pythonRun: activeRun && !activeRun.sql,
     stopRun: () => send(activeRun.sql ? 'stop-run' : 'stop-python', { runId: activeRun.runId }),

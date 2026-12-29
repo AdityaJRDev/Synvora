@@ -1,7 +1,7 @@
 const { parentPort, workerData } = require('node:worker_threads');
 const { openDatabase, execute, snapshot, inspect, editRow, importCsv } = require('./database');
 
-async function run({ source, action, database, table, offset, column, change, text, allText, upload }) {
+async function run({ source, action, database, table, offset, column, change, text, allText, upload, page }) {
   const db = await openDatabase(database);
   try {
     if (action === 'inspect') return { ok: true, view: inspect(db, table, offset, column) };
@@ -11,8 +11,8 @@ async function run({ source, action, database, table, offset, column, change, te
       editRow(db, table, change);
       return { ok: true, image: snapshot(db, database) };
     }
-    const result = action === 'import'
-      ? { ok: true, imported: importCsv(db, { table, text, allText, upload }) }
+    const result = action === 'import' || action === 'copy-page'
+      ? { ok: true, imported: importCsv(db, { table, text, allText, upload, page }) }
       : execute(db, source);
     if (result.ok && database !== undefined) result.image = snapshot(db, database);
     return result;
