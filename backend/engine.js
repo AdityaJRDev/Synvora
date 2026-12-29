@@ -65,8 +65,35 @@ async function open(options) {
       'PRAGMA foreign_keys=ON; PRAGMA secure_delete=ON;');
     if (options.legacy && db.selectValue('PRAGMA quick_check(1)') !== 'ok') throw new Error('Damaged project database.');
     const forbidden = new Set([c.SQLITE_ATTACH, c.SQLITE_DETACH]);
-    db.checkRc(c.sqlite3_set_authorizer(db.pointer, (_p, action) => forbidden.has(action) ? c.SQLITE_DENY : c.SQLITE_OK, 0));
+    // Resolve ordinary tables before installing the SQLite authorizer. Never
+    // expose virtual/shadow tables, schema SQL or views to limited principals.
+    const limits = options.limits || [];
+    const rights = new Map();
+    if (limits.length) {
+      const { tableMode } = require('./access');
+      for (const [schema, name, type] of db.selectArrays('PRAGMA table_list')) {
+        const mode = tableMode(limits, name);
+        if (schema === 'main' && type === 'table' && !/^sqlite_/i.test(name) && mode !== 'none')
+          rights.set(name, mode);
+      }
+    }
+    const common = new Set([c.SQLITE_SELECT, c.SQLITE_TRANSACTION, c.SQLITE_SAVEPOINT, c.SQLITE_RECURSIVE]);
+    const writes = new Set([c.SQLITE_INSERT, c.SQLITE_UPDATE, c.SQLITE_DELETE]);
+    function authorize(_p, action, name, column, schema, via) {
+      if (forbidden.has(action)) return c.SQLITE_DENY;
+      if (!limits.length || common.has(action)) return c.SQLITE_OK;
+      if (via) return c.SQLITE_DENY;
+      if (action === c.SQLITE_FUNCTION)
+        return /^(?:sqlite_|pragma_|load_extension)/i.test(column) ? c.SQLITE_DENY : c.SQLITE_OK;
+      if (action === c.SQLITE_PRAGMA)
+        return ['table_list','table_xinfo'].includes(name) && rights.has(column) ? c.SQLITE_OK : c.SQLITE_DENY;
+      if (!rights.has(name) || (schema && schema !== 'main')) return c.SQLITE_DENY;
+      if (action === c.SQLITE_READ || (writes.has(action) && rights.get(name) === 'edit')) return c.SQLITE_OK;
+      return c.SQLITE_DENY;
+    }
+    db.checkRc(c.sqlite3_set_authorizer(db.pointer, authorize, 0));
     return {
+      rights: limits.length ? rights : null,
       close() { db.close(); disk.close(); },
       publish() { return disk.publish(); },
       portable() {
@@ -95,7 +122,10 @@ async function open(options) {
             source = source.slice(end + 1);
             return { value: {
               getColumnNames: () => stmt.columnCount ? stmt.getColumnNames([]) : [],
-              bind: values => { if (values.length) stmt.bind(values); },
+              bind: values => {
+                if (values.length !== stmt.parameterCount) throw new Error('Parameter count does not match the query.');
+                if (values.length) stmt.bind(values);
+              },
               step: () => stmt.step(),
               get: () => stmt.get([]).map((value, i) =>
                 typeof value === 'number' && c.sqlite3_column_type(stmt.pointer, i) === c.SQLITE_INTEGER ? BigInt(value) : value),

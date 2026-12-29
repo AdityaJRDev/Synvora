@@ -16,8 +16,10 @@ function checkLibrary(db) {
   const schema = objects.some(row => row.name === 'engine_versions') ? {
     ...tables, engine_versions: 'workspace,id,bytes,blocks', engine_blocks: 'workspace,id,data',
   } : tables;
-  if (objects.length !== Object.keys(schema).length || objects.some(row =>
-    row.type !== 'table' || !Object.hasOwn(schema, row.name) || !/^CREATE TABLE /i.test(row.sql))) {
+  const allowed = objects.some(row => row.name === 'database_audit')
+    ? { ...schema, database_audit: 'workspace,time,actor,operation,outcome' } : schema;
+  if (objects.length !== Object.keys(allowed).length || objects.some(row =>
+    row.type !== 'table' || !Object.hasOwn(allowed, row.name) || !/^CREATE TABLE /i.test(row.sql))) {
     throw new Error('Choose a Synvora SQLite library from a compatible version.');
   }
   const checked = new Set();
@@ -31,7 +33,7 @@ function checkLibrary(db) {
       throw new Error('Incomplete project database in this backup.');
     checked.add(workspace + '/' + ref.id);
   }
-  for (const [name, columns] of Object.entries(schema)) {
+  for (const [name, columns] of Object.entries(allowed)) {
     const fields = db.prepare('PRAGMA table_xinfo(' + name + ')').all();
     const actual = fields.map(row => row.name).join(',');
     const upgraded = name === 'workspaces' && [',project', ',project,history', ',history', ',history,project']

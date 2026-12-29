@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, Database, FileCode2, KeyRound, RefreshCw, Search, Table2, Upload, X } from 'lucide-react'
 import parser from 'synvora-csv'
-import { Access, Postgres } from './DatabaseControls'
+import { Activity, Workbench } from './DatabaseTools'
+import { Access, ExternalDatabase } from './DatabaseControls'
 import { Grid } from './SqlResults'
 import './DatabaseExplorer.css'
 
@@ -162,6 +163,7 @@ function Panel({ model, state, close, owner }) {
   const readOnly = model.databaseAccess.mode !== 'edit'
   const policy = state.project.dbPolicy
   const scope = readOnly ? 'Browse only' : !policy ? 'Database editor' :
+    policy.users?.length || policy.tables?.length ? 'Custom access' :
     [policy.member, policy.viewer, policy.editor].every(v => v === 'none') ? 'Only you' :
       [policy.member, policy.viewer, policy.editor].includes('none') ? 'Restricted access' : 'Visible to all participants'
   function finish(message, table) {
@@ -268,17 +270,22 @@ function Panel({ model, state, close, owner }) {
       {!importing && !editing && !tool && <>
         {owner && policy && <>
           <button disabled={busy} onClick={() => setTool('access')}>Access</button>
+          <button disabled={busy} onClick={() => setTool('activity')}>Activity</button>
+          <button disabled={busy} onClick={() => setTool('mysql')}>MySQL</button>
           <button disabled={busy} onClick={() => setTool('postgres')}>PostgreSQL</button>
         </>}
+        {!readOnly && <button disabled={busy} onClick={() => setTool('workbench')}>SQL workspace</button>}
         {!readOnly && !model.guest && <button aria-pressed={history} onClick={() => setHistory(!history)}>Queries</button>}
         {!readOnly && <button disabled={busy || stale || !size} onClick={backup}>Back up</button>}
         <button aria-label="Refresh database" title="Refresh database" disabled={busy} onClick={() => browse()}><RefreshCw/></button>
-        {!readOnly && <button className="primary" disabled={busy} onClick={() => { setHistory(false); setImporting(true) }}><Upload/> Import CSV</button>}
+        {!readOnly && !model.databaseAccess.limited && <button className="primary" disabled={busy} onClick={() => { setHistory(false); setImporting(true) }}><Upload/> Import CSV</button>}
       </>}
       <button aria-label="Close database" disabled={uploading} onClick={close}><X/></button>
     </div>
-    {tool === 'access' ? <Access state={state} close={finish}/> :
-      tool === 'postgres' ? <Postgres state={state} close={finish}/> :
+    {tool === 'access' ? <Access names={page?.names || []} state={state} close={finish}/> :
+      tool === 'activity' ? <Activity state={state} close={finish}/> :
+      tool === 'workbench' ? <Workbench state={state} page={page} close={finish}/> :
+      ['mysql','postgres'].includes(tool) ? <ExternalDatabase setUploading={setUploading} engine={tool} state={state} close={finish}/> :
       importing ? <CsvImport setUploading={setUploading} model={model} state={state} close={() => setImporting(false)}
       imported={(name, count, ms) => { setImporting(false); browse(name, 0, 'Imported ' + count + ' rows into ' + name + ' in ' + ms + ' ms.') }}/> :
     <>
@@ -359,6 +366,6 @@ export default function DatabaseExplorer({ model, state, owner }) {
   return <>
     <button title="Database explorer" aria-label="Database" disabled={state.status !== 'Live' || model.busy}
       onClick={() => setOpen(true)}><Database/><span className="dbLabel">Database</span></button>
-    {open && state.connection && <Panel key={model.databaseAccess.mode} owner={owner} model={model} state={state} close={() => setOpen(false)}/>}
+    {open && state.connection && <Panel key={owner ? 'owner' : model.databaseAccess.mode + ':' + model.databaseAccess.revision} owner={owner} model={model} state={state} close={() => setOpen(false)}/>}
   </>
 }

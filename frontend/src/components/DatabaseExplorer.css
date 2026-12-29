@@ -57,3 +57,11 @@
 .dbConnect input, .dbPrivacy label select { margin-top: 5px }
 .dbPrivacy [role=alert] { color: #ffa598 }
 @media (max-width: 560px) { .dbConnect { grid-template-columns: 1fr } }
+.dbRule { display: grid; grid-template-columns: 1fr 1fr minmax(118px, .7fr) auto; gap: 8px }
+.dbWorkbench textarea { min-height: 190px; resize: vertical; background: #101115; border: 1px solid #393b44; border-radius: 9px; color: #eaf3dd; padding: 16px; font: 14px/1.65 var(--mono); tab-size: 2 }
+.dbWorkbench [role=alert] { color: #ffa598 }
+.dbWorkbench [role=status], .dbPrivacy [role=status] { color: var(--accent) }
+.dbSourceRow { display: grid; gap: 14px }
+.dbConnect .dbMode { grid-column: 1/-1 }
+.dbDialog .dbAccessRow { overflow-wrap: anywhere }
+@media(max-width: 600px) { .dbRule { grid-template-columns: 1fr 1fr } }

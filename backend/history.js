@@ -102,6 +102,7 @@ function versionHistory(db, id, onCommit = () => {}) {
         const project = details(chosen);
         // Restoring old content must never restore an older sharing policy.
         project.dbPolicy = current.dbPolicy;
+        project.dbAccessRevision = current.dbAccessRevision;
         // Start every file above the previous revision range, including reintroduced files.
         project.seq = Math.max(current.seq, ...current.entries.map(e => e.revision),
           ...project.entries.map(e => e.revision)) + 1;

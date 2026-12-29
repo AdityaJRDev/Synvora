@@ -1,0 +1,118 @@
+// Optional Windows MySQL 8 fixture. Use a new data directory, random port and
+// startup password. Never reuse system configuration or an existing service.
+const fs = require('node:fs');
+const path = require('node:path');
+const os = require('node:os');
+const net = require('node:net');
+const { randomBytes } = require('node:crypto');
+const { execFileSync, spawn } = require('node:child_process');
+const { once } = require('node:events');
+const { setTimeout: pause } = require('node:timers/promises');
+const assert = require('node:assert/strict');
+const mysql = require('../backend/node_modules/mysql2/promise');
+const { chromium, expect } = require('../frontend/node_modules/@playwright/test');
+const { sqliteStore } = require('../backend/config/db');
+const { createHub } = require('../backend/server');
+
+async function verify() {
+  const base = process.env.SYNVORA_MYSQL_HOME || 'C:/Program Files/MySQL/MySQL Server 8.0';
+  const exe = path.join(base, 'bin', 'mysqld.exe');
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'synvora-mysql-'));
+  const pass = randomBytes(24).toString('hex');
+  const login = randomBytes(24).toString('hex');
+  const init = path.join(temp, 'bootstrap.sql');
+  const args = ['--no-defaults', '--basedir=' + base, '--datadir=' + path.join(temp, 'data'),
+    '--secure-file-priv=NULL', '--skip-log-bin', '--local-infile=OFF', '--mysqlx=0'];
+  let server, admin, browser, hub;
+  try {
+    execFileSync(exe, [...args, '--initialize-insecure'], { windowsHide: true, timeout: 90000 });
+    fs.writeFileSync(init, "ALTER USER 'root'@'localhost' IDENTIFIED BY '" + pass + "';\n", { mode: 0o600 });
+    const reserve = net.createServer();
+    reserve.listen(0, '127.0.0.1');
+    await once(reserve, 'listening');
+    const port = reserve.address().port;
+    await new Promise(resolve => reserve.close(resolve));
+    server = spawn(exe, [...args, '--no-monitor', '--bind-address=127.0.0.1', '--port=' + port, '--init-file=' + init],
+      { windowsHide: true, stdio: 'ignore' });
+    for (let n = 0; n < 100 && server.exitCode === null && !admin; n++) {
+      await pause(250);
+      try { admin = await mysql.createConnection({ host: '127.0.0.1', port, user: 'root', password: pass, serverPublicKey: fs.readFileSync(path.join(temp, 'data', 'public_key.pem')), connectTimeout: 2000 }); }
+      catch (e) { if (e.code !== 'ECONNREFUSED') throw e; }
+    }
+    if (!admin) throw Error('Temporary MySQL startup failed.');
+    const [[{ dir }]] = await admin.query('SELECT @@datadir AS dir');
+    assert.equal(path.resolve(dir), path.resolve(temp, 'data'));
+    fs.unlinkSync(init);
+    await admin.query('CREATE DATABASE lab CHARACTER SET utf8mb4');
+    await admin.query('CREATE TABLE lab.marks(id int PRIMARY KEY, student varchar(80))');
+    await admin.query('CREATE TABLE lab.private_records(id int)');
+    await admin.query('INSERT INTO lab.marks VALUES ?', [Array.from({ length: 81 }, (_, i) => [i, i === 2 ? null : "O'Brien · " + i])]);
+    await admin.query("CREATE USER 'reader'@'localhost' IDENTIFIED BY '" + login + "'");
+    await admin.query("GRANT SELECT ON lab.marks TO 'reader'@'localhost'");
+    let page;
+    const env = { SYNVORA_MYSQL_PUBLIC_KEY: path.join(temp, 'data', 'public_key.pem'), SYNVORA_MYSQL_HOST: '127.0.0.1', SYNVORA_MYSQL_PORT: String(port) };
+    if (process.argv[2]) {
+      const { _electron } = require('../frontend/node_modules/playwright');
+      browser = await _electron.launch({ executablePath: path.resolve(process.argv[2]),
+        args: ['--user-data-dir=' + path.join(temp, 'profile'), '--team-loopback-only'], env: { ...process.env, ...env } });
+      page = await browser.firstWindow();
+      await page.getByText('Continue on this device').click();
+      await page.getByLabel('Workspace name').fill('MySQL lab');
+      await page.getByText('Create workspace').click();
+    } else {
+      hub = createHub({ db: sqliteStore(':memory:'), teamLoopback: true });
+      hub.server.listen(0, '127.0.0.1');
+      await once(hub.server, 'listening');
+      const origin = 'http://127.0.0.1:' + hub.server.address().port;
+      browser = await chromium.launch({ channel: 'chrome' });
+      page = await browser.newPage();
+      const post = async (route, data) => {
+        const response = await page.request.post(origin + '/api/' + route, { data, headers: { Origin: origin } });
+        assert.ok(response.ok());
+        return response.json();
+      };
+      await post('register', { email: 'my-check@example.org', password: login });
+      const { _id } = await post('workspaces', { name: 'MySQL lab' });
+      Object.assign(process.env, env, { SYNVORA_MYSQL_WORKSPACE: _id });
+      await page.goto(origin);
+      await page.getByText('MySQL lab', { exact: true }).click();
+    }
+    page.setDefaultTimeout(15000);
+    const button = name => page.getByRole('button', { name, exact: true });
+    await button('Database').click();
+    await button('MySQL').click();
+    await page.getByLabel('Database name').fill('lab');
+    await page.getByLabel('Username').fill('reader');
+    await page.getByLabel('Password', { exact: true }).fill(login);
+    await button('Connect').click();
+    const tables = page.getByLabel('Source table');
+    await expect(tables).toContainText('marks');
+    await expect(tables).not.toContainText('private_records');
+    await tables.selectOption({ label: 'lab.marks' });
+    await expect(page.getByLabel('MySQL preview')).toContainText("O'Brien · 1");
+    await expect(button('Add source row')).toHaveCount(0);
+    await button('Next page').click();
+    await expect(page.getByText('25 rows · Page 2')).toBeVisible();
+    page.once('dialog', d => d.accept());
+    await button('Copy full table').click();
+    await expect(page.getByText('Copied 81 MySQL rows to mysql_sample.')).toBeVisible();
+    await expect(page.getByLabel('Database rows')).toContainText('NULL');
+    await button('Activity').click();
+    await expect(page.getByLabel('Database audit log')).toContainText('MySQL browse');
+    console.log('MySQL passed. Restricted catalog, read-only preview, full import from page two, NULL and audit verified.');
+  } finally {
+    try { await browser?.close(); await hub?.close(); }
+    finally {
+      if (admin) { await admin.query('SHUTDOWN').catch(() => {}); admin.destroy(); }
+      if (server?.pid && server.exitCode === null) {
+        const stopped = once(server, 'exit');
+        const timer = setTimeout(() => server.kill(), admin ? 10000 : 500);
+        await stopped;
+        clearTimeout(timer);
+      }
+      if (path.dirname(temp) === path.resolve(os.tmpdir()) && path.basename(temp).startsWith('synvora-mysql-'))
+        fs.rmSync(temp, { recursive: true, force: true, maxRetries: 5 });
+    }
+  }
+}
+verify().catch(error => { console.error(error.message); process.exitCode = 1; });

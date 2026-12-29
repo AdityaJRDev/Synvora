@@ -227,7 +227,22 @@ test(mode + ': two independent hubs share one workspace only after approval, wit
   await ask(guest, 'snapshot');
   await ask(viewer, 'snapshot');
   assert.equal(leaks.length, 0);
-  assert.ok((await ask(guest, 'present', { ...start, seq: 7 })).id);
+  const people = await ask(owner, 'database-admin', { action: 'people' });
+  assert.ok(people.people.some(person => person.id === id && person.role === 'editor'));
+  const rules = { ...settings, users: [{ id, mode: 'edit' }], shareResults: true, allowCopies: true,
+    tables: [{ name: 'grades', who: id, mode: 'none' }] };
+  assert.equal((await ask(owner, 'database-policy', { seq: 7, policy: rules })).project.seq, 8);
+  assert.deepEqual((await ask(guest, 'database', { action: 'inspect' })).view.names, []);
+  assert.match((await ask(guest, 'database', { action: 'query', seq: 8, source: 'SELECT * FROM grades' })).error, /authorized|prohibited/i);
+  assert.match((await ask(guest, 'database', { action: 'portable' })).error, /denied/);
+  const ownOutput = wait(owner, 'output');
+  await ask(owner, 'execute', { ...run, seq: 8 });
+  assert.deepEqual((await ownOutput).tables[0].rows, [['85']]);
+  await ask(guest, 'snapshot');
+  assert.equal(leaks.length, 0);
+  const { events } = await ask(owner, 'database-admin', { action: 'activity' });
+  assert.ok(events.some(e => e.operation === 'Database query' && e.outcome === 'Failed'));
+  assert.ok((await ask(guest, 'present', { ...start, seq: 8 })).id);
   const departed = wait(owner, 'presentation');
   const removed = wait(guest, 'team-ended');
   await control('remove', { id });

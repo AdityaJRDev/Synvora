@@ -43,6 +43,8 @@ extraResources:
       - backend/sql-worker.js
       - backend/database.js
       - backend/access.js
+      - backend/audit.js
+      - backend/external.js
       - backend/postgres.js
       - backend/engine.js
       - backend/pages.js

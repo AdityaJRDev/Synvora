@@ -1,0 +1,218 @@
+const { randomUUID } = require('node:crypto');
+const fs = require('node:fs/promises');
+const { join } = require('node:path');
+const { tmpdir } = require('node:os');
+
+const catalog = 'SELECT n.nspname AS schema, c.relname AS name, c.oid::text AS id ' +
+  'FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON c.relnamespace=n.oid ' +
+  "WHERE c.relkind='r' AND n.nspname NOT LIKE 'pg_%' AND n.nspname <> 'information_schema' " +
+  "AND pg_catalog.has_schema_privilege(n.oid,'USAGE') AND pg_catalog.has_table_privilege(c.oid,'SELECT') " +
+  'ORDER BY n.nspname,c.relname LIMIT 100';
+
+const validString = v => typeof v === 'string' && v.length <= 64000 && !v.includes('\0');
+const pgQuote = name => '"' + name.replaceAll('"', '""') + '"';
+const tick = String.fromCharCode(96);
+const myQuote = name => tick + name.replaceAll(tick, tick + tick) + tick;
+
+// Only identifiers from the server catalog are interpolated. Row addresses
+// and versions stay on the host and expire on the next browse or write.
+async function writeRow(db, cached, { action, index, values, confirm, preview }) {
+  if (!cached || cached.view.preview !== preview || confirm !== true)
+    return { error: 'Refresh the preview and confirm this change.' };
+  const { target, versions, view } = cached;
+  const entries = Object.entries(values || {});
+  if (entries.some(([key, value]) => !view.columns.includes(key) || !(value === null || validString(value))) ||
+      (action !== 'delete' && !entries.length) || (action === 'delete' && entries.length))
+    return { error: 'Choose valid columns and values.' };
+  const fields = entries.map(([key]) => pgQuote(key));
+  const args = entries.map(([, value]) => value);
+  const binds = fields.map((_, i) => '$' + (i + 1));
+  let sql;
+  if (action === 'insert') {
+    sql = 'INSERT INTO ' + target + ' (' + fields.join(',') + ') VALUES (' + binds.join(',') + ')';
+  } else {
+    if (!Number.isInteger(index) || index < 0 || index >= versions.length) return { error: 'Choose a current row.' };
+    sql = action === 'delete' ? 'DELETE FROM ONLY ' + target :
+      'UPDATE ONLY ' + target + ' SET ' + fields.map((name, i) => name + '=' + binds[i]).join(',');
+    const [tid, xmin] = versions[index];
+    sql += ' WHERE ctid=$' + args.push(tid) + '::tid AND xmin::text=$' + args.push(xmin);
+    // Recheck the preview as a physical rewrite can reuse a row address.
+    view.columns.forEach((column, i) => {
+      sql += ' AND ' + pgQuote(column) + '::text IS NOT DISTINCT FROM $' + args.push(view.rows[index][i]) + '::text';
+    });
+  }
+  await db.query('BEGIN READ WRITE');
+  await db.query('LOCK TABLE ONLY ' + target + ' IN ROW EXCLUSIVE MODE');
+  const current = await db.query('SELECT $1::regclass::oid::text AS id', [target]);
+  if (current.rows[0].id === cached.table.id && (await db.query(sql, args)).rowCount === 1) {
+    await db.query('COMMIT');
+    return { changed: true };
+  }
+  await db.query('ROLLBACK');
+  return { error: 'Table or row changed. Refresh before retrying.' };
+}
+
+async function* pgRows(db, sql) {
+  const Cursor = require('pg-cursor');
+  const cursor = db.query(new Cursor(sql, [], { rowMode: 'array' }));
+  try {
+    for (;;) {
+      const rows = await cursor.read(32);
+      if (!rows.length) break;
+      yield* rows;
+    }
+  } finally { if (cursor.state !== 'error') await cursor.close(); }
+}
+
+function session(endpoint, engine, publicKeyPath) {
+  const mysql = engine === 'mysql';
+  const name = mysql ? 'MySQL' : 'PostgreSQL';
+  const quote = mysql ? myQuote : pgQuote;
+  let client, timer, cached, writable = false, busy = false, tables = [];
+  function close() {
+    clearTimeout(timer);
+    const old = client;
+    client = cached = undefined;
+    tables = [];
+    writable = false;
+    if (old) {
+      if (mysql) old.destroy();
+      else old.end().catch(() => {});
+    }
+  }
+  function renew() {
+    clearTimeout(timer);
+    if (client) timer = setTimeout(close, 300000).unref();
+  }
+  function page(key) {
+    if (cached && key === cached.view.preview) return cached.view;
+  }
+  async function connect({ database, user, password, writable: requested }) {
+    close();
+    if (![database, user, password].every(v => validString(v) && v.length && v.length <= 512))
+      return { error: 'Enter a database, username and password.' };
+    const config = { host: endpoint.host, port: endpoint.port, user, database, password,
+      ssl: endpoint.tls ? { rejectUnauthorized: true, verifyIdentity: true } : false };
+    if (mysql && !endpoint.tls && publicKeyPath)
+      config.serverPublicKey = require('node:fs').readFileSync(publicKeyPath);
+    const db = client = mysql ? require('mysql2').createConnection({
+      ...config, connectTimeout: 5000, multipleStatements: false, flags: '-LOCAL_FILES', charset: 'UTF8MB4_BIN',
+    }) : new (require('pg').Client)({
+      ...config, application_name: 'Synvora', options: '-c default_transaction_read_only=on -c search_path=pg_catalog',
+      connectionTimeoutMillis: 5000, statement_timeout: 5000, query_timeout: 6500,
+    });
+    db.on('error', () => { if (client === db) close(); });
+    let list;
+    if (mysql) {
+      const conn = db.promise();
+      await conn.query('SET SESSION TRANSACTION READ ONLY');
+      await conn.query('SET SESSION MAX_EXECUTION_TIME=10000');
+      const [rows] = await conn.query("SELECT TABLE_NAME AS n FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_TYPE='BASE TABLE' ORDER BY TABLE_NAME LIMIT 100");
+      list = rows.map(({ n }, i) => ({ name: n, schema: database, id: String(i) }));
+    } else {
+      await db.connect();
+      list = (await db.query(catalog)).rows;
+    }
+    if (client !== db) throw Error();
+    tables = list;
+    writable = !mysql && requested === true;
+    return { tables, writable };
+  }
+  async function browse(db, table, offset) {
+    cached = undefined;
+    const fields = mysql ? (await db.promise().execute('SELECT COLUMN_NAME AS n, DATA_TYPE AS kind FROM information_schema.COLUMNS ' +
+      'WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=? ORDER BY ORDINAL_POSITION LIMIT 25', [table.name]))[0]
+      : (await db.query('SELECT attname FROM pg_catalog.pg_attribute WHERE attrelid=$1::oid AND attnum>0 AND NOT attisdropped ORDER BY attnum LIMIT 25', [table.id])).rows.map(r => ({ n: r.attname }));
+    if (mysql && fields.some(f => /^(binary|varbinary|.*blob|bit|geometry.*|point|linestring|polygon|multi.*)$/i.test(f.kind)))
+      return { error: 'Choose a table without binary or spatial columns.' };
+    const columns = fields.map(r => r.n);
+    if (!columns.length || columns.length > 24) return { error: 'Choose a table with 1–24 columns.' };
+    const target = quote(table.schema) + '.' + quote(table.name);
+    const from = ' FROM ' + (mysql ? '' : 'ONLY ') + target;
+    const cast = columns.map(col => mysql ? 'CAST(' + quote(col) + ' AS CHAR CHARACTER SET utf8mb4)' : quote(col) + '::text');
+    const sql = 'SELECT ' + cast.map(c => 'left(' + c + ',2049)').join(',') +
+      (mysql ? '' : ',ctid::text AS synvora_tid,xmin::text AS synvora_version') + from + (mysql ? '' : ' ORDER BY ctid') + ' LIMIT 26 OFFSET ' + offset;
+    const rows = mysql ? (await db.promise().query({ sql, rowsAsArray: true }))[0]
+      : (await db.query({ text: sql, rowMode: 'array' })).rows;
+    if (db !== client) throw Error();
+    const view = { columns, rows: rows.slice(0, 25), offset, more: rows.length > 25, preview: randomUUID() };
+    const versions = view.rows.map(row => row.splice(columns.length));
+    if (view.rows.some(row => row.some(v => v !== null && (!validString(v) || v.length > 2048))) ||
+        Buffer.byteLength(JSON.stringify(view)) > 64000) return { error: 'This page is too large. Choose a smaller table.' };
+    cached = { view, target, table, versions, select: 'SELECT ' + cast.join(',') + from };
+    return { view };
+  }
+
+  async function request(body) {
+    const { action, table, offset = 0 } = body;
+    if (action === 'disconnect') { close(); return { closed: true }; }
+    if (!endpoint) return { error: 'The host has not enabled ' + name + ' for this workspace.' };
+    if (busy) return { error: 'Wait for the active request.' };
+    busy = true;
+    clearTimeout(timer);
+    try {
+      if (action === 'connect') return await connect(body);
+      if (!client) return { error: 'Connection expired. Reconnect to ' + name + '.', closed: true };
+      if (['insert','update','delete'].includes(action)) {
+        if (!writable) return { error: 'This connection is read-only.' };
+        const result = await writeRow(client, cached, body);
+        cached = undefined;
+        return result;
+      }
+      const selected = tables.find(t => t.id === table);
+      if (action !== 'browse' || !selected || !Number.isSafeInteger(offset) || offset < 0 || offset > 1000000)
+        return { error: 'Choose an available table and page.' };
+      return await browse(client, selected, offset);
+    } catch {
+      close();
+      if (mysql && action === 'connect' && !endpoint.tls && !publicKeyPath)
+        return { closed: true, error: 'MySQL login failed. Check credentials, port and SYNVORA_MYSQL_PUBLIC_KEY for local MySQL 8 authentication.' };
+      return { closed: true, error: name + ' connection closed. Check credentials, permissions, values, TLS and server availability. Refresh before retrying a write.' };
+    } finally { busy = false; renew(); }
+  }
+
+  // One source SELECT streams into a private temporary file. The caller
+  // cleans up on success and publishes SQLite only after a complete import.
+  async function exportTable(key, signal) {
+    if (busy || !page(key) || !client || signal.aborted) return { error: 'Refresh the external preview before copying.' };
+    busy = true;
+    clearTimeout(timer);
+    const limit = setTimeout(close, 120000).unref();
+    signal.addEventListener('abort', close, { once: true });
+    const path = join(tmpdir(), 'synvora-' + randomUUID() + '.jsonl');
+    const db = client;
+    const { select, view: { columns } } = cached;
+    let file, count = 0, bytes = 0, buffer = '';
+    try {
+      file = await fs.open(path, 'wx', 0o600);
+      const rows = mysql ? db.query({ sql: select, rowsAsArray: true }).stream({ highWaterMark: 4 }) : pgRows(db, select);
+      for await (const row of rows) {
+        if (signal.aborted || db !== client || row.some(v => v !== null && (typeof v !== 'string' || v.includes('\0')))) throw Error();
+        const line = JSON.stringify(row) + '\n';
+        const size = Buffer.byteLength(line);
+        if (size > 1048576 || (bytes += size) > 1073741824) throw Error();
+        count++;
+        buffer += line;
+        if (buffer.length >= 65536) { await file.writeFile(buffer); buffer = ''; }
+      }
+      if (buffer) await file.writeFile(buffer);
+      await file.close();
+      if (signal.aborted || db !== client) throw Error();
+      return { path, page: { columns, count } };
+    } catch {
+      close();
+      if (file) {
+        await file.close().catch(() => {});
+        await fs.rm(path, { force: true, maxRetries: 3 });
+      }
+      return { error: 'Copy stopped. Check the connection, time and size limits, then reconnect.' };
+    } finally {
+      signal.removeEventListener('abort', close);
+      clearTimeout(limit);
+      busy = false;
+      renew();
+    }
+  }
+  return { endpoint, request, close, page, exportTable };
+}
+module.exports = { session };

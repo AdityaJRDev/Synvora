@@ -31,7 +31,7 @@ function display(value) {
   return typeof value === 'number' && !Number.isFinite(value) ? String(value) : value;
 }
 
-function execute(db, source, parameters) {
+function execute(db, source, parameters, python = true) {
   const tables = [];
   let count = 0;
   let remaining = 24000;
@@ -42,7 +42,7 @@ function execute(db, source, parameters) {
       if (!verb) break;
       if (!allowed.has(verb)) throw new Error(verb + ' is unavailable in the SQL playground.');
       if (count >= 64) throw new Error('Run up to 64 statements at once.');
-      if (parameters && count) throw new Error('Use one statement per Python call.');
+      if (parameters && count) throw new Error('Use one statement per parameterized call.');
       const stmt = statements.next().value;
       if (!stmt) break;
       if (parameters) stmt.bind(parameters);
@@ -55,7 +55,7 @@ function execute(db, source, parameters) {
       const table = { statement: count + 1, columns, rows: [], truncated: false };
       while (stmt.step()) {
         if (table.rows.length === 100) { table.truncated = true; break; }
-        const row = stmt.get(null, { useBigInt: true }).map(value => parameters && typeof value === 'bigint' ? JSON.rawJSON(value.toString()) : display(value));
+        const row = stmt.get(null, { useBigInt: true }).map(value => python && parameters && typeof value === 'bigint' ? JSON.rawJSON(value.toString()) : display(value));
         if (row.some(value => typeof value === 'string' && value.length > remaining)) {
           table.truncated = true;
           break;
@@ -141,8 +141,8 @@ function editRow(db, table, change) {
 }
 
 function inspect(db, table, offset, column = 0) {
-  const names = db.exec("SELECT name FROM sqlite_schema WHERE type IN ('table','view') AND name NOT GLOB 'sqlite_*' ORDER BY name LIMIT 101")[0];
-  const namesList = names?.values.flat() || [];
+  const names = db.rights ? null : db.exec("SELECT name FROM sqlite_schema WHERE type IN ('table','view') AND name NOT GLOB 'sqlite_*' ORDER BY name LIMIT 101")[0];
+  const namesList = db.rights ? [...db.rights.keys()].sort() : names?.values.flat() || [];
   if (namesList.length > 100 || namesList.some(name => name.length > 180))
     throw new Error('Explorer supports up to 100 tables and views with names up to 180 characters.');
   if (!namesList.length) return { names: [] };
@@ -160,7 +160,8 @@ function inspect(db, table, offset, column = 0) {
   const grid = result.tables[0];
   if (key) {
     grid.columns.shift();
-    grid.ids = grid.rows.map(row => row.shift());
+    const ids = grid.rows.map(row => row.shift());
+    if (!db.rights || db.rights.get(name) === 'edit') grid.ids = ids;
   }
   return { names: namesList, name, schema, total, column, ...grid };
 }
@@ -169,15 +170,32 @@ function importCsv(db, { table, text, allText, upload, page }) {
   if (typeof table !== 'string' || !/^[a-z_][a-z0-9_]{0,62}$/i.test(table) || /^sqlite_/i.test(table))
     throw new Error('Use a new table name with letters, digits and underscores.');
   if (page) {
-    if (!page.rows.length) throw new Error('Choose a nonempty PostgreSQL page.');
+    if (!upload && !page.rows?.length) throw new Error('Choose a nonempty preview page.');
     const fields = page.columns.map(name => quote(name) + ' TEXT');
     db.run('BEGIN');
     db.run('CREATE TABLE ' + quote(table) + ' (' + fields.join(',') + ')');
     const insert = db.prepare('INSERT INTO ' + quote(table) + ' VALUES (' + fields.map(() => '?').join(',') + ')');
-    try { for (const row of page.rows) insert.run(row); }
+    let count = 0;
+    try {
+      if (upload) {
+        const fs = require('node:fs');
+        const fd = fs.openSync(upload, 'r');
+        const bytes = Buffer.alloc(65536);
+        const decoder = new TextDecoder('utf-8', { fatal: true });
+        let pending = '', n;
+        try {
+          while ((n = fs.readSync(fd, bytes))) {
+            const lines = (pending + decoder.decode(bytes.subarray(0, n), { stream: true })).split('\n');
+            pending = lines.pop();
+            for (const line of lines) { insert.run(JSON.parse(line)); count++; }
+          }
+          if (pending || decoder.decode() || count !== page.count) throw new Error('Incomplete external snapshot.');
+        } finally { fs.closeSync(fd); }
+      } else { for (const row of page.rows) { insert.run(row); count++; } }
+    }
     finally { insert.free(); }
     db.run('COMMIT');
-    return page.rows.length;
+    return count;
   }
   const { analyze, decoder } = require('./csv');
   function read(accept) {

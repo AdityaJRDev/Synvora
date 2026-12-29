@@ -16,6 +16,10 @@ async function mongoStore(uri) {
       return path.join(folder, 'project-databases.sqlite');
     },
     close: () => mongoose.disconnect(),
+    async databaseMembers(id) {
+      const { members } = await Workspace.findById(id).select('members');
+      return plain(await User.find({ _id: { $in: members } }).select('email')).map(u => ({ id: u._id, email: u.email }));
+    },
     async byEmail(email) { return plain(await User.findOne({ email })); },
     async createUser(user) { await User.create(user); },
     async createWorkspace(doc) { await Workspace.create(doc); },
@@ -100,6 +104,7 @@ function sqliteStore(file) {
       db.close();
       if (folder) require('node:fs').rmSync(folder, { recursive: true, force: true, maxRetries: 5 });
     },
+    databaseMembers: id => query('SELECT u._id AS id,u.email FROM users u JOIN members m ON u._id=m.userId WHERE m.workspaceId=?').all(id),
     byEmail: email => query('SELECT * FROM users WHERE email=?').get(email),
     createUser: u => query('INSERT INTO users VALUES (?,?,?)').run(u._id, u.email, u.passwordHash),
     createWorkspace: w => query('INSERT INTO workspaces (_id,tenantId,name,code,project) VALUES (?,?,?,?,?)')

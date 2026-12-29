@@ -110,7 +110,50 @@ async function verify() {
     assert.ok(!JSON.stringify([db.workspace(_id), db.versions(_id)]).includes(login));
     assert.ok(!await page.evaluate(p => JSON.stringify(localStorage).includes(p), login));
     await expect.poll(async () => (await admin.query("SELECT count(*) FROM pg_stat_activity WHERE usename='reader'")).rows[0].count).toBe('0');
-    console.log('PostgreSQL passed. Private preview, restricted role, pagination, snapshot, NULLs, original table and disconnect verified.');
+    await admin.query('GRANT INSERT,UPDATE,DELETE ON "Campus marks" TO reader');
+    const open = async () => {
+      await page.getByLabel('Database name').fill('postgres');
+      await page.getByLabel('Username').fill('reader');
+      await page.getByLabel('Password', { exact: true }).fill(login);
+      await page.getByLabel('Allow PostgreSQL writes').check();
+      await button('Connect').click();
+      await tables.selectOption({ label: 'public.Campus marks' });
+      await expect(page.getByLabel('PostgreSQL preview')).toContainText("O'Brien");
+    };
+    await button('PostgreSQL').click();
+    await open();
+    await button('Edit').first().click();
+    await page.getByLabel('score', { exact: true }).fill('100');
+    await admin.query('UPDATE "Campus marks" SET score=11 WHERE score=1');
+    page.once('dialog', d => d.accept());
+    await button('Save to PostgreSQL').click();
+    await expect(page.getByText(/row changed/)).toBeVisible();
+    await open();
+    await button('Edit').first().click();
+    await page.getByLabel('Student', { exact: true }).fill("Kay's");
+    page.once('dialog', d => d.accept());
+    await button('Save to PostgreSQL').click();
+    await expect(page.getByText('PostgreSQL update completed.')).toBeVisible();
+    await button('Add source row').click();
+    await page.getByLabel('Student', { exact: true }).fill('inserted');
+    page.once('dialog', d => d.accept());
+    await button('Save to PostgreSQL').click();
+    await expect(page.getByText('PostgreSQL insert completed.')).toBeVisible();
+    await button('Next page').click();
+    await expect(page.getByLabel('PostgreSQL preview')).toContainText("Kay's");
+    await page.getByRole('row').filter({ hasText: 'inserted' }).getByRole('button').click();
+    page.once('dialog', d => d.accept());
+    await button('Delete source row').click();
+    await expect(page.getByText('PostgreSQL delete completed.')).toBeVisible();
+    await page.getByLabel('New project table').fill('all_marks');
+    page.once('dialog', d => d.accept());
+    await button('Copy full table').click();
+    await expect(page.getByText('Copied 30 PostgreSQL rows to all_marks.')).toBeVisible();
+    assert.equal((await admin.query('SELECT count(*) FROM "Campus marks" WHERE score=100')).rows[0].count, '0');
+    await button('Activity').click();
+    await expect(page.getByLabel('Database audit log')).toContainText('PostgreSQL delete');
+    await expect(page.getByLabel('Database audit log')).not.toContainText("Kay's");
+    console.log('PostgreSQL passed. Private preview, pagination, stale write rejection, CRUD, full import and activity verified.');
   } finally {
     try { await browser?.close(); await hub?.close(); await admin?.end(); }
     finally {

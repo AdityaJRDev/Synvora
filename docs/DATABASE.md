@@ -1,6 +1,6 @@
 # Database Engine 2.0
 
-Synvora 1.10.0 Beta 1 runs SQLite on the host computer. The Windows package includes the engine. The browser edition uses the same backend. No hosted database, subscription, API key or new paid service is required.
+Synvora 1.11.0 Beta 1 runs SQLite on the host computer. The Windows package includes the engine. The browser edition uses the same backend. No hosted database, subscription, API key or new paid service is required.
 
 ## Control database access
 
@@ -8,7 +8,7 @@ Open **Database → Access** as the workspace owner. Choose **Only me** and then
 
 ![Database access settings showing browse-only members and editors and hidden tables for viewers](database-access.png)
 
-| Level | Browse tables and structure | Run against the saved database, import or edit rows | Manage access, restore and connect PostgreSQL |
+| Level | Browse tables and structure | Run against the saved database, import or edit rows | Manage access, restore and use connectors |
 | --- | --- | --- | --- |
 | No access | No | No | No |
 | Browse only | Yes | No | No |
@@ -22,31 +22,54 @@ Default access preserves the earlier collaboration workflow. Members and guest e
 - **Queries → Remember queries on this device** controls local history. Uncheck it to stop recording new queries. Clear existing history separately.
 - Source files, temporary output, chat and CSVs added to the project remain shared. Review scripts before running them with your permissions. The database is stored unencrypted. These controls do not protect against someone with access to the host's files.
 
-## Connect PostgreSQL
+## Individual and table permissions
 
-The connector is optional. SQLite still works offline. A local PostgreSQL instance needs no paid hosting account. Use a trusted database with a dedicated login that can read only the intended tables. No cloud signup, managed endpoint or billing change is needed.
+Choose **Access → Refresh people** to find local accounts and connected guests. An individual override takes priority over the group setting. A guest viewer can never become a database editor through this control. The same guest can resume an existing session. A fresh invitation gives them a new identity and role defaults. Use **No access** as the group default for private workspaces, then grant access to particular people. **Only me** clears individual exceptions and table rules.
 
-1. **Windows desktop** uses `127.0.0.1:5432` by default. If your PostgreSQL server uses another port or host, fully close Synvora, set the variables below in PowerShell and start the app from that shell.
-2. **Browser server** requires an explicit workspace. Open **Database → PostgreSQL** as the owner, copy the displayed `SYNVORA_PG_WORKSPACE` line into the local `backend/.env` file and restart the server. Only that workspace's owner can connect. The workspace ID alone grants no database credentials.
-3. In **Database → PostgreSQL**, confirm the displayed host and port. Enter the database name, username and password. Choose **Connect** and select a source table. The preview stays in your own session. No credentials are saved in the project.
-4. Review the page, set a new table name and choose **Copy page to project** if you want a snapshot. Confirm who can read the new table. The current page becomes a new SQLite table with text columns and preserved NULL values. Use **New SQL query** or **New Python report** with that local table. Local edits do not change PostgreSQL.
-5. Choose **Disconnect** or close the panel when finished. Idle connections close after five minutes. Reconnect after a timeout.
+Choose **Add restriction**, pick a table, select a person or group and choose **Hidden** or **Read only**. Save the policy. The strictest applicable rule wins. A rule applies to a table name, including after restore or reuse of the name. Renaming a table requires reviewing its rules. The owner retains full access. Unrestricted editors can rename tables and copy data, so grant that role only to trusted teammates.
 
-Optional Windows desktop endpoint settings for a local server on a different port follow. Adjust the installed application path if you chose a custom folder.
+For people with table restrictions, SQLite checks reads and writes during statement preparation, including calls from Python. The explorer excludes views and hidden tables. Schema changes, imports, portable database copies and shared database output are disabled for those people. Some statements involving triggers, related tables or views will fail. These controls cannot conceal data already copied into a different table, code, chat or a previous download.
 
-```powershell
-$env:SYNVORA_PG_HOST = "127.0.0.1"
-$env:SYNVORA_PG_PORT = "5433"
-Start-Process -FilePath "$env:LOCALAPPDATA\Programs\Synvora\Synvora.exe"
+## Private SQL workspace
+
+Choose **Database → SQL workspace** with edit access. The editor targets saved project SQLite. Run the whole script or select a fragment and press **Ctrl+Enter**. **Explain** requests a query plan for one statement. To bind parameters, use one statement with question marks and a JSON array of numbers, strings or nulls. For example, run the following with `[80]` after copying a marks table.
+
+```sql
+SELECT * FROM marks WHERE CAST(score AS INTEGER) >= ? LIMIT 25;
 ```
 
-For a remote PostgreSQL server, set the host to a trusted DNS name with a valid TLS certificate. The browser backend reads the same host and port settings from its environment. Do not paste connection strings, passwords or keys into source files or chat. Use only an endpoint you have permission to access.
+The last ten successful queries remain in the open panel. Closing it clears that list. Results stay with the runner. Successful writes persist for everyone with access. Back up the project before changing data. SQL scripts in shared files still follow the separate console sharing and local query history settings.
 
-This beta lists up to 100 ordinary readable tables and previews 25 rows at a time. It supports 1–24 columns, 2,048 characters per cell and a 64,000-byte serialized preview. The preview uses physical row order, so pages may shift when the source changes. Only the currently previewed rows can be copied. Use CSV import for larger extracts. The connector issues catalog and preview queries only and requests [read-only transactions](https://www.postgresql.org/docs/18/sql-set-transaction.html). Nonlocal endpoints use [verified TLS through node-postgres](https://node-postgres.com/features/ssl).
+## Activity
 
-### Verify the connector locally
+The owner can open **Database → Activity** and filter the latest 500 logged operations by time, account or guest label, operation and outcome. The log includes database access changes, queries, persistent runs, imports, restores and connector actions. SQL text, row values, passwords and driver errors are excluded. Records live in the host database, outside project exports and project checkpoint rollback. Protect library backups because they include participant identifiers. This local log is best effort. It is neither immutable nor a compliance record.
 
-After the normal setup and frontend build, run `node scripts/verify-postgres.cjs` with Chrome and PostgreSQL binaries installed. For a packaged desktop test, add the path to the unpacked Synvora executable as an argument. Set `SYNVORA_PG_BIN` to your PostgreSQL bin directory if it differs from the Windows PostgreSQL 18 default. The test creates an isolated cluster on a random local port and a restricted role, checks the preview and snapshot, then removes its temporary cluster. It does not use an existing database.
+## Connect PostgreSQL
+
+1. Use a dedicated login on a trusted PostgreSQL server. Windows desktop defaults to `127.0.0.1:5432`. The optional host and port settings are `SYNVORA_PG_HOST` and `SYNVORA_PG_PORT`.
+2. For browser hosting, open **Database → PostgreSQL** as the owner and copy the displayed `SYNVORA_PG_WORKSPACE` line into the host's local `backend/.env`. Restart Synvora. The desktop app reads its settings from the environment at launch.
+3. Verify the displayed server and enter the database name, user and password. Connect and select a table. The default connection is read-only. Credentials stay in the host process for this connection.
+4. For direct changes, grant only the necessary source privileges, reconnect and explicitly select **Allow PostgreSQL writes for this connection**. Choose **Add source row** or **Edit**. Check the server, table and action in the confirmation. Updates and deletes compare the previewed row version, address and values. Refresh if the source changed. If a connection drops during a write, check PostgreSQL before retrying.
+5. Changes affect the source directly and can trigger constraints, cascades and other database actions. Synvora checkpoints cannot undo them. Back up the source separately.
+
+## Connect MySQL
+
+Use **Database → MySQL** with a MySQL 8 account granted SELECT on the intended tables. The Windows app defaults to `127.0.0.1:3306`. For the browser server, set `SYNVORA_MYSQL_WORKSPACE` to the ID shown in that panel. Set `SYNVORA_MYSQL_HOST` and `SYNVORA_MYSQL_PORT` when needed.
+
+Local MySQL 8 password authentication may need a trusted copy of the server's **public** key. Set `SYNVORA_MYSQL_PUBLIC_KEY` to the absolute path to that server's public_key.pem before starting the host. Never supply a private key. Automatic key retrieval is disabled. Binary and spatial columns are unsupported. MySQL access is read-only.
+
+## Import a snapshot
+
+Both connectors are optional. The local SQLite engine works offline without any subscription. For remote sources use a trusted DNS name and a valid TLS certificate. Use credentials only in the owner's panel. Disconnect or close it when finished. Connections expire after five idle minutes.
+
+- Choose **Copy page to project** to import the displayed rows, or **Copy full table** to read the source again from the beginning, even from a later preview page. Choose an unused destination name. Review access before confirming.
+- Copies contain text and preserve NULL. They omit keys, indexes and source column types. A snapshot does not sync subsequent changes. Use **New SQL query** or **New Python report** to analyze the copy.
+- The catalog lists up to 100 ordinary tables. Preview pages hold 25 rows, 1–24 columns, up to 2,048 characters per cell and 64,000 serialized bytes per page. Source changes can shift page boundaries. A valid preview is required to import.
+- Full imports stage newline-delimited JSON in a temporary host file, limited to 1 MiB per serialized row and 1 GiB total. The destination must fit the project's 1 GiB SQLite budget. Allow extra disk space. The source stage has a two-minute deadline and SQLite import has five minutes. Source query timeouts can stop work sooner. Cancel or retry on a fresh preview if the project changes. Failed copies leave the current project version intact.
+
+### Verify the connectors locally
+
+After setup and the frontend build, run `node scripts/verify-postgres.cjs` or, on Windows, `node scripts/verify-mysql.cjs`. Both use Chrome and isolated temporary servers on loopback. For packaged testing, append the unpacked Synvora executable path. Set `SYNVORA_PG_BIN` to the PostgreSQL binary directory or `SYNVORA_MYSQL_HOME` to the MySQL installation root if they differ from the PostgreSQL 18 and MySQL Server 8.0 Windows defaults. Tests create and remove temporary data directories and use generated credentials.
 
 ## A shared analysis in five minutes
 
@@ -82,7 +105,7 @@ A checkpoint is in the same library as the live data. For an independent backup 
 
 Allow extra space for uploads, staged changes, library journals, older versions and backups. A 1 GiB CSV can exceed the database limit after SQLite adds its own structure. A wide or very large cell can exceed a preview budget. Select fewer or smaller fields in SQL. Use indexed predicates for busy tables. Deep offsets and counts can cost more on large tables or complex views.
 
-Access is managed per role for the entire project database. The PostgreSQL connector is read-only. Per-table grants, external SQL scripts, write-back and continuous replication are outside this beta.
+External SQL scripts and continuous replication are outside this beta. The SQL workspace runs against project SQLite.
 
 ## Reproduce the benchmarks
 
