@@ -110,7 +110,7 @@ export function useWorkspace(workspace) {
           m.timestamp > (snapshot.messages.at(-1)?.timestamp || ''))))
         setLayout(snapshot.layout || {})
         presentation(snapshot.presentation)
-        setSettings({ sql: snapshot.sql, python: snapshot.pythonProjects, pythonPackages: snapshot.pythonPackages,
+        setSettings({ database: snapshot.database, sql: snapshot.sql, python: snapshot.pythonProjects, pythonPackages: snapshot.pythonPackages,
           useDocker: snapshot.useDocker, model: snapshot.model, coedit: snapshot.coedit,
           workspaceId: snapshot.workspaceId, history: snapshot.history, mergeReview: snapshot.mergeReview, demos: snapshot.presentation !== undefined })
         setConnection(socket)
@@ -147,7 +147,7 @@ export function useWorkspace(workspace) {
   async function send(event, body, report = setError) {
     try {
       if (status !== 'Live' || !connection?.connected) throw new Error('No connection. Reconnect before continuing.')
-      const response = await connection.timeout(70000).emitWithAck(event, body)
+      const response = await connection.timeout(event === 'database' && body.action === 'import' ? 325000 : 70000).emitWithAck(event, body)
       if (response.error) throw new Error(response.error)
       if (response.project) updateProject(response, !response.conflict && !response.restored)
       return response

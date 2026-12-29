@@ -27,7 +27,9 @@ The preview installer is unsigned. Verify its source and checksum, follow Window
 
 ## SQL playground
 
-Saved SQL runs in a new sql.js WebAssembly worker on the host, using its own in-memory filesystem. The worker receives only the active script. It has no handle to the Synvora library, project filesystem or host database connections. The runner restricts statement types and sets a 16 MiB SQLite heap limit, a 2,048-page database limit and a five-second deadline. These limits exclude WebAssembly and worker overhead. The initiating connection can stop a query and disconnecting cancels it.
+Temporary SQL uses sql.js in a fresh WebAssembly worker with a 16 MiB SQLite heap. Persistent SQL uses the bundled SQLite Wasm build, a 64 MiB SQLite heap limit and a single-file virtual filesystem. Native library operations use fixed SQL and bound values. Project SQL cannot select native library tables. SQL runs have a five-second deadline. The Python bridge keeps its own runtime limits. These limits exclude worker overhead, native caches and disk use.
+
+The host stages uploads in random temporary files. Only editors and the owner can import, run scripts and change data. Processing uploaded files can take up to five minutes. A failed or stale save never replaces the active version. Database blocks, backups and checkpoints are unencrypted. A crash can leave temporary uploads or unreferenced data on disk. Use trusted files, teammates and devices. Every workspace participant can read saved data, including viewers. Query history for local users persists in browser storage after sign-out. Clear it in Database → Queries on shared computers.
 
 Results and errors go to the team. Keep secrets out of queries. CSV exports quote fields and prefix formula-like text with an apostrophe. Treat team data as untrusted and inspect it before opening in a spreadsheet.
 

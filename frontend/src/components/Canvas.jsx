@@ -15,6 +15,7 @@ import Help from './Help'
 import Walkthrough from './Walkthrough'
 import { ShareTeam } from './Team'
 import History from './History'
+import DatabaseExplorer from './DatabaseExplorer'
 import { WorkspaceDrafts } from './Drafts'
 import { useRecovery } from '../store/recovery'
 import { History as HistoryIcon } from 'lucide-react'
@@ -219,6 +220,7 @@ export default function Canvas({ room, user, leave, settings }) {
       <div className="spacer"/>
       <Help {...settings} action={sample && !demo && !canvas ? () => setGuided(!guided) : null}
         label={guided ? 'Hide walkthrough' : 'Show walkthrough'}/>
+      {file && state.settings.database && <DatabaseExplorer model={model} state={state}/>}
       {!!recovery.items.length && !model.viewer && file &&
         <button onClick={() => { closePreview(); setShowDrafts(true) }}>Recover · {recovery.items.length}</button>}
       {file && !model.viewer && state.settings.history && <button disabled={status !== 'Live'} onClick={() => setHistory(true)}>

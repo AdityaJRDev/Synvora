@@ -179,6 +179,16 @@ async function run() {
   await page.getByText('Save checkpoint', { exact: true }).click();
   await expect(page.getByText('Checkpoint saved.')).toBeVisible();
   await page.getByTitle('Close history').click();
+  if (previousVersion === '1.8.0-beta.1' || !previous) {
+    await page.getByRole('button', { name: 'Database', exact: true }).click();
+    await page.getByRole('button', { name: 'Import CSV' }).click();
+    await page.getByLabel('Choose CSV file').setInputFiles({
+      name: 'legacy.csv', mimeType: 'text/csv', buffer: Buffer.from('place,score\nSalem,93'),
+    });
+    await page.getByRole('button', { name: 'Create table' }).click();
+    await expect(page.getByLabel('Database rows')).toContainText('Salem');
+    await page.getByRole('button', { name: 'Close database' }).click();
+  }
   for (const [format, label] of [['synvora.json', 'Synvora copy (.synvora.json)'], ['zip', 'Source files (.zip)']]) {
     const target = path.join(profile, 'export.' + format);
     await app.evaluate(({ dialog }, filePath) => {
@@ -229,6 +239,18 @@ async function run() {
   await page.getByText('History', { exact: true }).click();
   await expect(page.getByText('Desktop checkpoint', { exact: true })).toBeVisible();
   await page.getByTitle('Close history').click();
+  if (previousVersion === '1.8.0-beta.1' || !previous) {
+    await page.getByRole('button', { name: 'Database', exact: true }).click();
+    await expect(page.getByLabel('Database rows')).toContainText('Salem');
+    await page.getByRole('button', { name: 'Close database' }).click();
+    const current = (await page.evaluate(() => window.synvoraDesktop.info())).current;
+    const db = new DatabaseSync(path.join(profile, 'Libraries', current), { readOnly: true });
+    try {
+      const saved = JSON.parse(db.prepare("SELECT project FROM workspaces WHERE name='Desktop test'").get().project);
+      assert.ok(saved.databaseRef?.bytes && !saved.database);
+    } finally { db.close(); }
+    console.log('Verified the restored project database and disk-backed version.');
+  }
   await page.getByLabel('Open index.html', { exact: true }).click();
   await expect(page.locator('.cm-content')).toHaveText('<h1>Project test</h1>');
   await page.getByTitle('All workspaces').click();
@@ -308,6 +330,16 @@ async function run() {
   }, csv);
   await page.getByRole('button', { name: 'Export CSV' }).click();
   await expect.poll(() => fs.existsSync(csv) && fs.readFileSync(csv, 'utf8')).toContain('"Notebook","2","80"');
+  await page.getByRole('button', { name: 'Close SQL results' }).click();
+  await page.getByRole('button', { name: 'Database', exact: true }).click();
+  await page.getByRole('button', { name: 'Import CSV' }).click();
+  await page.getByLabel('Choose CSV file').setInputFiles(csv);
+  await page.getByRole('button', { name: 'Create table' }).click();
+  await expect(page.getByLabel('Database rows')).toContainText('Notebook');
+  await page.getByRole('button', { name: 'New Python report' }).click();
+  await expect(page.getByLabel('Project database', { exact: true })).toBeChecked();
+  await page.getByRole('button', { name: 'Run', exact: true }).click();
+  await expect(page.getByLabel('Console output')).toContainText("'revenue': 80", { timeout: 12000 });
   assert.deepEqual(errors, []);
   console.log('Desktop test passed:', profile);
 }

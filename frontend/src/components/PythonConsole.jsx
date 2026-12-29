@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Keyboard, Square, Trash2, X } from 'lucide-react'
 import PythonPackages from './PythonPackages'
+import { DatabaseMode } from './SqlResults'
 import './PythonConsole.css'
 
 function InputDialog({ model, close }) {
@@ -33,6 +34,7 @@ export function PythonBar({ model, state }) {
       <span role="status">Running Python…</span>
       <button className="stopPython" onClick={model.stopRun}><Square/> Stop</button>
     </> : runnable && !viewer && <>
+      <DatabaseMode model={model}/>
       <button disabled={busy} onClick={() => setEditing(true)}><Keyboard/> Program input</button>
       <select aria-label="Python limits" disabled={busy} value={model.extended ? 'extended' : 'standard'}
         onChange={event => model.setExtended(event.target.value === 'extended')}>

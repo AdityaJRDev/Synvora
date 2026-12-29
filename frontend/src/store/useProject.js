@@ -33,6 +33,27 @@ export function useProject({ project, send, setError, guest, edits, sharing, con
   const isSql = Boolean(file && /\.sql$/i.test(file.path))
   const isPython = Boolean(file && /\.py$/i.test(file.path))
   const runnable = file && !file.missing && canRun(file.path) && (!isPython || settings.python) && (!isSql || settings.sql)
+  const scope = 'synvora.db.' + userId + '.' + settings.workspaceId
+  const [local, setLocal] = useState(null)
+  function preferences() {
+    if (local?.scope === scope) return local
+    try { return JSON.parse(localStorage.getItem(scope)) || {} } catch { return {} }
+  }
+  const prefs = preferences()
+  function remember(update) {
+    const next = { ...prefs, ...update, scope }
+    setLocal(next)
+    try { localStorage.setItem(scope, JSON.stringify(next)) }
+    catch { setError('Database preferences are only available for this session.') }
+  }
+  const persistent = !!(settings.database && (isSql || isPython) && (prefs.files?.[file.id] ?? prefs.defaultMode))
+  const setPersistent = (enabled, id = file.id) => remember({ files: { ...prefs.files, [id]: enabled } })
+  async function portable(seq) {
+    if (!project.databaseRef) return project.database
+    const data = await send('database', { action: 'portable' }, () => {})
+    if (!data?.database || data.seq !== seq) throw new Error('Database unavailable or project changed. Refresh before exporting.')
+    return data.database
+  }
   const stdin = isPython ? inputs[file.id] ?? '' : ''
   function setStdin(value) {
     setInputs(previous => ({ ...previous, [file.id]: value }))
@@ -162,9 +183,15 @@ export function useProject({ project, send, setError, guest, edits, sharing, con
       if (run) {
         const runId = isPython || isSql ? crypto.randomUUID() : undefined
         if (runId) setActiveRun({ runId, sql: isSql })
-        await send('execute', { command: 'run', fileId: file.id, revision, path: file.path, runId,
-          seq: isPython ? seq : undefined, extended: isPython ? extended : undefined,
+        const started = Date.now()
+        const result = await send('execute', { command: 'run', fileId: file.id, revision, path: file.path, runId,
+          persistent, seq: isPython || persistent ? seq : undefined, extended: isPython ? extended : undefined,
           stdin: isPython ? stdin : undefined })
+        if (result && isSql && !guest) {
+          const query = draft?.code ?? file.code
+          const record = { query, persistent, started, ms: Date.now() - started }
+          remember({ queries: [record, ...(prefs.queries || []).filter(q => q.query !== query)].slice(0, 10) })
+        }
       }
     } finally { setActiveRun(null); setBusy(false) }
   }
@@ -191,6 +218,10 @@ export function useProject({ project, send, setError, guest, edits, sharing, con
   }
 
   return { entries, tabs, file, drafts, draft, dirty, busy, conflict, runnable, viewer, guest,
+    database: project?.databaseRef || project?.database, portable,
+    defaultMode: !!prefs.defaultMode, setDefaultMode: defaultMode => remember({ defaultMode, files: {} }),
+    queries: prefs.queries || [], clearQueries: () => remember({ queries: [] }),
+    databaseEnabled: settings.database, persistent, setPersistent,
     extended, setExtended, isPython, stdin, setStdin, isSql, sqlRun: activeRun?.sql,
     pythonRun: activeRun && !activeRun.sql,
     stopRun: () => send(activeRun.sql ? 'stop-run' : 'stop-python', { runId: activeRun.runId }),

@@ -104,7 +104,7 @@ export function Explorer({ model, owner, onPick }) {
   </aside>
 }
 
-async function exportProject(name, files, format) {
+async function exportProject(name, files, format, database) {
   const zip = format === 'zip'
   let data
   if (zip) {
@@ -112,7 +112,7 @@ async function exportProject(name, files, format) {
     data = zipSync(Object.fromEntries(files.map(f => f.folder
       ? [f.path + '/', new Uint8Array()] : [f.path, strToU8(f.code)])))
   } else {
-    data = JSON.stringify({ name, project: { version: 1, entries: files.map(({ path, folder, code }) => ({ path, folder, code })) } })
+    data = JSON.stringify({ name, project: { version: 1, database, entries: files.map(({ path, folder, code }) => ({ path, folder, code })) } })
   }
   if (window.synvoraDesktop) {
     const result = await window.synvoraDesktop.exportProject(data, format)
@@ -139,7 +139,8 @@ export function ProjectDialog({ model, name, seq, exported }) {
   async function download(format) {
     setSaving(true)
     try {
-      if (await exportProject(name, files, format)) {
+      const database = format === 'zip' ? undefined : await model.portable(seq)
+      if (await exportProject(name, files, format, database)) {
         if (format === 'zip') exported(seq)
         dismiss()
       }
@@ -155,10 +156,10 @@ export function ProjectDialog({ model, name, seq, exported }) {
     }}>
       <div className="row"><h2>{title}</h2><button type="button" title="Cancel" onClick={dismiss}><X/></button></div>
       {action === 'export' ? <>
-        <p>Only saved source files and folders are included. Check your code for secrets before sharing. Chat, accounts and archived files stay here.</p>
+        <p>{model.database?.bytes > 262144 ? 'Large database. Use Libraries → Save backup to keep your data. Source ZIP excludes tables.' : model.database ? 'Synvora copies include the saved database. ZIP files contain only source files and folders.' : 'Only saved source files and folders are included.'} Check your code for secrets before sharing. Chat, accounts and archived files stay here.</p>
         <div className="exportList">{files.map(f => <div key={f.id}>{f.path}{f.folder && '/'}</div>)}</div>
         {dirty && <p role="alert">Unsaved edits will be excluded.</p>}
-        <button type="button" disabled={saving} className="primary" onClick={() => download('synvora.json')}>Synvora copy (.synvora.json)</button>
+        <button type="button" disabled={saving || model.database?.bytes > 262144} className="primary" onClick={() => download('synvora.json')}>Synvora copy (.synvora.json)</button>
         <button type="button" disabled={saving} onClick={() => download('zip')}>Source files (.zip)</button>
         {files.some(f => f.path === 'index.html') && <p>To try your site, extract the ZIP and open index.html in a browser. Only open code you trust.</p>}
       </> : <>

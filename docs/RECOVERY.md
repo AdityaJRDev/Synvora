@@ -4,7 +4,7 @@ Synvora keeps project versions on the host and recovery drafts on the computer w
 
 ## Review offline edits
 
-Use matching v1.2 clients and host. Keep the editor tab open during a brief outage. On reconnect, Co-edit requests the missing edits first. If two people replaced the same text, one change may have already reached the host. The returning editor with an overlapping change leaves Co-edit and gets a private draft.
+Use matching versions on the clients and host. Keep the editor tab open during a brief outage. On reconnect, Co-edit requests the missing edits first. If two people replaced the same text, one change may have already reached the host. The returning editor with an overlapping change leaves Co-edit and gets a private draft.
 
 1. Compare **Your draft** with **Shared**. The highlighted span runs from the first to the last difference, which may include unchanged text. The shared pane shows the revision being reviewed.
 2. **Merged result** starts with the shared file. Edit it to include the changes you want. **Start from draft** or **Start from shared** resets the whole result. Check the full file for unrelated changes before saving.
@@ -17,7 +17,7 @@ You can also choose **Review changes** for a recovered or out-of-date draft whil
 
 1. Wait for **Synced** in Co-edit or save each manual tab.
 2. The owner opens **History**. Other editors choose **Checkpoint**. Enter a short name such as “Working signup form” and click **Save checkpoint**.
-3. Continue working. A checkpoint captures the saved project tree, including the archive. It excludes unsent drafts, chat, account settings, layout and console output.
+3. Continue working. A checkpoint captures saved files, the archive and the [project database](PROJECTS.md#project-database). It excludes unsent drafts, chat, account settings, layout and console output.
 
 The owner can inspect, compare, restore and delete named checkpoints. Editors can create checkpoints without gaining access to earlier or archived source. Viewers cannot create or manage checkpoints.
 
@@ -27,8 +27,8 @@ The owner can inspect, compare, restore and delete named checkpoints. Editors ca
 
 1. Open **History**, select a named checkpoint or automatic version and use the file dropdown to review changes. The left pane shows the current save. The right pane shows the proposed version. Highlighting spans from the first to the last changed line and can include unchanged lines between them.
 2. Save private drafts and ask everyone to leave Co-edit. If the project changes during review, select the version again. A teammate who is offline may still have unsent edits.
-3. Choose **Restore version** and confirm. The entire project returns to the selected contents, including file names, folders and archived items. Files created since the selected save disappear from the active project. A **Before version restore** safety copy is saved in the same database write.
-4. Review the new files before choosing **Load changes** in Preview. The restore keeps chat, membership and settings intact. Other open windows receive the new saved state. Their unsaved drafts stay separate.
+3. Choose **Restore version** and confirm. The entire project returns to the selected contents, including file names, folders, archived items and the database. The comparison flags a changed database and displays its size. Restoring a version from before a database was created removes that database from the current project. Files created since the selected save disappear from the active project. A **Before version restore** safety copy is saved in the same database write.
+4. To keep newer code, choose **Restore database only** instead of restoring the entire version. It is available for snapshots with saved data. Reopen Database to inspect restored tables. Review the new files before choosing **Load changes** in Preview. The restore keeps chat, membership and settings intact. Other open windows receive the new saved state. Their unsaved drafts stay separate.
 5. To undo, open **History**, select the latest **Before version restore**, check the comparison and restore it. This creates another safety copy.
 
 Each restore advances revision numbers and resets the affected co-editing history. Older pending edits cannot silently overwrite the restored text. If a returning writer sees an unavailable-history message, use **Keep as draft**, then save a separate copy for comparison.

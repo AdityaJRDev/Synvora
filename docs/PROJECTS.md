@@ -23,6 +23,49 @@ TypeScript runs in QuickJS even on hosts with Docker enabled. A worker uses the 
 
 For a mixed project, use **New file** in Explorer to add another supported file. Use **Export project → Source files (.zip)** to take the project to your own compiler or interpreter. Review exported code before running it. Use the same Synvora version on both devices. Older versions may reject project copies with new extensions.
 
+## Project database
+
+Each workspace can keep one SQLite database on the host, up to 1 GiB. No separate server, Python installation or account with a database provider is needed. Everyone in the workspace can read the saved data. Use sample data when teaching or sharing a project.
+
+1. Open **Database → Import CSV** in any workspace. Choose a local file or a saved CSV from the project. The preview shows the first five records and proposed column types. Choose **Keep every column as text** if exact formatting matters.
+2. Give the new table a name such as `students`. Select **Create table**. Import never replaces another table. **Data** shows up to 25 rows per page. **Structure** shows types, required columns and primary keys. The search field filters the current page. Use **Go to row** for direct navigation and the column selector for wide tables. Open pages refresh after shared changes. An open edit is kept for review if the project changes.
+3. **New SQL query** creates a saved SQL file for the selected table. **New Python report** creates a Python file that reads it. Both start with database access enabled in this window. Review the generated code and choose **Run**.
+4. For any other SQL or Python file, check **Project database** below the console before running. This device remembers the choice per file. The switch at the bottom of Database sets the default for every SQL and Python file in this project and resets earlier overrides. The tables remain in the workspace. With the switch off, SQL runs in a fresh database and Python cannot access saved tables.
+
+5. **Add row** and **Edit** work on ordinary SQLite tables with a usable row identifier. Set NULL explicitly or leave new fields untouched for defaults. Delete inside the edit form. Views and tables without rowids use SQL for changes. Wide tables show 20 columns per page. Use explicit column lists in queries over 24 columns.
+6. Choose **Queries** to review the last ten distinct SQL scripts run locally, see elapsed time, clear the list or open a script as a new shared file. Review the text before sharing. The history is stored unencrypted in this browser profile, separate from checkpoints. Guest queries are excluded.
+
+![Synvora Database explorer with imported student scores](database.png)
+
+Try the [sample students.csv](examples/students.csv) shown above or save these three records as `students.csv` and import them.
+
+```csv
+roll,name,score
+001,"Mira, Ana",91
+002,Sam,88
+003,Neha,95
+```
+
+In Python, use one statement per call. Pass values separately with question mark placeholders. Both functions return a list of dictionaries for queries and an empty list for statements without rows.
+
+```python
+from synvora import query, execute
+
+execute("UPDATE students SET score = ? WHERE roll = ?", (99, "001"))
+for row in query("SELECT name, score FROM students ORDER BY score DESC"):
+    print(row["name"], row["score"])
+```
+
+Then run this SQL against the same project database. The highest score should be 99.
+
+```sql
+SELECT MAX(score) AS highest FROM students;
+```
+
+**Saving and recovery.** A successful script saves its database changes for the whole team. Close explicit transactions before the script ends. A failed run, cancellation or concurrent project change prevents the database update. Even a caught error returned by the Python SQL bridge prevents saving that run. Review the current project before retrying. **History** restores files and tables together. Make a checkpoint before a destructive change. Use **Database → Back up** to create a named checkpoint. The owner can choose **Restore database only** in History to leave code untouched. For an independent backup on Windows use **Libraries → Save backup**.
+
+**Limits.** Imports accept comma-separated UTF-8 with one header row, up to 512 unique columns, 1,048,576 characters per record and a 1 GiB device upload limit. Saved project files retain the 64,000-character limit. The resulting database must fit in 1 GiB, and processing must complete within five minutes. See [storage and benchmarks](DATABASE.md). Quoted commas, double quotes and multiline fields are supported. Blank numeric fields become NULL. Numeric IDs with leading zeros remain text. Explorer lists up to 100 tables and views. The Python bridge accepts 256 calls per run and up to 256 scalar parameters per call. Use unique output names, integers within 53 bits for parameters, and LIMIT/OFFSET for large reads. A Python query raises an error if its result exceeds the SQL display budget.
+
 ## Run SQL
 
 1. Choose **Start by language → SQL → Create SQL project**. Press **Run** or Ctrl+Enter to save and run `query.sql`. The campus store example shows two notebook orders worth 80 in total.
@@ -40,7 +83,7 @@ with open("result-3.csv", encoding="utf-8") as source:
 
 ![A campus store SQL script and the resulting sales table](sql.png)
 
-The host runs the active saved script in a fresh SQLite database using sql.js. Include setup, inserts and queries in one file. Each run discards the database, including changes made with COMMIT. The project retains your script and any CSV files you explicitly add. SQL cannot query Synvora's own storage, open project files or connect to an external database. ATTACH, DETACH, PRAGMA and VACUUM are unavailable.
+In temporary mode the host runs the saved script in a fresh SQLite database using sql.js. Include setup, inserts and queries in one file. Temporary mode discards even committed changes. To retain data, enable **Project database** below the console. The project retains your script and any CSV files you explicitly add. SQL cannot query Synvora's own storage, open project files or connect to an external database. ATTACH, DETACH, PRAGMA and VACUUM are unavailable.
 
 Everyone connected sees the result tables or the failing statement number. Filters stay local. Only the person running the script can stop it. Each run lasts up to five seconds and accepts up to 64 statements. A script can return six tables with up to 24 columns and 100 rows each. The total budget for serialized column names and rows is 24,000 bytes. For partial results, narrow your selection or use a consistent ORDER BY with LIMIT and OFFSET. Only returned rows are available to filter and export.
 
@@ -75,7 +118,7 @@ Open **Program input** below the console. Enter `Mira` on the first line and `41
 - Program input is kept in memory for this file in this window. Leaving the workspace or reloading clears it. Each run sends up to 4,000 characters to the host. Output and tracebacks are shared, so keep secrets out of code and input.
 - The person who started a run can press **Stop** in the console. A run also stops if that connection closes. Other editors can run the next script after this one finishes. Viewers can read shared output.
 - The runtime supports project imports, offline packages and bundled modules such as `statistics`, `math`, `json`, `random` and `datetime`. Python cannot access your computer's files or open network connections.
-- A fresh CPython 3.14.11 interpreter runs on the host in WebAssembly, even in Docker mode. Choose **5 s · 64 MiB** or **10 s · 128 MiB** below the console. The memory limit covers WebAssembly linear memory. Console output stops at 16,000 bytes. The temporary filesystem caps cumulative writes and growth at 1,024,000 bytes. Symbolic links and renames are unsupported. Keep all devices on the same v1.7 build.
+- A fresh CPython 3.14.11 interpreter runs on the host in WebAssembly, even in Docker mode. Choose **5 s · 64 MiB** or **10 s · 128 MiB** below the console. The memory limit covers WebAssembly linear memory. Console output stops at 16,000 bytes. The temporary filesystem caps cumulative writes and growth at 1,024,000 bytes. Symbolic links and renames are unsupported. Keep all devices on the same v1.9 build.
 
 ## Python packages
 
@@ -145,7 +188,7 @@ Use the archive icon beside a file or folder and confirm. Open **Archive** to re
 
 ## Share a copy
 
-Use the download icon at the top of **Explorer**. Review the listed files and remove any secrets from the code. Both formats include saved, active source only. Neither includes chat, identities, session credentials, archives, unsaved text or prior versions.
+Use the download icon at the top of **Explorer**. Review the listed files and remove any secrets from the code. Both formats include saved, active source. Synvora copies embed databases up to 256 KiB. Above that size, the copy button is disabled. Use a library backup to preserve larger databases. A source ZIP excludes it. Review the data before sharing. Neither includes chat, identities, session credentials, archives, unsaved text or prior versions.
 
 Use **Import project** to open older `.nexus.json` copies. New project copies use `.synvora.json`. You can keep your original files unchanged.
 

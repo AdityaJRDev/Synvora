@@ -4,9 +4,11 @@
 
 A workspace for students and small teams. Co-edit code across computers, preview websites and run Python projects, SQL queries and standalone JavaScript and TypeScript files.
 
-**1.7.0-beta.1 · Windows and browser · ISC**
+**1.9.0-beta.1 · Windows and browser · ISC**
 
-**Run SQL together offline.** Choose **Start by language → SQL → Create SQL project** and press **Run**. The campus store example groups sales by product. Open **Explore & export** to filter the shared results, download CSV or [save rows for a Python report](docs/PROJECTS.md#run-sql). Each run starts with a fresh SQLite database.
+**Database Engine 2.0** brings shared SQLite tables to the host’s disk. Open **Database → Import CSV**, preview your file and choose **Create table**. Edit rows, use SQL or Python to analyze the data, and restore a checkpoint without reverting newer code. [Project databases](docs/PROJECTS.md#project-database) work offline with a 1 GiB logical limit. Everyone in the workspace can see the data. [Benchmark and storage notes](docs/DATABASE.md).
+
+**Run SQL together offline.** Choose **Start by language → SQL → Create SQL project** and press **Run**. The campus store example groups sales by product. Open **Explore & export** to filter the shared results, download CSV or [save rows for a Python report](docs/PROJECTS.md#run-sql). SQL uses a temporary database unless you enable **Project database** below the console.
 
 **Use Python packages offline.** Open a Python file, choose **Packages** under the console and install `more-itertools`. Try `from more_itertools import chunked` and `print(list(chunked(range(6), 2)))`. Editors can also [import requirements.txt](docs/PROJECTS.md#python-packages). The project stores dependencies in plain text. The host supplies 14 bundled libraries, including Markdown rendering, SQL formatting, date parsing and table output.
 

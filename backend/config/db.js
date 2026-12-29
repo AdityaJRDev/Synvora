@@ -9,6 +9,12 @@ async function mongoStore(uri) {
   // Expose the same JSON shapes as SQLite, including string identifiers.
   const plain = value => JSON.parse(JSON.stringify(value));
   return {
+    engineFile() {
+      const path = require('node:path');
+      const folder = path.join(__dirname, '..', 'data');
+      require('node:fs').mkdirSync(folder, { recursive: true });
+      return path.join(folder, 'project-databases.sqlite');
+    },
     close: () => mongoose.disconnect(),
     async byEmail(email) { return plain(await User.findOne({ email })); },
     async createUser(user) { await User.create(user); },
@@ -43,6 +49,7 @@ async function mongoStore(uri) {
 
 function sqliteStore(file) {
   const { DatabaseSync } = require('node:sqlite');
+  let folder;
   const db = new DatabaseSync(file);
   db.exec(`
     PRAGMA busy_timeout=1500;
@@ -83,7 +90,16 @@ function sqliteStore(file) {
   if (!query('PRAGMA table_info(workspaces)').all().some(c => c.name === 'history'))
     db.exec("ALTER TABLE workspaces ADD COLUMN history TEXT DEFAULT '[]'");
   return {
-    close: () => { statements.clear(); db.close(); },
+    engineFile() {
+      if (file !== ':memory:') return file;
+      folder ??= require('node:fs').mkdtempSync(require('node:path').join(require('node:os').tmpdir(), 'synvora-store-'));
+      return require('node:path').join(folder, 'library.sqlite');
+    },
+    close: () => {
+      statements.clear();
+      db.close();
+      if (folder) require('node:fs').rmSync(folder, { recursive: true, force: true, maxRetries: 5 });
+    },
     byEmail: email => query('SELECT * FROM users WHERE email=?').get(email),
     createUser: u => query('INSERT INTO users VALUES (?,?,?)').run(u._id, u.email, u.passwordHash),
     createWorkspace: w => query('INSERT INTO workspaces (_id,tenantId,name,code,project) VALUES (?,?,?,?,?)')

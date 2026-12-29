@@ -27,6 +27,20 @@ function checkCode(code) {
 function validate(project) {
   check(project?.version === 1 && Number.isSafeInteger(project.seq) && project.seq >= 0 &&
     Array.isArray(project.entries) && project.entries.length <= 100, 'Limit projects to 100 files and folders including the archive.');
+  if (project.databaseRef !== undefined) {
+    const ref = project.databaseRef;
+    check(!project.database && typeof ref?.id === 'string' && /^[a-f0-9-]{36}$/.test(ref.id) &&
+      Number.isSafeInteger(ref.bytes) && ref.bytes >= 4096 && ref.bytes <= 1024 ** 3 && !(ref.bytes % 4096),
+    'Invalid database reference.');
+  }
+  if (project.database !== undefined) {
+    const image = project.database;
+    check(typeof image === 'string' && image.length <= 349528, 'Use a project database up to 256 KiB.');
+    const data = Buffer.from(image, 'base64');
+    check(data.length >= 4096 && data.length <= 262144 && data.length % 4096 === 0 &&
+      data.toString('base64') === image && data.toString('latin1', 0, 16) === 'SQLite format 3\0' &&
+      data.readUInt16BE(16) === 4096, 'Invalid Synvora database image.');
+  }
   const ids = new Set();
   const paths = new Set();
   const folders = new Set();
@@ -79,7 +93,7 @@ function importProject(data) {
     check(typeof item?.folder === 'boolean', 'Invalid project entry.');
     return entry(item.path, item.folder, item.code);
   });
-  return validate({ version: 1, seq: 0, entries });
+  return validate({ version: 1, seq: 0, entries, ...(data.database !== undefined ? { database: data.database } : {}) });
 }
 
 function editProject(current, op, owner) {

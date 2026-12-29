@@ -173,3 +173,37 @@ test('desktop access is bound to the local app session, including socket handsha
   assert.ok(user.id);
   assert.deepEqual(await enter(), user);
 });
+
+test('library backup keeps old database blocks and rejects an incomplete snapshot', async t => {
+  const library = fixture(t);
+  const file = library.current();
+  const store = sqliteStore(file);
+  const { sql } = require('../../backend/runner');
+  const { versionHistory } = require('../../backend/history');
+  const workspace = 'db-test';
+  const database = { file, workspace };
+  const socket = { connected: true, data: { user: { email: 'owner@example.org' } } };
+  try {
+    store.createUser({ _id: 'owner', email: socket.data.user.email, passwordHash: 'test' });
+    store.createWorkspace({ _id: workspace, tenantId: 'owner', name: 'Bookshop', code: '' });
+    const history = versionHistory(store, workspace);
+    for (const source of ['CREATE TABLE items(id); INSERT INTO items VALUES(1)', 'INSERT INTO items VALUES(2)']) {
+      const result = await sql(source, null, { database });
+      assert.ok(result.image, result.output);
+      const before = store.workspace(workspace);
+      const project = readProject(before);
+      assert.ok(await history.commit(socket, before, { ...project, seq: project.seq + 1, databaseRef: result.image }, 'database'));
+      database.ref = result.image;
+    }
+    const backup = path.join(library.root, 'tested.sqlite');
+    await copyLibrary(file, backup);
+    const restored = await sql('SELECT COUNT(*) FROM items', null, { database: { ...database, file: backup } });
+    assert.deepEqual(restored.tables[0].rows, [['2']]);
+    const broken = new DatabaseSync(backup);
+    try {
+      broken.prepare('DELETE FROM engine_blocks WHERE id IN (SELECT value FROM engine_versions,json_each(blocks) WHERE engine_versions.id IS NOT ?)').run(database.ref.id);
+    } finally { broken.close(); }
+    await assert.rejects(copyLibrary(backup, path.join(library.root, 'bad.sqlite')), /Incomplete project database/);
+    assert.equal(fs.existsSync(path.join(library.root, 'bad.sqlite')), false);
+  } finally { store.close(); }
+});

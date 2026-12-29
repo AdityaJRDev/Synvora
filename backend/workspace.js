@@ -1,7 +1,7 @@
 const { python } = require('./python');
 const { catalogId } = require('./requirements.cjs');
 const { docker, javascript, sql } = require('./runner');
-const { readProject, editProject, checkCode, ProjectError } = require('./project');
+const { readProject, editProject, checkCode, validate, ProjectError } = require('./project');
 const { hostControls, joinTeam } = require('./team');
 const { coediting } = require('./coedit');
 const { versionHistory } = require('./history');
@@ -42,6 +42,7 @@ async function assistant(model, question, code) {
 
 function registerWorkspace({ io, auth, db, newId, useDocker, model, issuePreview, teamLoopback }) {
   const running = new Set();
+  const browsing = new Set();
   const thinking = new Set();
   const rooms = new Map();
   const sharing = new Set();
@@ -85,7 +86,9 @@ function registerWorkspace({ io, auth, db, newId, useDocker, model, issuePreview
       shared.queue = result.catch(() => {});
       return result;
     }
-    let activeRun;
+    const upload = require('./upload').uploads();
+    let activeRun, importing;
+    const databaseFor = project => ({ file: db.engineFile(), workspace: id, ref: project.databaseRef, legacy: project.database });
     clients.add(socket);
     function visible(data, guest) {
       if (!guest || !data?.project) return data;
@@ -103,6 +106,8 @@ function registerWorkspace({ io, auth, db, newId, useDocker, model, issuePreview
     editing.presence();
     socket.on('disconnect', () => {
       activeRun?.controller.abort();
+      importing?.abort();
+      upload.clear();
       clients.delete(socket);
       shared.demo.leave(socket);
       editing.leave(socket);
@@ -116,10 +121,11 @@ function registerWorkspace({ io, auth, db, newId, useDocker, model, issuePreview
       socket.on(event, async (payload, callback) => {
         const ack = typeof callback === 'function' ? callback : () => {};
         if (Date.now() - since > 10000) { count = 0; since = Date.now(); }
-        if (++count > 120) return ack({ error: 'Slow down for a few seconds.' });
+        if (!(event === 'database' && payload?.action === 'chunk' && upload.accepts(payload.token)) && ++count > 120) return ack({ error: 'Slow down for a few seconds.' });
         if (!socket.connected) return;
         if (role && event === 'tile-moved') return ack({ error: 'Only local members can rearrange tiles.' });
-        if (role === 'viewer' && !['snapshot', 'chat-message'].includes(event))
+        if (role === 'viewer' && !['snapshot', 'chat-message'].includes(event) &&
+            !(event === 'database' && ['inspect', 'portable'].includes(payload?.action)))
           return ack({ error: 'Viewer access is read-only.' });
         try { ack(visible(await handler(payload ?? {}) || {}, role)); }
         catch (error) {
@@ -150,11 +156,18 @@ function registerWorkspace({ io, auth, db, newId, useDocker, model, issuePreview
     });
     on('snapshot', async () => {
       const workspace = await db.workspace(id);
-      const project = readProject(workspace);
+      let project = readProject(workspace);
+      if (project.database) {
+        // Validate a legacy image inside WASM. Preserve the original as history
+        // and only replace it if no other client has changed the project.
+        const result = await sql('', undefined, { action: 'migrate', database: databaseFor(project) });
+        if (result.image) await persist(project.seq, result.image);
+        project = readProject(await db.workspace(id));
+      }
       const main = script(project);
       const messages = await db.messages(id);
       return { project, workspaceId: id, history: true, code: main?.code, revision: main?.revision, layout: workspace.layout, coedit: true, mergeReview: true, python: true, pythonProjects: true,
-        sql: true, pythonPackages: catalogId, presentation: shared.demo.snapshot(), messages, model: !role && Boolean(model), useDocker: !role && useDocker };
+        sql: true, database: true, pythonPackages: catalogId, presentation: shared.demo.snapshot(), messages, model: !role && Boolean(model), useDocker: !role && useDocker };
     });
     on('tile-moved', async ({ tile, x, y }) => {
       if (!['editor', 'console', 'chat'].includes(tile) ||
@@ -201,6 +214,62 @@ function registerWorkspace({ io, auth, db, newId, useDocker, model, issuePreview
     }
     on('save', ({ code, revision, fileId }) => write(() => change({ action: 'save', code, revision, id: fileId })));
     on('project', op => write(() => change(op)));
+    // Work on a private image outside the edit queue. Commit only if the exact
+    // snapshot survives the run. The host never accepts a replacement image here.
+    async function persist(seq, image, signal) {
+      const committed = await write(async () => {
+        const w = await db.workspace(id);
+        const current = readProject(w);
+        if (current.seq !== seq || signal?.aborted || !socket.connected) return false;
+        const project = validate({ ...current, seq: seq + 1, database: undefined, databaseRef: image });
+        if (!await shared.history.commit(socket, w, project, 'database')) return false;
+        room.emit('saved', { project });
+        return true;
+      });
+      if (committed !== true) {
+        require('./pages').retire(db.engineFile(), id, [image.id]);
+        return false;
+      }
+      return true;
+    }
+    const stale = 'The project changed. No database changes saved. Review the latest version and retry.';
+    on('database', async payload => {
+      const { action, seq, table, offset = 0, column = 0, text, allText, token, change } = payload;
+      if (action === 'chunk') return upload.chunk(payload);
+      if (action === 'cancel') { upload.clear(); importing?.abort(); return {}; }
+      if (action === 'start') {
+        if (seq !== readProject(await db.workspace(id)).seq) return { error: stale };
+        return upload.start(payload.size, seq);
+      }
+      const reading = action === 'inspect' || action === 'portable';
+      if (!reading && action !== 'import' && action !== 'edit') return { error: 'Unknown database operation.' };
+      const pool = reading ? browsing : running;
+      const key = reading ? socket : id;
+      if (pool.has(key) || pool.size >= 4) return { error: 'Database is busy. Try again shortly.' };
+      pool.add(key);
+      try {
+        const project = readProject(await db.workspace(id));
+        if (!reading && seq !== project.seq) return { error: stale };
+        const path = action === 'import' && token ? upload.finish(token, seq) : undefined;
+        if (token && !path) return { error: 'Incomplete CSV upload. Please retry.' };
+        const start = Date.now();
+        const controller = new AbortController();
+        if (path) importing = controller;
+        try {
+          const result = await sql('', controller.signal, { database: databaseFor(project), action,
+            table, offset, column, change, text, allText, upload: path });
+          if (!result.ok) return { error: result.output };
+          if (reading) return { view: result.view, database: result.portable, seq: project.seq, ms: Date.now() - start };
+          if (result.image && !await persist(seq, result.image, controller.signal)) return { error: stale };
+          return { imported: result.imported, ms: Date.now() - start };
+        } finally {
+          if (path) {
+            importing = undefined;
+            await require('node:fs/promises').rm(path, { force: true, maxRetries: 3 });
+          }
+        }
+      } finally { pool.delete(key); }
+    });
     async function post(sender, message) {
       const doc = { _id: newId(), workspaceId: id, sender, message, timestamp: new Date().toISOString() };
       await db.insertMessage(doc);
@@ -229,7 +298,7 @@ function registerWorkspace({ io, auth, db, newId, useDocker, model, issuePreview
     }
     on('stop-python', stopRun);
     on('stop-run', stopRun);
-    on('execute', async ({ command, revision, fileId, stdin = '', runId, path, seq, extended = false }) => {
+    on('execute', async ({ command, revision, fileId, stdin = '', runId, path, seq, extended = false, persistent = false }) => {
       if (role && command !== 'run') return { error: 'Guests can only run saved scripts.' };
       if (typeof command !== 'string' || !command.trim() || command.length > 4000) return { error: 'Invalid command.' };
       if (running.has(id) || running.size >= 4) return { error: 'Runner is busy. Try again shortly.' };
@@ -247,22 +316,33 @@ function registerWorkspace({ io, auth, db, newId, useDocker, model, issuePreview
             !/\.(js|ts|py|sql)$/i.test(file.path) || /\.d\.ts$/i.test(file.path)))
           return { error: 'Review the saved JavaScript, TypeScript, Python or SQL file before running.' };
         const py = file && /\.py$/i.test(file.path);
+        if (persistent && (persistent !== true || !file || !/\.(sql|py)$/i.test(file.path) || seq !== project.seq))
+          return { error: stale };
         if (py && seq !== project.seq)
           return { error: 'Project files have changed. Review the latest saved files before running Python.' };
         if (py && typeof extended !== 'boolean') return { error: 'Invalid Python limits.' };
         if (py && (typeof stdin !== 'string' || stdin.length > 4000 || !stdin.isWellFormed() || stdin.includes('\0')))
           return { error: 'Use up to 4,000 characters of text for Python input.' };
         const source = file ? file.code : command;
-        room.emit('command', { sender: user.email, command: file ? 'run ' + file.path + ' · v' + revision : command });
-        if (file && /\.sql$/i.test(file.path)) {
-          room.emit('output', await sql(source, activeRun.controller.signal));
-          return;
-        }
-        if (py) {
+        room.emit('command', { sender: user.email, command: file ? 'run ' + file.path + ' · v' + revision +
+          (persistent ? ' · Project database' : '') : command });
+        if (py || (file && /\.sql$/i.test(file.path))) {
+          const signal = activeRun.controller.signal;
+          const database = persistent ? databaseFor(project) : undefined;
           // Only saved, active files from the checked snapshot enter the interpreter.
           const entries = project.entries.filter(item => !item.archive)
             .map(({ path, folder, code }) => ({ path, folder, code }));
-          const result = await python(source, file.path, stdin, activeRun.controller.signal, { entries, extended });
+          const started = Date.now();
+          const { image, ...result } = py
+            ? await python(source, file.path, stdin, signal, { entries, extended, database })
+            : await sql(source, signal, { database });
+          if (persistent && result.ok) {
+            if (image && !await persist(seq, image, signal)) {
+              room.emit('output', { ok: false, output: stale });
+              return;
+            }
+            result.databaseStatus = (image ? 'Project database saved' : 'Project database unchanged') + ' · ' + (Date.now() - started) + ' ms';
+          }
           room.emit('output', result);
           return;
         }

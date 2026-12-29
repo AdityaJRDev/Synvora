@@ -11,7 +11,7 @@ const secret = () => randomBytes(32).toString('base64url');
 const verifier = value => createHash('sha256').update(value).digest('hex');
 const tokenPattern = /^[\w-]{43}$/;
 const capacity = 4;
-const actions = ['snapshot', 'save', 'project', 'chat-message', 'execute', 'stop-python', 'stop-run', 'live-edit', 'co-edit', 'history', 'present'];
+const actions = ['snapshot', 'save', 'project', 'chat-message', 'execute', 'database', 'stop-python', 'stop-run', 'live-edit', 'co-edit', 'history', 'present'];
 const updates = ['presence', 'saved', 'thinking', 'chat-message', 'command', 'output', 'tile-moved', 'live-edit', 'co-update', 'co-presence', 'presentation'];
 
 function privateIP(ip) {
@@ -287,7 +287,7 @@ function joinTeam(local, issuePreview, loopback) {
     if (typeof ack !== 'function') return;
     if (!ready || !peer.connected) return ack({ error: 'Waiting for the host.' });
     try {
-      const response = await peer.timeout(15000).emitWithAck(event, body);
+      const response = await peer.timeout(event === 'database' && body?.action === 'import' ? 315000 : 15000).emitWithAck(event, body);
       if (response.project) validate(response.project);
       ack(response);
     } catch { ack({ error: 'No valid reply from the host. Check your connection.' }); }

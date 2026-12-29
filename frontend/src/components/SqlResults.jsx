@@ -13,11 +13,12 @@ function csv(columns, rows) {
   return [columns, ...rows].map(row => row.map(cell).join(',')).join('\r\n') + '\r\n'
 }
 
-function Grid({ columns, rows, label }) {
+export function Grid({ columns, rows, label, edit }) {
   return <div className="sqlGrid" tabIndex={0}>
     <table aria-label={label}>
-      <thead><tr>{columns.map((name, i) => <th key={i} scope="col">{name}</th>)}</tr></thead>
+      <thead><tr>{edit && <th scope="col">Row</th>}{columns.map((name, i) => <th key={i} scope="col">{name}</th>)}</tr></thead>
       <tbody>{rows.map((row, i) => <tr key={i}>
+        {edit && <td><button onClick={() => edit(row)}>Edit</button></td>}
         {row.map((value, j) => <td key={j}>{value === null ? <i>NULL</i> : value}</td>)}
       </tr>)}</tbody>
     </table>
@@ -89,7 +90,7 @@ export function SqlResults({ result, model, state }) {
   const [expanded, expand] = useState(null)
   const tables = result.tables
   const table = tables.includes(selection) ? selection : tables[0]
-  if (!table) return <pre>{result.output} · Temporary database cleared</pre>
+  if (!table) return <pre>{result.output} · {result.databaseStatus || 'Temporary database cleared'}</pre>
   return <div className="sqlResult">
     <div className="sqlTools">
       {tables.length > 1 ? <select aria-label="Result table" value={tables.indexOf(table)}
@@ -97,7 +98,7 @@ export function SqlResults({ result, model, state }) {
         {tables.map((t, index) => <option key={index} value={index}>Statement {t.statement}</option>)}
       </select> : <Database/>}
       <span>{table.rows.length}{table.truncated && '+'} {table.rows.length === 1 ? 'row' : 'rows'}</span>
-      <span className="hint">{result.output}</span>
+      <span className="hint">{result.output}{result.databaseStatus && ' · ' + result.databaseStatus}</span>
       <div className="spacer"/>
       <button onClick={() => expand(table)}><Maximize2/> Explore &amp; export</button>
     </div>
@@ -108,11 +109,20 @@ export function SqlResults({ result, model, state }) {
   </div>
 }
 
+export function DatabaseMode({ model }) {
+  if (!model.databaseEnabled || model.viewer) return null
+  return <label className="dbMode" title="Save successful database changes for the whole project">
+    <input type="checkbox" disabled={model.busy} checked={model.persistent}
+      onChange={event => model.setPersistent(event.target.checked)}/> Project database
+  </label>
+}
+
 export function SqlBar({ model, clear }) {
   return <div className="sqlBar">
     {model.sqlRun ? <><span role="status">Running SQL…</span>
       <button onClick={model.stopRun}><Square/> Stop</button></> :
-      <><Database/> SQLite · Fresh database per run · 5 s</>}
+      <><DatabaseMode model={model}/><Database/>{model.viewer ? 'Shared results' :
+        model.persistent ? 'Changes save for everyone · 5 s' : 'Temporary · 5 s'}</>}
     <div className="spacer"/>
     <button title="Clear console" onClick={clear}><Trash2/></button>
   </div>

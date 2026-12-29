@@ -80,7 +80,7 @@ export default function LanguageStart({ close, create, busy, error }) {
         <pre>{blank ? 'Empty file' : code}</pre>
         <p>{ext === 'py' && blank ? 'Start with an empty main.py and add your own modules and data.' :
           ext === 'py' ? 'Python 3.14 · Run the study tracker with tracker.py and hours.csv. Review report.json in the console.' :
-          ext === 'sql' ? 'Run SQLite offline. Each run starts fresh and shares result tables with your team.' :
+          ext === 'sql' ? 'Run SQLite offline. Start fresh or enable Project database to keep tables between runs.' :
           ext === 'ts' ? 'Run standalone scripts with erasable types. No type checking, imports or JSX.' :
           ext === 'js' ? 'Run a standalone script in the console.' : ext === 'html' ? 'Open Preview to see the page.' :
           'Edit, share and co-edit this file. Export it to use with your own tools.'}</p>

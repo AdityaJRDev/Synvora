@@ -16,6 +16,13 @@ function differences(current, selected) {
 
 function Comparison({ current, selected }) {
   const rows = differences(current, selected)
+  const leftDb = current.databaseRef || current.database
+  const rightDb = selected.databaseRef || selected.database
+  if ((leftDb?.id || leftDb) !== (rightDb?.id || rightDb)) {
+    const info = image => image && { path: 'Project database', code: Math.floor((image.bytes ?? image.length * 0.75) / 1024) + ' KiB · saved database' }
+    rows.unshift({ id: 'database', before: info(leftDb), after: info(rightDb),
+      status: !leftDb ? 'Added' : !rightDb ? 'Removed' : 'Edited' })
+  }
   const [file, pick] = useState('')
   const row = rows.find(r => r.id === file) || rows[0]
   const count = rows.filter(r => r.status !== 'Unchanged').length
@@ -68,6 +75,7 @@ export default function History({ state, model, owner, close }) {
   }, [connection, owner])
   async function act(action, item) {
     if (action === 'restore' && !confirm('Restore “' + item.label + '” for everyone? The current project will be saved in history first.')) return
+    if (action === 'restore-database' && !confirm('Replace the shared database with this backup? Files will stay unchanged.')) return
     if (action === 'delete' && !confirm('Permanently delete this named checkpoint?')) return
     setError('')
     setNotice('')
@@ -79,7 +87,7 @@ export default function History({ state, model, owner, close }) {
     if (action === 'inspect') select({ item, snapshot: result.snapshot, seq: project.seq })
     if (action === 'create') { setLabel(''); setNotice('Checkpoint saved.'); select(null) }
     if (action === 'delete') { setNotice('Checkpoint deleted.'); select(null) }
-    if (action === 'restore') close()
+    if (action === 'restore' || action === 'restore-database') close()
   }
   const changed = selected && selected.seq !== project.seq
   const blocked = changed || model.dirty || coauthors.length > 0 || model.sessionFile
@@ -87,7 +95,7 @@ export default function History({ state, model, owner, close }) {
     <div className="row"><div className="eyebrow">PROJECT · SAVE {project.seq}</div>
       <button title="Close history" onClick={close}><X/></button></div>
     <h2>{owner ? 'Version history' : 'Create a checkpoint'}</h2>
-    <p>Checkpoints capture all saved files and the archive. Unsent drafts, chat and settings stay separate.</p>
+    <p>Checkpoints capture saved files, the database and the archive. Unsent drafts, chat and settings stay separate.</p>
     <form className="checkpointForm" onSubmit={e => { e.preventDefault(); act('create') }}>
       <input aria-label="Checkpoint name" maxLength="64" value={label} placeholder="Name this checkpoint" onChange={e => setLabel(e.target.value)}/>
       <button className="primary" disabled={!label.trim() || busy}><BookmarkPlus/>Save checkpoint</button>
@@ -112,7 +120,9 @@ export default function History({ state, model, owner, close }) {
         {selected?.item.kind === 'checkpoint' && <button title="Delete checkpoint" onClick={() => act('delete', selected.item)} disabled={busy}><Trash2/></button>}
         <p>{changed ? 'Project changed. Select the version again to review it.' :
           blocked ? 'Save local drafts and ask everyone to leave Co-edit before restoring.' :
-          'Restoring creates a safety copy first. Everyone sees the restored files.'}</p>
+          'Restoring saves a safety copy. Restore version includes files and data.'}</p>
+        {(selected?.snapshot.databaseRef || selected?.snapshot.database) && <button disabled={busy || !!blocked}
+          onClick={() => act('restore-database', selected.item)}>Restore database only</button>}
         <button className="primary" disabled={busy || !selected || !!blocked} onClick={() => act('restore', selected.item)}><RotateCcw/>Restore version</button>
       </div>
     </>}

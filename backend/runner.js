@@ -2,15 +2,16 @@ const { Worker } = require('node:worker_threads');
 const { spawn } = require('node:child_process');
 const { randomUUID } = require('node:crypto');
 
-function sql(source, signal) {
+function sql(source, signal, options = {}) {
   const stopped = { ok: false, output: 'SQL execution stopped.' };
   const failed = { ok: false, output: 'SQLite could not finish. Check the installation or try a smaller query.' };
   if (signal?.aborted) return Promise.resolve(stopped);
   return new Promise(resolve => {
-    const worker = new Worker(require.resolve('./sql-worker'), { workerData: source, env: {},
+    const worker = new Worker(require.resolve('./sql-worker'), { workerData: { source, ...options }, env: {},
       resourceLimits: { maxOldGenerationSizeMb: 48, maxYoungGenerationSizeMb: 8 } });
     const abort = () => finish(stopped);
-    const timer = setTimeout(() => finish({ ok: false, output: 'SQL timed out after 5 seconds.' }), 5000);
+    const seconds = options.upload ? 300 : 5;
+    const timer = setTimeout(() => finish({ ok: false, output: 'SQL timed out after ' + seconds + ' seconds.' }), seconds * 1000);
     function finish(result) {
       clearTimeout(timer);
       signal?.removeEventListener('abort', abort);

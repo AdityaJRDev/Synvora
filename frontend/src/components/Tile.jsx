@@ -119,7 +119,7 @@ export function Console({ state, model, run }) {
   return <div className="column terminal">
     <div className={'output' + (model.isSql ? ' sqlOutput' : '')} ref={ref} role="log" aria-label="Console output">
       <div className="hint">{model.isSql ? !settings.sql ? 'Update the host to run SQL.' :
-        'Run a saved SQLite script to share results with your team. Each run starts with an empty database.' :
+        'Run a saved SQLite script to share results. Choose Project database for persistent tables.' :
         model.isPython ? !settings.python ? 'Update the host to run Python.' :
         model.viewer ? 'Python · View shared output.' : 'Python 3.14 · Uses saved files · Results shared with your team' :
         state.guest ? 'Team output · Guests can see shared runs.' : settings.useDocker ? 'Bash · Each command runs in a fresh shell.' : 'QuickJS · Enter a JavaScript expression or type run.'}</div>
@@ -127,6 +127,7 @@ export function Console({ state, model, run }) {
         <div key={i} className="command">{line.sender.split('@')[0]} › {line.command}</div> :
         line.tables ? <SqlResults key={i} result={line} model={model} state={state}/> :
         <div key={i}><pre className={line.ok ? '' : 'failed'}>{line.output || (line.ok ? 'Done' : 'Execution failed')}</pre>
+          {line.databaseStatus && <div className="hint">{line.databaseStatus}</div>}
           {(line.files || line.omitted) && <PythonResults result={line} model={model} state={state}/>}
         </div>)}
     </div>
@@ -153,7 +154,7 @@ export function Chat({ state, user, python, sql }) {
     <div className="messages" ref={ref} role="log" aria-label="Team messages">
       {sql ? <div className="intro"><Database/><strong>Running SQL together</strong>
         <p>{state.guest?.role === 'viewer' ? 'Explore shared results and export the rows you need as CSV.' :
-          'Include your setup and queries in one script. Run starts a fresh database. Everyone sees the results, and filters stay private.'}</p>
+          'Start fresh or choose Project database to keep changes. Everyone sees results. Filters stay private.'}</p>
       </div> : python ? <div className="intro"><Play/><strong>Running Python together</strong>
         <p>{state.guest?.role === 'viewer' ? 'Follow the team’s results in the console.' :
           'Save imported modules and data before running. Review generated files in the console. Use Program input for input().'}</p>

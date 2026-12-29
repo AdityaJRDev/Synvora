@@ -41,6 +41,12 @@ extraResources:
       - backend/PYTHON-NOTICE.txt
       - backend/runner.js
       - backend/sql-worker.js
+      - backend/database.js
+      - backend/engine.js
+      - backend/pages.js
+      - backend/upload.js
+      - backend/csv.js
+      - backend/synvora.py
       - backend/workspace.js
       - backend/presentation.js
       - backend/team.js

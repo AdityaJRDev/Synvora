@@ -1,0 +1,45 @@
+.dbMode { display: inline-flex; align-items: center; gap: 7px; cursor: pointer; font: 650 12px 'Manrope Variable', sans-serif; color: #c9cdd6 }
+.dbMode input { width: 15px; height: 15px; margin: 0; accent-color: var(--accent) }
+.dbMode:has(:checked) { color: var(--accent) }
+.dbDialog { width: min(950px,95vw); padding: 0; max-height: 90dvh; color: #f4f5f7; background: #191a1e }
+.dbDialog p { font-size: 13px }
+.dbDialog > p { padding: 10px 22px }
+.dbHead { flex-wrap: wrap; padding: 15px 20px; background: #202126; border-bottom: 1px solid var(--border) }
+.dbHead span, .dbControls > span { font: 12px var(--mono); color: var(--muted) }
+.dbBody { display: grid; grid-template-columns: 202px minmax(0, 1fr); min-height: 380px }
+.dbBody aside { padding: 22px 12px; background: #151619; border-right: 1px solid var(--border); max-height: 64dvh; overflow: auto }
+.dbBody h3 { font-size: 13px; color: var(--muted); padding: 0 9px 12px }
+.dbBody aside button { display: flex; justify-content: start; width: 100%; white-space: normal; text-align: left; background: transparent; border: none; padding: 10px; font: 13px var(--mono) }
+.dbBody button[aria-pressed=true] { background: #2a3422; border-color: #415232 }
+.dbBody section, .dbImport { padding: 22px; display: flex; flex-direction: column; gap: 14px }
+.dbControls { display: flex; gap: 9px; flex-wrap: wrap; align-items: center }
+.dbControls h2 { font-size: 21px }
+.dbControls label:not(.dbMode) { flex: 1; min-width: min(230px, 100%) }
+.dbDialog input:not([type=checkbox]), .dbDialog select { width: 100%; min-width: 0; padding: 10px 12px; border: 1px solid #393b44; border-radius: 8px; background: #111216; font: 13px var(--mono) }
+.dbDialog .sqlGrid, .dbSchema { max-height: 42dvh; overflow: auto }
+.dbDialog td, .dbDialog th { padding: 9px 12px }
+.dbDialog .dbPager { justify-content: end; margin-top: -6px }
+.dbPager span { margin-right: auto }
+.dbSearch { display: flex; align-items: center; color: var(--muted) }
+.dbSchema > div { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; border-bottom: 1px solid var(--border); padding: 12px; color: var(--muted); font-size: 13px }
+.dbSchema span { display: flex; align-items: center; gap: 6px; color: #dddfe5 }
+.dbSchema code { color: var(--accent) }
+.dbFoot { padding: 14px 22px; background: #151619; border-top: 1px solid var(--border) }
+.dbEmpty { padding: 52px 22px; text-align: center; max-width: 505px; margin: auto }
+.dbEmpty svg { width: 35px; height: 35px; margin-bottom: 12px; color: var(--accent) }
+@media (max-width: 1180px) { .dbLabel { display: none } }
+@media (max-width: 720px) {
+  .dbBody { display: block }
+  .dbBody aside { max-height: 140px; padding: 12px }
+  .dbBody section, .dbImport, .dbHead { padding: 14px }
+  .dbBody aside button { width: auto; display: inline-flex }
+}
+
+.dbFields { display: grid; gap: 12px; max-height: 48dvh; overflow: auto }
+.dbFields > div { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 18px; align-items: center }
+.dbFields textarea, .dbRecent pre { width: 100%; margin: 6px 0; background: #101114; color: #eff2eb; border: 1px solid var(--border); border-radius: 8px; padding: 10px; font: 13px var(--mono); resize: vertical; overflow: auto; max-height: 135px }
+.dbRecent span { color: var(--muted); font-size: 12px }
+.dbPager form { display: flex; gap: 6px; width: 150px }
+.dbDialog .dbPager select { width: auto }
+.dbDialog td button { font-size: 12px; padding: 3px 9px }
+.dbHead button[aria-pressed=true] { color: var(--accent) }

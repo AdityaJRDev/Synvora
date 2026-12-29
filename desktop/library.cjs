@@ -13,11 +13,25 @@ const tables = {
 function checkLibrary(db) {
   db.exec('PRAGMA trusted_schema=OFF');
   const objects = db.prepare("SELECT type, name, sql FROM sqlite_schema WHERE type != 'index'").all();
-  if (objects.length !== Object.keys(tables).length || objects.some(row =>
-    row.type !== 'table' || !Object.hasOwn(tables, row.name) || !/^CREATE TABLE /i.test(row.sql))) {
+  const schema = objects.some(row => row.name === 'engine_versions') ? {
+    ...tables, engine_versions: 'workspace,id,bytes,blocks', engine_blocks: 'workspace,id,data',
+  } : tables;
+  if (objects.length !== Object.keys(schema).length || objects.some(row =>
+    row.type !== 'table' || !Object.hasOwn(schema, row.name) || !/^CREATE TABLE /i.test(row.sql))) {
     throw new Error('Choose a Synvora SQLite library from a compatible version.');
   }
-  for (const [name, columns] of Object.entries(tables)) {
+  const checked = new Set();
+  function verify(workspace, project) {
+    const ref = project.databaseRef;
+    if (!ref || checked.has(workspace + '/' + ref.id)) return;
+    const row = db.prepare('SELECT bytes,blocks FROM engine_versions WHERE workspace=? AND id=?').get(workspace, ref.id);
+    if (row?.bytes !== ref.bytes || JSON.parse(row.blocks).length !== Math.ceil(ref.bytes / 65536) ||
+        db.prepare('SELECT 1 FROM json_each(?) b LEFT JOIN engine_blocks e ON e.workspace=? AND e.id=b.value ' +
+          'WHERE e.data IS NULL OR length(e.data)<>65536 LIMIT 1').get(row.blocks, workspace))
+      throw new Error('Incomplete project database in this backup.');
+    checked.add(workspace + '/' + ref.id);
+  }
+  for (const [name, columns] of Object.entries(schema)) {
     const fields = db.prepare('PRAGMA table_xinfo(' + name + ')').all();
     const actual = fields.map(row => row.name).join(',');
     const upgraded = name === 'workspaces' && [',project', ',project,history', ',history', ',history,project']
@@ -27,13 +41,13 @@ function checkLibrary(db) {
     }
     if (upgraded && fields.some(row => row.name === 'history')) {
       const { checkHistory } = require('../backend/history.js');
-      for (const row of db.prepare('SELECT history FROM workspaces WHERE history IS NOT NULL').iterate())
-        checkHistory(JSON.parse(row.history));
+      for (const row of db.prepare('SELECT _id,history FROM workspaces WHERE history IS NOT NULL').iterate())
+        checkHistory(JSON.parse(row.history), project => verify(row._id, project));
     }
     if (upgraded && fields.some(row => row.name === 'project')) {
       const { validate } = require('../backend/project.js');
-      for (const row of db.prepare('SELECT project FROM workspaces WHERE project IS NOT NULL').iterate()) {
-        validate(JSON.parse(row.project));
+      for (const row of db.prepare('SELECT _id,project FROM workspaces WHERE project IS NOT NULL').iterate()) {
+        verify(row._id, validate(JSON.parse(row.project)));
       }
     }
   }

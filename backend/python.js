@@ -52,7 +52,7 @@ async function python(source, path, stdin = '', signal, options = {}) {
     if (signal?.aborted) return stopped;
     return await new Promise(resolve => {
       const worker = new Worker(require.resolve('./python-worker.mjs'), {
-        workerData: { runtime, library: library.concat(modules), entries, path, stdin }, env: {},
+        workerData: { runtime, library: library.concat(modules), entries, path, stdin, database: options.database }, env: {},
         resourceLimits: { maxOldGenerationSizeMb: 48, maxYoungGenerationSizeMb: 8 },
       });
       let finished = false;
