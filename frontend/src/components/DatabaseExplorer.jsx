@@ -171,6 +171,7 @@ function Panel({ model, state, close, owner }) {
     if (message) browse(table, 0, message)
   }
   const dialog = useRef(null)
+  const backgroundRead = useRef(null)
   const [page, setPage] = useState(null)
   const [filter, setFilter] = useState('')
   const [editing, setEditing] = useState(null)
@@ -197,6 +198,9 @@ function Panel({ model, state, close, owner }) {
     setBusy(true)
     setError('')
     setNotice(message)
+    // Only one table inspection per connection. Let an automatic refresh
+    // finish before following the user's table selection.
+    await backgroundRead.current?.catch(() => {})
     const reply = await state.send('database', { action: 'inspect', table, offset, column }, setError)
     if (reply) {
       setFilter('')
@@ -246,8 +250,11 @@ function Panel({ model, state, close, owner }) {
     let active = true
     const timer = setTimeout(async () => {
       try {
-        const inspect = table => connection.timeout(15000).emitWithAck('database',
-          { action: 'inspect', table, offset: table ? page.offset : 0, column: table ? page.column : 0 })
+        const inspect = table => {
+          backgroundRead.current = connection.timeout(15000).emitWithAck('database',
+            { action: 'inspect', table, offset: table ? page.offset : 0, column: table ? page.column : 0 })
+          return backgroundRead.current
+        }
         let reply = await inspect(page.name)
         if (active && reply.error && page.name) reply = await inspect()
         if (!active) return
@@ -282,7 +289,7 @@ function Panel({ model, state, close, owner }) {
       </>}
       <button aria-label="Close database" disabled={uploading} onClick={close}><X/></button>
     </div>
-    {owner && state.sync && <SyncStatus state={state}/>}
+    {owner && state.sync?.length > 0 && <SyncStatus state={state}/>}
     {tool === 'access' ? <Access names={page?.names || []} state={state} close={finish}/> :
       tool === 'activity' ? <Activity state={state} close={finish}/> :
       tool === 'workbench' ? <Workbench state={state} page={page} close={finish}/> :
@@ -367,8 +374,8 @@ export default function DatabaseExplorer({ model, state, owner }) {
   return <>
     <button title="Database explorer" aria-label="Database" disabled={state.status !== 'Live' || model.busy}
       onClick={() => setOpen(true)}><Database/><span className="dbLabel">Database</span>
-      {owner && state.sync && <span className="dbPulse" title={state.sync.message}>
-        {['live', 'checking', 'waiting'].includes(state.sync.state) ? 'Sync on' : 'Sync off'}</span>}</button>
+      {owner && state.sync?.length > 0 && <span className="dbPulse" title="Live tables">
+        {state.liveLinks.some(link => link.review) ? 'Review' : state.liveLinks.length ? state.liveLinks.length + ' linked' : 'Sync off'}</span>}</button>
     {open && state.connection && <Panel key={owner ? 'owner' : model.databaseAccess.mode + ':' + model.databaseAccess.revision} owner={owner} model={model} state={state} close={() => setOpen(false)}/>}
   </>
 }

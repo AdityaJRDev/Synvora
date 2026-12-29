@@ -1,9 +1,10 @@
 const { parentPort, workerData } = require('node:worker_threads');
-const { openDatabase, execute, snapshot, inspect, editRow, importCsv } = require('./database');
+const { openDatabase, execute, snapshot, inspect, editRow, importCsv, mirror } = require('./database');
 
 async function run({ source, action, database, table, offset, column, change, text, allText, upload, page, params }) {
   const db = await openDatabase(database);
   try {
+    if (action === 'read-mirror') return mirror(db, table, page);
     if (action === 'inspect') return { ok: true, view: inspect(db, table, offset, column) };
     if (action === 'portable') return { ok: true, portable: db.portable() };
     if (action === 'migrate') return { ok: true, image: snapshot(db, database) };

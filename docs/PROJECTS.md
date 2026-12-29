@@ -83,7 +83,7 @@ with open("result-3.csv", encoding="utf-8") as source:
 
 ![A campus store SQL script and the resulting sales table](sql.png)
 
-In temporary mode the host runs the saved script in a fresh SQLite database using sql.js. Include setup, inserts and queries in one file. Temporary mode discards even committed changes. To retain data, enable **Project database** below the console. The project retains your script and any CSV files you explicitly add. SQL cannot query Synvora's own storage, open project files or connect to an external database. Use the [owner-only PostgreSQL and MySQL panels](DATABASE.md#connect-postgresql) for a private preview. ATTACH, DETACH, PRAGMA and VACUUM are unavailable.
+In temporary mode the host runs the saved script in a fresh SQLite database using sql.js. Include setup, inserts and queries in one file. Temporary mode discards even committed changes. To retain data, enable **Project database** below the console. The project retains your script and any CSV files you explicitly add. SQL cannot query Synvora's own storage, open project files or connect to an external database. Use the [owner-only PostgreSQL and MySQL panels](DATABASE.md#connect-postgresql) for a private preview. Edits to a [two-way linked table](DATABASE.md#live-sync) can reach the source after explicit owner review. ATTACH, DETACH, PRAGMA and VACUUM are unavailable.
 
 Temporary output is shared. For project databases, the owner decides who can see the results or error messages. Filters stay local. Only the person running the script can stop it. Each run lasts up to five seconds and accepts up to 64 statements. A script can return six tables with up to 24 columns and 100 rows each. The total budget for serialized column names and rows is 24,000 bytes. For partial results, narrow your selection or use a consistent ORDER BY with LIMIT and OFFSET. Only returned rows are available to filter and export.
 
@@ -118,7 +118,7 @@ Open **Program input** below the console. Enter `Mira` on the first line and `41
 - Program input is kept in memory for this file in this window. Leaving the workspace or reloading clears it. Each run sends up to 4,000 characters to the host. Output and tracebacks are shared, so keep secrets out of code and input.
 - The person who started a run can press **Stop** in the console. A run also stops if that connection closes. Other editors can run the next script after this one finishes. Viewers can read shared output.
 - The runtime supports project imports, offline packages and bundled modules such as `statistics`, `math`, `json`, `random` and `datetime`. Python cannot access your computer's files or open network connections.
-- A fresh CPython 3.14.11 interpreter runs on the host in WebAssembly, even in Docker mode. Choose **5 s · 64 MiB** or **10 s · 128 MiB** below the console. The memory limit covers WebAssembly linear memory. Console output stops at 16,000 bytes. The temporary filesystem caps cumulative writes and growth at 1,024,000 bytes. Symbolic links and renames are unsupported. Keep all devices on the same v1.12 build.
+- A fresh CPython 3.14.11 interpreter runs on the host in WebAssembly, even in Docker mode. Choose **5 s · 64 MiB** or **10 s · 128 MiB** below the console. The memory limit covers WebAssembly linear memory. Console output stops at 16,000 bytes. The temporary filesystem caps cumulative writes and growth at 1,024,000 bytes. Symbolic links and renames are unsupported. Keep all devices on the same v1.13 build.
 
 ## Python packages
 

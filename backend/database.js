@@ -166,11 +166,44 @@ function inspect(db, table, offset, column = 0) {
   return { names: namesList, name, schema, total, column, ...grid };
 }
 
+// Inspect only a plain table created by the connector. A full-table refresh
+// must not run newly added triggers or cascade deletions into unrelated tables.
+function mirror(db, table, page) {
+  const fields = page.columns.map(name => quote(name) + ' TEXT');
+  const schema = db.exec("SELECT name, sql FROM sqlite_schema WHERE type='table'")[0].values;
+  const expected = 'CREATE TABLE ' + quote(table) + ' (' + fields.join(',') + ')';
+  if (!schema.some(([name, sql]) => name === table && sql === expected) ||
+      db.exec("SELECT tbl_name FROM sqlite_schema WHERE type='trigger'")[0].values.some(([name]) => name.toLowerCase() === table.toLowerCase()) ||
+      schema.some(([name]) => db.exec('PRAGMA foreign_key_list(' + quote(name) + ')')[0].values
+        .some(entry => entry[2].toLowerCase() === table.toLowerCase())))
+    throw Error('Linked table structure changed. Check schema, triggers and foreign keys.');
+  const hash = require('node:crypto').createHash('sha256');
+  const rows = [];
+  let bytes = 0;
+  const hasNul = page.columns.map(name => 'instr(' + quote(name) + ',char(0))>0').join(' OR ');
+  const cursor = db.iterateStatements('SELECT *, (' + hasNul + ') FROM ' + quote(table) + ' NOT INDEXED');
+  try {
+    const stmt = cursor.next().value;
+    while (stmt.step()) {
+      const row = stmt.get();
+      if (row.pop() || row.some(cell => cell !== null && (typeof cell !== 'string' || cell.includes('\0'))))
+        throw Error('Unsupported value in linked table.');
+      const line = JSON.stringify(row) + '\n';
+      bytes += Buffer.byteLength(line);
+      if (bytes > (page.twoWay ? 1048576 : 16777216) || rows.length >= 2000)
+        throw Error('Linked table exceeds sync limits.');
+      hash.update(line);
+      if (page.twoWay) rows.push(row);
+    }
+  } finally { cursor.return(); }
+  return { ok: true, digest: hash.digest('hex'), rows };
+}
+
 function importCsv(db, { table, text, allText, upload, page }) {
   if (typeof table !== 'string' || !/^[a-z_][a-z0-9_]{0,62}$/i.test(table) || /^sqlite_/i.test(table))
     throw new Error('Use a new table name with letters, digits and underscores.');
   if (page) {
-    if (!upload && !page.rows?.length) throw new Error('Choose a nonempty preview page.');
+    if (!upload && !page.refresh && !page.rows?.length) throw new Error('Choose a nonempty preview page.');
     const fields = page.columns.map(name => quote(name) + ' TEXT');
     db.run('BEGIN');
     if (page.refresh) db.run('DELETE FROM ' + quote(table));
@@ -230,4 +263,4 @@ function importCsv(db, { table, text, allText, upload, page }) {
   return count;
 }
 
-module.exports = { openDatabase, execute, snapshot, inspect, editRow, importCsv };
+module.exports = { openDatabase, execute, snapshot, inspect, editRow, importCsv, mirror };

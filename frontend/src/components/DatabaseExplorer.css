@@ -76,3 +76,14 @@
 .dbPulse { font-size: 11px }
 .dbPrivacy, .dbDirect { min-width: 0 }
 .dbPrivacy .sqlGrid { max-width: 100% }
+.dbReview { margin-top: 14px; padding: 16px; display: grid; grid-template-columns: minmax(0,1fr); gap: 13px; border: 1px solid #40443c; border-radius: 12px; background: #191a1e }
+.dbReview code, .dbReview td { white-space: pre-wrap; overflow-wrap: anywhere; max-width: 220px }
+.dbReview code { font: 13px var(--mono) }
+.dbReview th { text-align: left }
+.dbReview em { color: var(--muted) }
+.dbReview .dbConflict { background: #372b1f }
+.dbReview .dbConflict th { color: #ffca86 }
+.dbDecision { display: grid; gap: 5px; min-width: 145px }
+.dbDecision textarea { background: #111216; border: 1px solid #505460; color: inherit; border-radius: 6px; padding: 8px; min-width: 0 }
+.dbSync [role=alert] { color: #ffa598 }
+.dbSync .dbControls > div:first-child { min-width: 0 }

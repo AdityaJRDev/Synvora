@@ -152,24 +152,122 @@ export function SourceQuery({ state, engine, example }) {
   </section>
 }
 
-export function SyncStatus({ state }) {
-  const sync = state.sync
+function Value({ row, column }) {
+  if (!row) return <em>Row absent</em>
+  if (row[column] === null) return <em>NULL</em>
+  return <code>{row[column] === '' ? '""' : row[column]}</code>
+}
+
+function Resolution({ field, value, change, whole }) {
+  const custom = value && typeof value === 'object'
+  return <div className="dbDecision">
+    <select aria-label={'Resolve ' + field} value={custom ? value.custom === null ? 'null' : 'custom' : value || ''}
+      onChange={e => change(e.target.value === 'custom' ? { custom: '' } : e.target.value === 'null' ? { custom: null } : e.target.value)}>
+      <option value="">Choose…</option><option value="project">Use project</option><option value="source">Use source</option>
+      {!whole && <><option value="custom">Custom text</option><option value="null">Set NULL</option></>}
+    </select>
+    {custom && value.custom !== null && <textarea aria-label={'Custom ' + field} value={value.custom} maxLength={16384}
+      onChange={e => change({ custom: e.target.value })}/>}
+  </div>
+}
+
+function SyncReview({ state, link, cancel }) {
+  const { token, count } = link.review
+  const [position, setPosition] = useState(0)
+  const [rows, setRows] = useState({})
+  const [decisions, setDecisions] = useState({})
+  const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  if (!sync) return null
-  const active = ['live', 'checking', 'waiting'].includes(sync.state)
+  const current = rows[position]
+  const choice = decisions[position] || { use: 'merge', fields: {} }
+  const connection = state.connection
+  useEffect(() => {
+    if (current) return
+    let active = true
+    connection.timeout(15000).emitWithAck('database-sync', { action: 'review', linkId: link.linkId, token, index: position })
+      .then(reply => {
+        if (!active) return
+        if (reply.error) setError(reply.error)
+        else setRows(old => ({ ...old, [position]: reply }))
+      }).catch(() => { if (active) setError('Unable to fetch this comparison. Check sync again.') })
+    return () => { active = false }
+  }, [connection, link.linkId, token, position, current])
+  const choices = Array.from({ length: count }, (_, i) => decisions[i] || { use: 'merge', fields: {} })
+  const pending = choices.filter((d, i) => !rows[i] || (d.use !== 'source' &&
+    rows[i].change.conflicts.some(col => !d.fields[col]))).length
+  function choose(column, value) {
+    if (busy) return
+    setDecisions({ ...decisions, [position]: { use: 'merge', fields: { ...choice.fields, [column]: value } } })
+  }
+  async function apply() {
+    if (new TextEncoder().encode(JSON.stringify(choices)).length > 480 * 1024) {
+      setError('These choices exceed 480 KiB. Shorten custom values or reduce the project batch and check again.')
+      return
+    }
+    if (pending || !confirm('Apply the reviewed changes to ' + link.source + ' and ' + link.table +
+      '? This can insert, update or delete source rows. Project history cannot undo external changes.')) return
+    setBusy(true)
+    setError('')
+    await state.send('database-sync', { action: 'apply', linkId: link.linkId, token, choices, confirm: true }, setError)
+    setBusy(false)
+  }
+  const { columns, change } = current || {}
+  const whole = change?.conflicts.includes(-1)
+  return <section className="dbReview" aria-label="Review sync changes">
+    <div className="dbControls"><h3>Review changes</h3><div className="spacer"/>
+      <button disabled={!position || busy} onClick={() => setPosition(position - 1)}>Previous change</button>
+      <span>{position + 1} of {count}</span>
+      <button disabled={position + 1 >= count || busy} onClick={() => setPosition(position + 1)}>Next change</button></div>
+    {change && <>
+      <div className="dbControls"><strong>{change.kind}</strong><code>Key {change.key}</code></div>
+      <p>Independent edits are combined. Review the proposed values and choose how to handle conflicts.</p>
+      <label className="dbMode"><input type="checkbox" checked={choice.use === 'source'} disabled={busy}
+        onChange={e => setDecisions({ ...decisions, [position]: { ...choice, use: e.target.checked ? 'source' : 'merge' } })}/>
+        Discard this project change and use the source row</label>
+      {whole && choice.use !== 'source' && <Resolution whole field="row" value={choice.fields[-1]} change={v => choose(-1, v)}/>}
+      <div className="sqlGrid"><table aria-label="Compare sync values">
+        <thead><tr>{['Column','Last sync','Project','Source','Proposed'].map(name => <th key={name}>{name}</th>)}</tr></thead>
+        <tbody>{columns.map((name, i) => <tr key={i} className={change.conflicts.includes(i) ? 'dbConflict' : ''}>
+          <th>{name}</th>
+          {[change.previous, change.project, change.remote].map((row, n) => <td key={n}><Value row={row} column={i}/></td>)}
+          <td>{choice.use === 'source' ? <Value row={change.remote} column={i}/> :
+            whole ? choice.fields[-1] ? <Value row={choice.fields[-1] === 'source' ? change.remote : change.project} column={i}/> : 'Choose row' :
+            change.conflicts.includes(i) ? <Resolution field={name} value={choice.fields[i]} change={v => choose(i, v)}/> :
+            <Value row={change.merged} column={i}/>}</td>
+        </tr>)}</tbody>
+      </table></div>
+    </>}
+    {error && <p role="alert">{error}</p>}
+    <div className="dbControls"><span>{pending ? pending + ' changes to review' : 'Ready to apply'}</span>
+      <div className="spacer"/><button disabled={busy} onClick={cancel}>Close review</button>
+      <button className="primary" disabled={busy || !!pending} onClick={apply}>{busy ? 'Applying…' : 'Apply reviewed changes'}</button></div>
+  </section>
+}
+
+function SyncLink({ state, link }) {
+  const [error, setError] = useState('')
+  const [reviewing, setReviewing] = useState(false)
+  const active = !['stopped', 'error'].includes(link.state)
   async function control(action) {
     setError('')
-    await state.send('database-sync', { action }, setError)
+    await state.send('database-sync', { action, linkId: link.linkId }, setError)
   }
-  return <div className="dbSync dbControls" aria-label="Live sync status" role="region">
-    <div><strong>{sync.engine === 'mysql' ? 'MySQL' : 'PostgreSQL'} → {sync.table}</strong>
-      <p role="status">{sync.message}{active && sync.checked ?
-        ' · ' + sync.count + ' rows · Checked ' + new Date(sync.checked).toLocaleTimeString() + ' · Every ' + sync.interval + 's' : ''}</p>
+  return <div className="dbSync" aria-label="Live sync status" role="region">
+    <div className="dbControls"><div><strong>{link.engine === 'mysql' ? 'MySQL' : 'PostgreSQL'} · {link.source} {link.twoWay ? '↔' : '→'} {link.table}</strong>
+      <p role="status">{link.message}{link.review ? ' · ' + link.review.count + ' changes · ' + link.review.conflicts + ' conflicting rows' :
+        active && link.checked ? ' · ' + link.count + ' rows · Checked ' + new Date(link.checked).toLocaleTimeString() + ' · Every ' + link.interval + 's' : ''}</p>
       {error && <p role="alert">{error}</p>}</div>
-    <div className="spacer"/>
-    {active ? <>
-      <button disabled={sync.state === 'checking'} onClick={() => control('refresh')}>Sync now</button>
-      <button onClick={() => control('stop')}>Stop sync</button>
-    </> : <button onClick={state.dismissSync}>Dismiss</button>}
+      <div className="spacer"/>
+      {active ? <>
+        {link.review && <button className="primary" onClick={() => setReviewing(true)}>Review changes</button>}
+        <button disabled={link.state === 'checking'} onClick={() => control('refresh')}>{link.review ? 'Check again' : 'Sync now'}</button>
+        <button onClick={() => control('stop')}>Stop sync</button>
+      </> : <button onClick={() => state.dismissSync(link.linkId)}>Dismiss</button>}
+    </div>
+    {link.review && reviewing && <SyncReview key={link.review.token} link={link} state={state} cancel={() => setReviewing(false)}/>}
   </div>
+}
+
+export function SyncStatus({ state }) {
+  return state.sync.map(link => <SyncLink key={link.linkId} state={state} link={link}/>)
 }

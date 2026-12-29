@@ -78,7 +78,8 @@ export function ExternalDatabase({ state, close, engine, setUploading }) {
   const [index, setIndex] = useState(null)
   const [direct, setDirect] = useState(false)
   const [seconds, setSeconds] = useState(15)
-  const linked = ['checking', 'waiting', 'live'].includes(state.sync?.state)
+  const [twoWay, setTwoWay] = useState(false)
+  const linked = state.liveLinks.length >= 4
   const selected = tables?.find(t => t.id === view?.table)
   const delimiter = mysql ? String.fromCharCode(96) : '"'
   const quote = value => delimiter + value.replaceAll(delimiter, delimiter + delimiter) + delimiter
@@ -109,12 +110,12 @@ export function ExternalDatabase({ state, close, engine, setUploading }) {
     request({ action: 'connect', ...data, writable: data.writable === 'on' })
   }
   async function startSync() {
-    if (!confirm('Sync ' + selected.schema + '.' + selected.name + ' into a new project table called ' + name +
+    if (!confirm((twoWay ? 'Enable two-way sync with owner review for ' : 'Sync ') + selected.schema + '.' + selected.name + ' into a new project table called ' + name +
       ' every ' + seconds + ' seconds? This includes future changes and deletions. People with access can see and copy the data. Snapshots may remain in history and backups.')) return
     setError('')
     setBusy(true)
     const reply = await state.send('database-sync', {
-      engine, action: 'start', confirm: true, preview: view.preview, seq: view.seq, table: name, interval: seconds,
+      engine, action: 'start', twoWay: twoWay && view.twoWay, confirm: true, preview: view.preview, seq: view.seq, table: name, interval: seconds,
     }, setError)
     setBusy(false)
     if (reply?.started) close()
@@ -136,6 +137,7 @@ export function ExternalDatabase({ state, close, engine, setUploading }) {
     if (result) close('Copied ' + result.imported + ' ' + title + ' rows to ' + name + '.', name)
   }
   function browse(table, offset = 0) {
+    setTwoWay(false)
     setView(null)
     setIndex(null)
     request({ action: 'browse', table, offset })
@@ -193,12 +195,16 @@ export function ExternalDatabase({ state, close, engine, setUploading }) {
           <p>{view.seq !== state.project.seq ? 'Project changed. Refresh the preview before copying.' :
             'Imports create a text snapshot with NULLs preserved. Full copies read the source again and include every page.'}</p>
           <div className="dbLive">
-            <div className="dbControls"><h3>Live sync</h3><span>Source → project SQLite</span></div>
-            <p>Keep a new project table up to date while you work. Each check reads the full source up to 16 MiB. Sync stops if you disconnect, change permissions or edit project data locally.</p>
+            <div className="dbControls"><h3>Live sync</h3><span>{state.liveLinks.length} of 4 linked · {twoWay ? 'Source ↔ project' : 'Source → project'}</span></div>
+            <label className="dbMode"><input type="checkbox" checked={twoWay} disabled={!view.twoWay || busy}
+              onChange={e => setTwoWay(e.target.checked)}/>Two-way sync with owner review</label>
+            {!view.twoWay && <p>Enable writes and choose a table with a primary key and no generated columns for two-way sync.</p>}
+            <p>{twoWay ? 'Up to 2,000 rows and 1 MiB. Review project changes before writing to the source. Key changes become a delete and an insert.' :
+              'Each check reads up to 16 MiB. A local edit to this table stops its one-way sync.'} Links end on disconnect or permission changes.</p>
             <div className="dbControls"><label>Check source<select value={seconds} disabled={busy} onChange={e => setSeconds(Number(e.target.value))}>
               {[5,15,60].map(n => <option key={n} value={n}>Every {n} seconds</option>)}</select></label>
               <button disabled={linked || busy || !name || view.seq !== state.project.seq} onClick={startSync}>
-                {linked ? 'Sync already running' : 'Start live sync'}</button></div>
+                {linked ? 'Four links active' : 'Start live sync'}</button></div>
           </div>
         </>)}
         </>}

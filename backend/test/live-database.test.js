@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { tmpdir } = require('node:os');
-const { join } = require('node:path');
+const { dirname, join } = require('node:path');
 const { synchronizer } = require('../database-sync');
 const { validateQuery } = require('../external-query');
 const { sql } = require('../runner');
@@ -43,8 +43,10 @@ function fixture(t) {
   const sync = synchronizer({
     socket, id: 'one', running, read: async () => ({ ...project }), databaseFor, record() {},
     take: (engine, key) => key === 'ok' ? session : undefined,
-    async persist(seq, ref, signal) {
+    async persist(seq, ref, signal, beforeSave) {
       if (seq !== project.seq || signal.aborted) return false;
+      if (beforeSave) await beforeSave();
+      if (!ref) return true;
       project.seq++;
       project.databaseRef = ref;
       return true;
@@ -53,9 +55,15 @@ function fixture(t) {
   t.after(() => { sync.stop(); fs.rmSync(folder, { recursive: true, force: true, maxRetries: 5 }); });
   return { states, project, socket, session, sync, path, running,
     change(next) { rows = next; },
+    async edit(source) {
+      const result = await sql(source, null, { database: databaseFor(project) });
+      assert.ok(result.image, result.output);
+      project.databaseRef = result.image;
+      project.seq++;
+    },
     async refresh() {
       running.clear();
-      await sync.request({ action: 'refresh' });
+      assert.deepEqual(await sync.request({ action: 'refresh' }), {});
       const deadline = Date.now() + 8000;
       while (states.at(-1)?.state === 'checking' || fs.existsSync(path)) {
         if (Date.now() > deadline) throw Error('Expected a completed check');
@@ -180,7 +188,7 @@ test('two accounts see live saves while source credentials, query results and sy
   const owner = a.open(_id), member = b.open(_id);
   const current = await owner('snapshot');
   assert.equal((await member('snapshot')).mysql, undefined);
-  for (const action of ['start','stop','refresh'])
+  for (const action of ['start','stop','refresh','review','apply'])
     assert.match((await member('database-sync', { ...start, action })).error, /owner/);
   const query = { engine: 'mysql', action: 'query', source: 'SELECT 1' };
   assert.match((await member('postgres', query)).error, /owner/);
@@ -205,4 +213,116 @@ test('two accounts see live saves while source credentials, query results and sy
   assert.ok((await owner('database-policy', { seq: saved.seq, policy })).project);
   assert.deepEqual((await member('database', { action: 'inspect' })).view.names, []);
   await owner('database-sync', { action: 'stop' });
+});
+
+test('four independent link IDs, case-insensitive destinations and targeted stop', async t => {
+  const { sync } = fixture(t);
+  const first = await sync.request(start);
+  assert.match((await sync.request({ ...start, table: 'LIVE_TESTS' })).error, /already linked/);
+  for (const table of ['a','b','c']) assert.ok((await sync.request({ ...start, table })).started);
+  assert.match((await sync.request({ ...start, table:'d' })).error, /Four/);
+  assert.ok((await sync.request({ action:'stop' })).error);
+  assert.deepEqual(await sync.request({ action:'stop', linkId:first.linkId }), {});
+  assert.ok((await sync.request({ ...start, table:'d' })).started);
+});
+
+test('review is owner-only, requires confirmation, and rejects stale local data and tokens', async t => {
+  const f = fixture(t);
+  let commits = 0;
+  f.session.page = () => ({ keys:[0], twoWay:true, source:'lab.people' });
+  f.session.apply = () => { commits++; };
+  const { linkId } = await f.sync.request({ ...start, twoWay:true });
+  await f.refresh();
+  await f.edit("UPDATE live_tests SET name='local' WHERE id='1'");
+  f.change([['1','remote'], ['2',null]]);
+  await f.refresh();
+  const { token, conflicts } = f.states.at(-1).review;
+  assert.equal(conflicts, 1);
+  const body = { linkId, token, action:'apply', confirm:true, choices:[{ use:'merge', fields:{ 1:'project' } }] };
+  const review = { action:'review', linkId, token, index:0 };
+  f.socket.data.owner = false;
+  assert.match((await f.sync.request(review)).error, /owner/);
+  assert.match((await f.sync.request(body)).error, /owner/);
+  f.socket.data.owner = true;
+  assert.equal((await f.sync.request(review)).change.project[1], 'local');
+  assert.ok((await f.sync.request({ ...body, confirm:false })).error);
+  await f.edit("UPDATE live_tests SET name='other' WHERE id='1'");
+  assert.match((await f.sync.request(body)).error, /Project rows changed/);
+  await f.refresh();
+  assert.match((await f.sync.request(body)).error, /current batch/);
+  assert.equal(commits, 0);
+  const latest = { ...body, token:f.states.at(-1).review.token };
+  const seq = f.project.seq;
+  assert.ok((await f.sync.request(latest)).applied);
+  assert.equal(f.project.seq, seq);
+  assert.ok((await f.sync.request(latest)).error);
+  assert.equal(commits, 1);
+});
+
+test('duplicate project keys pause the link until corrected', async t => {
+  const f = fixture(t);
+  f.session.page = () => ({ keys:[0], twoWay:true });
+  f.session.apply = () => assert.fail();
+  await f.sync.request({ ...start, twoWay:true });
+  await f.refresh();
+  await f.edit("INSERT INTO live_tests VALUES('1','duplicate')");
+  await f.refresh();
+  assert.match(f.states.at(-1).message, /duplicate/);
+  await f.edit("DELETE FROM live_tests WHERE name='duplicate'");
+  await f.refresh();
+  assert.equal(f.states.at(-1).state, 'live');
+});
+
+test('checking the local mirror rejects triggers, incoming foreign keys and embedded zeros', async t => {
+  const f = fixture(t);
+  await f.sync.request(start);
+  await f.refresh();
+  const database = () => ({ file: join(dirname(f.path), 'library.sqlite'),
+    workspace: 'one', ref: f.project.databaseRef });
+  const inspect = () => sql('', null, { action:'read-mirror', database:database(), table:start.table,
+    page:{ columns:['id','name'], twoWay:true } });
+  await f.edit('CREATE TABLE unrelated(id TEXT)');
+  assert.equal((await inspect()).ok, true);
+  await f.edit('CREATE TRIGGER on_refresh AFTER DELETE ON live_tests BEGIN DELETE FROM unrelated; END');
+  assert.equal((await inspect()).ok, false);
+  await f.edit('DROP TRIGGER on_refresh; CREATE TABLE child(person TEXT REFERENCES live_tests(id))');
+  assert.equal((await inspect()).ok, false);
+  await f.edit("DROP TABLE child; UPDATE live_tests SET name='Ada' || char(0) || 'more'");
+  assert.equal((await inspect()).ok, false);
+});
+
+test('a pending review cannot publish after access changes or an owner disconnect', async t => {
+  const f = fixture(t);
+  f.session.page = () => ({ keys:[0], twoWay:true });
+  f.session.apply = () => assert.fail('An expired link must never write to the source');
+  const { linkId } = await f.sync.request({ ...start, twoWay:true });
+  await f.refresh();
+  await f.edit("DELETE FROM live_tests WHERE id='1'");
+  await f.refresh();
+  const { token } = f.states.at(-1).review;
+  f.project.dbAccessRevision = 1;
+  const payload = { linkId, token, action:'apply', confirm:true, choices:[{ use:'merge' }] };
+  assert.match((await f.sync.request(payload)).error, /permissions changed/);
+  assert.ok(f.session.closed);
+  f.socket.connected = false;
+  f.sync.stop();
+  assert.match((await f.sync.request(payload)).error, /active link/);
+});
+
+test('a refresh requested immediately after Live is accepted before snapshot cleanup finishes', async t => {
+  const f = fixture(t);
+  const emit = f.socket.emit;
+  const retry = Promise.withResolvers();
+  f.socket.emit = (event, data) => {
+    emit(event, data);
+    if (data.state === 'live') queueMicrotask(() => {
+      // Simulate a busy workspace so a second export cannot reuse the fixture path.
+      f.running.add('one');
+      retry.resolve(f.sync.request({ action:'refresh', linkId:data.linkId }));
+    });
+  };
+  await f.sync.request(start);
+  await f.refresh();
+  assert.deepEqual(await retry.promise, {});
+  assert.equal(f.states.at(-1).state, 'waiting');
 });

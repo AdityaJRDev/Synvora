@@ -1,6 +1,6 @@
 # Database Engine 2.0
 
-Synvora 1.12.0 Beta 1 runs SQLite on the host computer. The Windows package includes the engine. The browser edition uses the same backend. No hosted database, subscription, API key or new paid service is required.
+Synvora 1.13.0 Beta 1 runs SQLite on the host computer. The Windows package includes the engine. The browser edition uses the same backend. No hosted database, subscription, API key or new paid service is required.
 
 ## Control database access
 
@@ -86,17 +86,62 @@ SELECT student, score FROM public.marks WHERE score >= $1 ORDER BY score DESC LI
 
 ## Live sync
 
-1. Review **Database → Access** before linking data. Future source changes will be visible to people with access to the destination. Use **Only me** if the source is private.
-2. Connect to PostgreSQL or MySQL, preview an ordinary table and enter an unused **New project table** name. You can leave external writes off.
-3. Choose a check interval of 5, 15 or 60 seconds and confirm **Start live sync**. The default is 15 seconds. The host takes over the connection and creates a new SQLite table with text columns and preserved NULLs. Only one live table per owner connection is supported.
-4. Open the new table, run a Python report or keep editing code. Checks continue with the explorer closed while the owner stays connected. **Sync now** requests an immediate check. The status area reports the last check, row count and any interruption.
-5. **Stop sync** closes the source connection and keeps the last saved copy. Leaving the workspace, losing the owner connection or shutting down Synvora stops the link. Reconnect and choose a fresh destination to restart.
+### Link up to four tables
 
-Sync is one-way polling. Each check reads the entire source table, including additions, updates and deletions. A changed snapshot replaces the linked table in a single project save. Identical snapshots skip the save and history entry. Row order changes can count as a change. Use a stable primary key on MySQL for predictable ordering. Other participants receive the usual project refresh subject to their access rules.
+1. Check **Database → Access**. People with read access can see future source data and may keep copies. Choose **Only me** for private data. Back up both databases before trying two-way sync.
+2. As owner, connect to MySQL or PostgreSQL. Leave writes off for a one-way copy. For two-way sync, enable writes at sign-in and use a dedicated account with only the necessary privileges.
+3. Preview a table, enter an unused **New project table** name and optionally select **Two-way sync with owner review**. Choose 5, 15 (default) or 60 seconds, then confirm **Start live sync**.
+4. Repeat with a fresh connection for each additional table. Up to four links per owner connection can mix engines, directions and intervals. The first check creates a SQLite table of text values and SQL NULLs. Keys, types and constraints stay at the source.
+5. Close the explorer and keep working. Each link has its own **Sync now** and **Stop sync**. Changes to an unrelated project table no longer end a link. Checks can wait for busy projects. The Database button shows when a review is pending.
 
-A change to the project database, including an edit to an unrelated local table, stops sync to preserve local work. Changing access or detecting a different source schema also stops sync. Refreshes use the project version at commit time. If another task is running, a check may be delayed. No project edit is pushed back to the source. To update the source, use its confirmed row controls on a separate connection.
+Every check reads a complete source snapshot. Source-only additions, changes and deletions flow into the project. Identical snapshots skip the save. Row reordering can count as a change for one-way links. Changing the linked data locally stops a one-way link to protect those edits.
 
-The live source snapshot is limited to 16 MiB of serialized data, with 1 MiB per row, plus the preview, time and SQLite capacity limits below. Data is temporarily staged on the host. Use a one-time full copy for larger tables. Polling a remote database consumes network bandwidth and server resources. Use a local server for a zero-cost setup and check any third-party quotas before enabling sync.
+### Review project changes
+
+Two-way sync requires a primary key and supports composite keys. MySQL requires InnoDB. Generated columns and PostgreSQL GENERATED ALWAYS identity columns are excluded. Keep primary key values unique and non-NULL in the project. A key change is a delete and an insert. The project copy uses text, so enter values exactly as the source will return them.
+
+1. Edit the copy in the explorer, with project SQL or through Python. Other permitted editors can change the copy. Only the owner who opened the link can review and approve changes to the source.
+2. Wait for the next check or choose **Sync now**. If the project has outbound changes, polling pauses for that link. Open **Review changes** to see **Last sync**, **Project**, **Source** and **Proposed**. The other links keep running.
+3. Independent edits to different fields combine. For example, if the team updates a score and the source corrects a name, the proposal contains both. For the same field, choose the project value, source value, custom text or SQL NULL. Concurrent inserts with the same key and edits against deleted rows require a whole-row choice. To discard all project changes for this row, choose the source row.
+4. Visit every changed row and resolve each conflict. **Apply reviewed changes** asks for confirmation before writing. **Check again** discards the pending decisions and compares current data again. Closing the review leaves the project edits intact.
+5. Synvora rechecks access and project rows, prepares any local replacement, then locks and rechecks the source in a transaction. A stale comparison is rejected. Reopen the latest comparison before approving. If constraints or value conversions reject a batch, correct the project values and check again.
+
+### Try a conflict with disposable data
+
+Use an empty local test database in MySQL 8 with InnoDB or PostgreSQL. Run the following in the server's own SQL client. Synvora's Direct SQL panel accepts reads only.
+
+```sql
+CREATE TABLE sync_practice (
+  id INTEGER PRIMARY KEY,
+  name VARCHAR(50) NOT NULL,
+  score INTEGER
+);
+INSERT INTO sync_practice VALUES (1, 'Asha', 80), (2, 'Ravi', 70);
+```
+
+1. Connect in Synvora as the owner with writes enabled. Link `sync_practice` to a new project table named `practice_local`. Turn on two-way sync, choose 60 seconds and wait for **Live** with two rows.
+2. In **Database → SQL workspace**, run the first statement below on the project. In the server's own SQL client, run the second statement on the source. Commit each change if your client requires it.
+
+```sql
+-- Project SQLite
+UPDATE practice_local SET score = '90' WHERE id = '1';
+```
+
+```sql
+-- External test database
+UPDATE sync_practice SET name = 'Asha Rao', score = 85 WHERE id = 1;
+```
+
+3. Choose **Sync now** or **Check again** if a review is already waiting. Open **Review changes**. The score should show 80 at the last sync, 90 in the project and 85 at the source. The proposed name should already be Asha Rao.
+4. Choose **Custom text** for the score and enter `95`. Apply and confirm. Inspect both tables. Each should show Asha Rao with score 95. Ravi should still have 70.
+5. For a second live link, create another test table with a distinct name and repeat the connection steps with another destination. Stop the first link and check that the second remains active. Use **Stop sync** on both before closing the test database.
+
+### Limits and recovery
+
+- One-way links allow up to 16 MiB per snapshot and 1 MiB per row. Two-way links allow 2,000 rows, 1 MiB total, 16 KiB per row and 100 changed project rows per review. Sizes include JSON serialization. Both modes allow up to 24 columns and remain subject to preview, time and project capacity limits. A full one-time copy is available for larger sources.
+- A duplicate or NULL project key pauses comparison until corrected. Keep the project table structure unchanged. Triggers on the copy and foreign keys pointing to it block refresh. Changes to access or detected schema changes stop the link. Review expires after about five minutes. **Stop sync**, owner disconnect or shutdown leaves the last project copy intact. Starting again requires a fresh connection and a new destination. Reconcile any pending edits first.
+- The source transaction and project save are separate. Source-side triggers, cascades or sequence changes may affect other data. If a commit is uncertain or the project save fails after a source commit, check both databases before retrying. Project history cannot undo source changes. Stop links before restoring backups.
+- Polling uses host storage for temporary snapshots and consumes bandwidth and source resources. Use local MySQL or PostgreSQL for ₹0 operation. Check quotas before connecting to a hosted service.
 
 ## Import a snapshot
 

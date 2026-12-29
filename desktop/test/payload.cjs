@@ -32,7 +32,7 @@ async function testPayload() {
       const paths = { '--upgrade': '0.9.0-beta.1', '--from-rc1': '1.0.0-rc.1', '--from-rc2': '1.0.0-rc.2',
         '--from-v11': '1.1.0-beta.1', '--from-v12': '1.2.0-beta.1', '--from-v13': '1.3.0-beta.1',
         '--from-v14': '1.4.0-beta.1', '--from-v15': '1.5.0-beta.2', '--from-v16': '1.6.0-beta.1',
-        '--from-v17': '1.7.0-beta.1', '--from-v18': '1.8.0-beta.1', '--from-v19': '1.9.0-beta.1', '--from-v110': '1.10.0-beta.1', '--from-v111': '1.11.0-beta.1' };
+        '--from-v17': '1.7.0-beta.1', '--from-v18': '1.8.0-beta.1', '--from-v19': '1.9.0-beta.1', '--from-v110': '1.10.0-beta.1', '--from-v111': '1.11.0-beta.1', '--from-v112': '1.12.0-beta.1' };
       assert.ok(flags.length === 1 && Object.hasOwn(paths, flags[0]),
         'Choose one upgrade path using ' + Object.keys(paths).join(', '));
       const from = paths[flags[0]];
@@ -43,6 +43,7 @@ async function testPayload() {
       const local = {
         '1.4.0-beta.1': '86a5e60a4a1d2e6578977bfb861e11a9d73a34a0da59f506eb82269949a25940',
         '1.6.0-beta.1': '30911d3ac11b2855c79dde86b473dfaf62edfa1c9a93c0a1d8db5b84138d7261',
+        '1.12.0-beta.1': 'f5443b4e556aa4870a02537767e10ceecf678503e776edbdc07253bfa35dad7d',
         '1.11.0-beta.1': 'e45fb08e8548e9160a9f429b9a1201dc7c537e8be15d16b76c30d48a0b073fc1',
         '1.10.0-beta.1': '48269091209ecc230f1f5bd5143b81825920cac21283a36a5a7b018de9f64299',
         '1.9.0-beta.1': 'b1aff59d8c3c18edc92841bb49ab9a1e3ae2803de8a05c11c62e5c40ac4c4c41',

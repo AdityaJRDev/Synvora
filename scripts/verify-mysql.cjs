@@ -176,7 +176,7 @@ async function verify() {
     await page.getByLabel('Check source').selectOption('5');
     page.once('dialog', d => d.accept());
     await button('Start live sync').click();
-    const status = page.getByRole('region', { name: 'Live sync status' });
+    const status = page.getByRole('region', { name: 'Live sync status' }).filter({ hasText: 'mysql_live' });
     await expect(status).toContainText('81 rows');
     await button('mysql_live').click();
     const grid = page.getByLabel('Database rows');
@@ -192,7 +192,52 @@ async function verify() {
       await expect(peer.getByLabel('Database rows')).toContainText('automatic refresh');
       console.log('Separate teammate received the sync with no connector controls or direct query results.');
     }
-    await button('Stop sync').click();
+    await admin.query("CREATE TABLE lab.sync_people(id int PRIMARY KEY, score int, note varchar(50))");
+    await admin.query("INSERT INTO lab.sync_people VALUES(1,80,'first'),(2,70,'second')");
+    await admin.query("GRANT SELECT,INSERT,UPDATE,DELETE ON lab.sync_people TO 'reader'@'localhost'");
+    await button('MySQL').click();
+    await open();
+    await tables.selectOption({ label: 'lab.sync_people' });
+    await page.getByLabel('Two-way sync').check();
+    await page.getByLabel('New project table').fill('people_live');
+    await page.getByLabel('Check source').selectOption('60');
+    page.once('dialog', d => d.accept());
+    await button('Start live sync').click();
+    const people = page.getByRole('region', { name: 'Live sync status' }).filter({ hasText: 'people_live' });
+    const control = name => people.getByRole('button', { name, exact: true });
+    await expect(people).toContainText('2 rows');
+    await button('SQL workspace').click();
+    const sql = page.getByLabel('SQL editor');
+    await sql.fill("UPDATE people_live SET score='90' WHERE id='1'");
+    await sql.press('Control+Enter');
+    await expect(page.getByText(/1 statement · 1 row changed/)).toBeVisible();
+    await sql.fill("DELETE FROM people_live WHERE id='2'; INSERT INTO people_live VALUES('3','75','third')");
+    await sql.press('Control+Enter');
+    await expect(page.getByText(/2 statements · 2 rows changed/)).toBeVisible();
+    await admin.query("UPDATE lab.sync_people SET note='remote' WHERE id=1");
+    await button('Back to tables').click();
+    await control('Sync now').click();
+    await expect(people).toContainText('Owner review required');
+    await control('Review changes').click();
+    const comparison = page.getByLabel('Compare sync values');
+    await expect(comparison).toContainText('90');
+    await expect(comparison).toContainText('remote');
+    for (let i = 0; i < 2; i++) {
+      await control('Next change').click();
+      await expect(comparison).toBeVisible();
+    }
+    page.once('dialog', d => d.accept());
+    await control('Apply reviewed changes').click();
+    await expect(people).toContainText('Applied · 3 source changes');
+    assert.deepEqual((await admin.query('SELECT * FROM lab.sync_people ORDER BY id'))[0],
+      [{ id: 1, score: 90, note: 'remote' }, { id: 3, score: 75, note: 'third' }]);
+    await button('people_live').click();
+    await expect(page.getByLabel('Database rows')).toContainText('remote');
+    await control('Stop sync').click();
+    await expect(people).toContainText('Stopped.');
+    await expect(status).toContainText('Live');
+    console.log('MySQL two-way sync verified. Two simultaneous links, independent edits and approved insert/update/delete.');
+    await status.getByRole('button', { name: 'Stop sync' }).click();
     await expect(status).toContainText('Stopped.');
     await button('Activity').click();
     await expect(page.getByLabel('Database audit log')).toContainText('MySQL update');

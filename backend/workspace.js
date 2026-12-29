@@ -101,9 +101,9 @@ function registerWorkspace({ io, auth, db, newId, useDocker, model, issuePreview
     const databaseFor = project => ({ file: db.engineFile(), workspace: id, limits: access.limits(project, socket.data), ref: project.databaseRef, legacy: project.database });
     const sync = require('./database-sync').synchronizer({
       id, socket, running, databaseFor, persist, read: async () => readProject(await db.workspace(id)),
-      take(engine, preview) {
+      take(engine, preview, twoWay) {
         const session = sources[engine];
-        if (session?.busy || !session?.page(preview)) return;
+        if (session?.busy || !session?.page(preview) || (twoWay && !session.page(preview).twoWay)) return;
         sources[engine] = openSource(engine);
         return session;
       },
@@ -274,21 +274,27 @@ function registerWorkspace({ io, auth, db, newId, useDocker, model, issuePreview
     on('project', op => write(() => change(op)));
     // Work on a private image outside the edit queue. Commit only if the exact
     // snapshot survives the run. The host never accepts a replacement image here.
-    async function persist(seq, image, signal) {
-      const committed = await write(async () => {
-        const w = await db.workspace(id);
-        const current = readProject(w);
-        if (current.seq !== seq || signal?.aborted || !socket.connected) return false;
-        const project = validate({ ...current, seq: seq + 1, database: undefined, databaseRef: image });
-        if (!await shared.history.commit(socket, w, project, 'database')) return false;
-        room.emit('saved', { project });
-        return true;
-      });
-      if (committed !== true) {
-        require('./pages').retire(db.engineFile(), id, [image.id]);
-        return false;
+    async function persist(seq, image, signal, beforeSave) {
+      let saved = false;
+      try {
+        const committed = await write(async () => {
+          const w = await db.workspace(id);
+          const current = readProject(w);
+          if (current.seq !== seq || signal?.aborted || !socket.connected) return false;
+          const project = image && validate({ ...current, seq: seq + 1, database: undefined, databaseRef: image });
+          // Serialize reviewed source writes with all project saves. An external
+          // commit and a local save are two distinct transactions.
+          if (beforeSave) await beforeSave();
+          if (!image) return true;
+          if (!await shared.history.commit(socket, w, project, 'database')) return false;
+          saved = true;
+          room.emit('saved', { project });
+          return true;
+        });
+        return committed === true;
+      } finally {
+        if (image && !saved) require('./pages').retire(db.engineFile(), id, [image.id]);
       }
-      return true;
     }
     const stale = 'The project changed. No database changes saved. Review the latest version and retry.';
     on('database', async payload => {

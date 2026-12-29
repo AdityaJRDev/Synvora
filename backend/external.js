@@ -19,14 +19,21 @@ const mysqlText = column => 'CAST(' + myQuote(column) + ' AS CHAR CHARACTER SET 
 async function metadata(db, table, mysql) {
   if (mysql) {
     const [fields] = await db.promise().execute(
-      'SELECT c.COLUMN_NAME AS n,c.DATA_TYPE AS kind,c.COLUMN_TYPE AS type,c.COLUMN_KEY AS keyType,t.ENGINE AS engine ' +
+      'SELECT c.COLUMN_NAME AS n,c.DATA_TYPE AS kind,c.COLUMN_TYPE AS type,' +
+      "CASE WHEN EXISTS (SELECT 1 FROM information_schema.KEY_COLUMN_USAGE k WHERE k.TABLE_SCHEMA=c.TABLE_SCHEMA " +
+      "AND k.TABLE_NAME=c.TABLE_NAME AND k.COLUMN_NAME=c.COLUMN_NAME AND k.CONSTRAINT_NAME='PRIMARY') THEN 'PRI' ELSE '' END AS keyType," +
+      't.ENGINE AS engine,c.GENERATION_EXPRESSION AS generationExpr ' +
       'FROM information_schema.COLUMNS c JOIN information_schema.TABLES t USING(TABLE_SCHEMA,TABLE_NAME) ' +
       "WHERE c.TABLE_SCHEMA=DATABASE() AND c.TABLE_NAME=? AND t.TABLE_TYPE='BASE TABLE' ORDER BY c.ORDINAL_POSITION LIMIT 25",
       [table.name]);
     return fields;
   }
   const result = await db.query(
-    'SELECT a.attname AS n,a.atttypid::text AS type,a.atttypmod AS modifier FROM pg_catalog.pg_attribute a ' +
+    'SELECT a.attname AS n,a.atttypid::text AS type,a.atttypmod AS modifier,' +
+    "a.attgenerated AS generated,a.attidentity AS identity,CASE WHEN EXISTS (" +
+    "SELECT FROM pg_catalog.pg_index i, unnest(i.indkey) WITH ORDINALITY AS k(num,pos) " +
+    "WHERE i.indrelid=c.oid AND i.indisprimary AND k.pos<=i.indnkeyatts AND k.num=a.attnum) THEN 'PRI' ELSE '' END AS \"keyType\" " +
+    'FROM pg_catalog.pg_attribute a ' +
     'JOIN pg_catalog.pg_class c ON c.oid=a.attrelid JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace ' +
     "WHERE a.attrelid=$1::oid AND n.nspname=$2 AND c.relname=$3 AND c.relkind='r' AND a.attnum>0 AND NOT a.attisdropped " +
     'ORDER BY attnum LIMIT 25', [table.id, table.schema, table.name]);
@@ -136,6 +143,77 @@ async function* pgRows(db, sql) {
   } finally { if (cursor.state !== 'error') await cursor.close(); }
 }
 
+// Re-read the entire bounded table inside the source transaction. Never
+// retry a COMMIT after losing the connection. The owner must check the source.
+async function commitBatch(db, mysql, cached, plan, resolution, signal) {
+  const { indexRows, equivalent, same, SyncError } = require('./sync-merge');
+  const { target, table, fields, select, view } = cached;
+  const { columns, keys } = plan;
+  const conn = mysql ? db.promise() : db;
+  const quote = mysql ? myQuote : pgQuote;
+  const stale = () => new SyncError('Source changed since review. Check again before applying.');
+  const checkSchema = async () => {
+    if (!same(await metadata(db, table, mysql), fields)) throw stale();
+  };
+  async function scan() {
+    const sql = select + ' LIMIT 2001' + (mysql ? ' FOR UPDATE' : '');
+    const cursor = mysql ? db.query({ sql, rowsAsArray: true }).stream({ highWaterMark: 4 }) : pgRows(db, sql);
+    const rows = [];
+    let bytes = 0;
+    for await (const row of cursor) {
+      signal.throwIfAborted();
+      bytes += Buffer.byteLength(JSON.stringify(row)) + 1;
+      if (bytes > 1048576 || rows.length >= 2000) throw stale();
+      rows.push(row);
+    }
+    return indexRows(rows, keys, columns.length);
+  }
+  if (!view.twoWay || !same(keys, view.keys) || !same(view.columns, columns)) throw stale();
+  signal.throwIfAborted();
+  if (mysql) {
+    await conn.query('SET TRANSACTION ISOLATION LEVEL SERIALIZABLE');
+    await conn.query('START TRANSACTION READ WRITE');
+  } else await conn.query('BEGIN READ WRITE');
+  let committing = false;
+  try {
+    if (mysql) await conn.query('SELECT * FROM ' + target + ' LIMIT 0');
+    else await conn.query('LOCK TABLE ONLY ' + target + ' IN SHARE ROW EXCLUSIVE MODE');
+    await checkSchema();
+    if (!equivalent(await scan(), plan.source)) throw stale();
+    // Deletes first so replacing a key does not collide with its old row.
+    for (const { before, after } of [...resolution.writes].sort((a,b) => Number(!!a.after) - Number(!!b.after))) {
+      signal.throwIfAborted();
+      const args = [];
+      const bind = value => { args.push(value); return mysql ? '?' : '$' + args.length; };
+      let sql;
+      if (!before) {
+        sql = 'INSERT INTO ' + target + ' (' + columns.map(quote).join(',') +
+          ') VALUES (' + after.map(bind).join(',') + ')';
+      } else {
+        const name = (mysql ? '' : 'ONLY ') + target;
+        sql = after ? 'UPDATE ' + name + ' SET ' + columns.flatMap((col, i) =>
+          before[i] === after[i] ? [] : [quote(col) + '=' + bind(after[i])]).join(',') :
+          'DELETE FROM ' + name;
+        sql += ' WHERE ' + keys.map(i => quote(columns[i]) + '=' + bind(before[i])).join(' AND ');
+      }
+      if (mysql) {
+        const [result] = await conn.execute(sql, args);
+        if (result.affectedRows !== 1 || result.warningStatus) throw stale();
+      } else if ((await conn.query(sql, args)).rowCount !== 1) throw stale();
+    }
+    if (resolution.writes.length && !equivalent(await scan(), resolution.desired))
+      throw new SyncError('Source converted values or changed extra rows. Batch rolled back. Check the source types.');
+    signal.throwIfAborted();
+    committing = true;
+    await conn.query('COMMIT');
+  } catch (error) {
+    if (committing) throw new SyncError('Commit outcome unknown. Check the source and project before reconnecting.');
+    await conn.query('ROLLBACK').catch(() => {});
+    if (error instanceof SyncError) throw error;
+    throw new SyncError('Source rejected the batch. Check permissions, constraints and column types.');
+  }
+}
+
 function session(endpoint, engine, publicKeyPath) {
   const mysql = engine === 'mysql';
   const name = mysql ? 'MySQL' : 'PostgreSQL';
@@ -212,6 +290,9 @@ function session(endpoint, engine, publicKeyPath) {
       : (await db.query({ text: sql, rowMode: 'array' })).rows;
     if (db !== client) throw Error();
     const view = { editable: writable && (!mysql || (fields[0].engine === 'InnoDB' && keys.length > 0)), columns, rows: rows.slice(0, 25), offset, more: rows.length > 25, preview: randomUUID() };
+    view.keys = keys.map(key => columns.indexOf(key));
+    view.twoWay = view.editable && !!keys.length && !fields.some(f => f.generationExpr || f.generated || f.identity === 'a');
+    view.source = table.schema + '.' + table.name;
     const versions = view.rows.map(row => row.splice(columns.length));
     if (view.rows.some(row => row.some(v => v !== null && (!validString(v) || v.length > 2048))) ||
         Buffer.byteLength(JSON.stringify(view)) > 64000) return { error: 'This page is too large. Choose a smaller table.' };
@@ -299,6 +380,15 @@ function session(endpoint, engine, publicKeyPath) {
       renew();
     }
   }
-  return { endpoint, request, close, page, exportTable, get busy() { return busy; } };
+  async function apply(key, plan, resolution, signal) {
+    if (!client || busy || !writable || !page(key)?.twoWay)
+      throw new (require('./sync-merge').SyncError)('Writable preview expired. Reconnect before syncing.');
+    busy = true;
+    clearTimeout(timer);
+    const deadline = setTimeout(close, 30000).unref();
+    try { await commitBatch(client, mysql, cached, plan, resolution, signal); }
+    finally { clearTimeout(deadline); busy = false; renew(); }
+  }
+  return { endpoint, request, close, page, exportTable, apply, get busy() { return busy; } };
 }
 module.exports = { session };
