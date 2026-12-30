@@ -83,7 +83,10 @@ function run(dir, args, { input, authenticated, network, allow = [0], extra, lim
 async function repository(dir, task) {
   check(!active.has(dir), 'Another Git operation is in progress. Refresh when it finishes.');
   active.add(dir);
-  const git = async (args, options) => (await run(dir,args,options)).data.toString('utf8').trimEnd();
+  const git = async (args, options) => {
+    const { data } = await run(dir,args,options);
+    return options?.raw ? data : data.toString('utf8').trimEnd();
+  };
   try { return await task(git); }
   finally { active.delete(dir); }
 }
@@ -104,9 +107,10 @@ async function heads(git) {
   return { branch, head:refs.get(localRef(branch)) || '', branches:names('refs/heads/'),
     remoteBranches:names('refs/remotes/origin/'), refs };
 }
-async function tree(dir, git, head) {
+async function tree(dir, git, head, omit = new Set()) {
   const files = new Map(), hidden = new Set();
-  if (!head) return { files, hidden };
+  const tracked = new Map();
+  if (!head) return { files, hidden, tracked };
   const listing = await git(['ls-tree','-rlz',head]);
   const items = listing.split('\0').filter(Boolean);
   check(items.length <= 5000, 'Choose a repository with at most 5,000 tracked entries.');
@@ -114,6 +118,8 @@ async function tree(dir, git, head) {
   for (const row of items) {
     const [, mode, hash, size, name] = row.match(/^(\d+) \w+ ([0-9a-f]+) +([\d-]+)\t([\s\S]+)$/) || [];
     check(name, 'Unsupported Git tree.');
+    tracked.set(name,{ mode,hash,size:Number(size) });
+    if (omit.has(name)) continue;
     try {
       checkPath(name, false);
       if (!['100644','100755'].includes(mode) || Number(size) > 256000) throw new ProjectError();
@@ -138,9 +144,20 @@ async function tree(dir, git, head) {
       }
     }
   }
-  return { files, hidden };
+  return { files, hidden, tracked };
 }
-function toProject({ files }, current) {
+function toProject({ files, tracked }, current, ignored = []) {
+  if (ignored.length) {
+    files = new Map(files);
+    for (const name of ignored) {
+      const lower = name.toLowerCase();
+      check(![...tracked.keys()].some(key => {
+        const other = key.toLowerCase();
+        return other === lower || lower.startsWith(other + '/') || other.startsWith(lower + '/');
+      }), 'An ignored file overlaps the destination. Rename it before continuing.');
+      files.set(name,current.entries.find(e => !e.archive && e.path === name));
+    }
+  }
   check(files.size, 'This branch has no supported UTF-8 project files.');
   const folders = new Set(), entries = [];
   for (const [name, file] of files) {
@@ -180,6 +197,9 @@ async function preview(dir, row, base, project) {
   check(row, 'Choose a changed file.');
   const old = base.files.get(row.path)?.code || '';
   const next = project.entries.find(f => !f.archive && !f.folder && f.path === row.path)?.code || '';
+  return patch(dir,old,next);
+}
+async function patch(dir,old,next) {
   return scratch(dir, async folder => {
     const left = path.join(folder,'before'), right = path.join(folder,'after');
     await Promise.all([fs.writeFile(left,old),fs.writeFile(right,next)]);
@@ -189,11 +209,7 @@ async function preview(dir, row, base, project) {
   });
 }
 async function commit(dir, git, state, base, project, rows, body, live) {
-  const { message, paths, author, email } = body;
-  check(typeof message === 'string' && message.trim() && message.length <= 240 && !/[\x00-\x1f]/.test(message), 'Enter a short commit message.');
-  check(typeof author === 'string' && /^[^<>\x00-\x1f]{1,80}$/.test(author) && author.trim() &&
-    typeof email === 'string' && /^[^\s<>@\x00-\x1f]+@[^\s<>@\x00-\x1f]+$/.test(email) && email.length <= 254,
-  'Enter a valid Git author name and email.');
+  const { paths } = body;
   check(Array.isArray(paths) && paths.length && paths.length <= 100 && new Set(paths).size === paths.length &&
     paths.every(p => rows.some(r => r.path === p && !r.conflict)), 'Select changed files that do not overlap unsupported paths.');
   const updates = paths.map(name => {
@@ -210,10 +226,21 @@ async function commit(dir, git, state, base, project, rows, body, live) {
   }
   check(proposed.size, 'Keep at least one source file in the commit.');
   toProject({files:proposed});
+  const hash = await writeCommit(dir,git,state.head,updates,state.head ? [state.head] : [],body);
+  check(live(), 'Session ended before the commit.');
+  await git(['update-ref',localRef(state.branch),hash,state.head || '0'.repeat(40)]);
+  return { notice:'Committed ' + hash.slice(0,8) + ' on ' + state.branch + '.' };
+}
+
+async function writeCommit(dir,git,from,updates,parents,{message,author,email}) {
+  check(typeof message === 'string' && message.trim() && message.length <= 240 && !/[\x00-\x1f]/.test(message), 'Enter a short commit message.');
+  check(typeof author === 'string' && /^[^<>\x00-\x1f]{1,80}$/.test(author) && author.trim() &&
+    typeof email === 'string' && /^[^\s<>@\x00-\x1f]+@[^\s<>@\x00-\x1f]+$/.test(email) && email.length <= 254,
+  'Enter a valid Git author name and email.');
   return scratch(dir, async folder => {
     const extra = { GIT_INDEX_FILE:path.join(folder,'index'), GIT_AUTHOR_NAME:author.trim(), GIT_AUTHOR_EMAIL:email,
       GIT_COMMITTER_NAME:author.trim(), GIT_COMMITTER_EMAIL:email };
-    await git(['read-tree',state.head || '--empty'],{ extra });
+    await git(['read-tree',from || '--empty'],{ extra });
     const written = updates.filter(r => r.code !== undefined);
     if (written.length) {
       const names = await Promise.all(written.map(async (item,i) => {
@@ -228,10 +255,7 @@ async function commit(dir, git, state, base, project, rows, body, live) {
     const add = written.map(r => r.mode + ' ' + blobId(r.code) + '\t' + r.name + '\0');
     await git(['update-index','-z','--index-info'],{ input:remove.concat(add).join(''),extra });
     const tree = await git(['write-tree'],{ extra });
-    const hash = await git(['commit-tree',tree,...(state.head ? ['-p',state.head] : [])],{ extra,input:message.trim() + '\n' });
-    check(live(), 'Session ended before the commit.');
-    await git(['update-ref',localRef(state.branch),hash,state.head || '0'.repeat(40)]);
-    return { notice:'Committed ' + hash.slice(0,8) + ' on ' + state.branch + '.' };
+    return git(['commit-tree',tree,...parents.flatMap(sha => ['-p',sha])],{ extra,input:message.trim() + '\n' });
   });
 }
 
@@ -286,7 +310,9 @@ async function execute({ db, id, body, desktop, user, live, load, replace }) {
     const repo = await exists(address) ? github(await fs.readFile(address,'utf8')) : '';
     const project = await load();
     const base = await tree(dir,git,head);
-    const rows = changes(base,project);
+    const { rules, ignored, rows, save } = await require('./git-ignore').exclusions({
+      dir,base,changes:changes(base,project),git,scratch,check,
+    });
     if (action === 'status') {
       const log = head ? await git(['log', '-15','--format=%H%x00%an%x00%at%x00%s',head]) : '';
       const history = log ? log.split('\n').map(line => {
@@ -297,10 +323,11 @@ async function execute({ db, id, body, desktop, user, live, load, replace }) {
       let ahead = 0, behind = 0;
       if (head && remote) [ahead,behind] = (await git(['rev-list','--left-right','--count',head + '...' + remote])).split(/\s+/).map(Number);
       return { initialized:true, branch, head, seq:project.seq, branches, remoteBranches, remote, repo, ahead, behind,
-        rows, hidden:base.hidden.size, history, personal };
+        rows, rules, ignored, hidden:base.hidden.size, history, personal };
     }
     check(live() && body.head === head && body.branch === branch && body.seq === project.seq && body.repo === repo,
       'Project or branch changed. Refresh Git and review again.');
+    if (action === 'ignore') return save(body);
     if (action === 'diff') return preview(dir,rows.find(row => row.path === body.path),base,project);
     if (action === 'commit') return commit(dir,git,state,base,project,rows,body,live);
     if (action === 'connect') {
@@ -329,6 +356,23 @@ async function execute({ db, id, body, desktop, user, live, load, replace }) {
       await git(['symbolic-ref','HEAD',localRef(target)]);
       return { notice:'Created ' + target + '. Your saved edits came with you.' };
     }
+    if (['compare','compareFile','integrate'].includes(action)) {
+      const fromRemote = body.source === 'remote';
+      const tip = refs.get(fromRemote ? remoteRef(target) : localRef(target));
+      check(tip && (fromRemote || target !== branch),'Refresh and select another branch.');
+      const applying = action === 'integrate';
+      if (applying) check(!rows.length,'Commit your changes before merging.');
+      const result = await require('./git-merge').review({
+        git,run,dir,check,tree,patch,writeCommit,head,tip,base,body,
+      });
+      if (!applying) return result;
+      const next = toProject(await tree(dir,git,result.hash),project,ignored);
+      check(live(),'Session ended. Refresh Git.');
+      const advance = (from,to) => git(['update-ref',localRef(branch),to,from]);
+      await replace(project.seq,next,() => advance(head,result.hash),() => advance(result.hash,head));
+      return { project:next, restored:true, notice:result.fast ? 'Fast-forwarded ' + branch + '.' :
+        'Merged ' + target + ' into ' + branch + ' · ' + result.hash.slice(0,8) };
+    }
     const pull = action === 'pull';
     const local = refs.get(localRef(target)), other = refs.get(remoteRef(target));
     const tip = pull ? other : local || other;
@@ -345,7 +389,7 @@ async function execute({ db, id, body, desktop, user, live, load, replace }) {
     if (!switching) {
       check(await ancestor(head,tip), 'Branches have diverged. Merge them on GitHub, then fetch again.');
     }
-    const next = toProject(await tree(dir,git,tip),project);
+    const next = toProject(await tree(dir,git,tip),project,ignored);
     const move = async () => {
       if (switching) {
         if (!local) await git(['update-ref',localRef(target),tip,'0'.repeat(40)]);

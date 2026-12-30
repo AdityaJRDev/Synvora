@@ -61,3 +61,39 @@
   .gitStack>.gitInline { flex-wrap:wrap }
   .gitBar h2 { font-size:17px }
 }
+
+.gitPanel textarea { width:100%; padding:12px; color:inherit; font:13px/1.65 var(--mono); border:1px solid #393c43; border-radius:9px; background:#101216; min-height:145px; resize:vertical; tab-size:2 }
+.gitPanel textarea:focus-visible { outline:2px solid var(--accent) }
+.gitRules h3,.gitRules p { margin:0 0 6px }
+.gitRules code { display:block; padding:6px; overflow-wrap:anywhere }
+.gitRules .gitInline,.gitCompareBar,.gitResolution .gitInline { flex-wrap:wrap }
+.gitCompareBar { padding:10px 20px; border-top:1px solid var(--border) }
+.gitCompareBar code { color:#bfc8ee; font:13px var(--mono) }
+.gitReview { border-bottom:1px solid var(--border) }
+.gitReview>.gitSplit { border-top:1px solid var(--border); min-height:325px }
+.gitReview>p { padding:8px 20px }
+.gitReview button[aria-pressed=true] { color:var(--accent); border-color:#729752; background:#24321e }
+.gitReview b,.gitReview .Conflict { color:#ffc98e }
+.gitReview .gitList button>svg:first-child { color:var(--accent); margin:0 }
+.gitReview .gitFiles .gitStack { gap:10px }
+.gitResolution { padding:14px; display:grid; grid-template-columns:minmax(0,1fr); gap:12px }
+.gitSides { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px }
+.gitSides>div { border-radius:9px; overflow:hidden; border:1px solid var(--border); background:#172132 }
+.gitSides>div+div { background:#18271f }
+.gitSides .gitInline { padding:8px; justify-content:space-between }
+.gitResolution pre { max-height:190px; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; font:13px/1.6 var(--mono); padding:12px; border-top:1px solid #ffffff14 }
+.gitResolution details pre { color:var(--muted) }
+.gitResolution .gitInline span { flex:1 1 155px }
+.gitResolution textarea { min-height:165px }
+@media(max-width:700px) {
+  .gitSides { grid-template-columns:minmax(0,1fr) }
+  .gitCompareBar { padding:10px }
+  .gitReview .gitFiles { display:contents }
+  .gitReview .gitFiles .gitStack { grid-row:3 }
+  .gitPanel .gitTabs { flex-wrap:wrap }
+}
+
+.gitReview .resolved { color:var(--accent) }
+.gitReview .gitFiles>.gitStack { margin-top:0 }
+.gitReview .gitList { min-height:90px }
+.gitReview .gitFiles { background:#191a1e }

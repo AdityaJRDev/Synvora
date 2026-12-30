@@ -45,10 +45,17 @@ async function run(binary) {
     await expect(button('Branches')).toBeEnabled({timeout:25000});
     await button('Branches').click();
     await expect(git).toContainText('Current');
-    await page.screenshot({path:path.join(__dirname,'../release/v116-github' + (binary ? '-desktop' : '') + '.png')});
+    await page.screenshot({path:path.join(__dirname,'../release/v117-github' + (binary ? '-desktop' : '') + '.png')});
+    const branch = git.locator('.gitBranch').filter({ hasText:'change-the-title' }).first();
+    await branch.getByRole('button',{name:'Compare'}).click();
+    await expect(git.getByText(/Branch differences ·/)).toBeVisible({timeout:20000});
+    await expect(git).toContainText('origin/change-the-title');
+    await expect(button('Back')).toBeEnabled({timeout:20000});
+    page.once('dialog',dialog=>dialog.accept());
+    await button('Back').click();
     await button('Close Git').click();
     await expect(page.getByLabel('Open index.html',{exact:true})).toBeVisible();
-    console.log('GitHub public clone, commit history, anonymous fetch, branch display and push restrictions passed.');
+    console.log('GitHub public clone, commit history, anonymous fetch, remote branch comparison and push restrictions passed.');
   } finally {
     await app?.close();
     await hub?.close();

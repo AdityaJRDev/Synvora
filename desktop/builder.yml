@@ -27,6 +27,8 @@ extraResources:
       - desktop/service.cjs
       - backend/server.js
       - backend/git.js
+      - backend/git-merge.js
+      - backend/git-ignore.js
       - backend/auth.js
       - backend/quickjs.js
       - backend/python.js

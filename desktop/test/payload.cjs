@@ -32,7 +32,7 @@ async function testPayload() {
       const paths = { '--upgrade': '0.9.0-beta.1', '--from-rc1': '1.0.0-rc.1', '--from-rc2': '1.0.0-rc.2',
         '--from-v11': '1.1.0-beta.1', '--from-v12': '1.2.0-beta.1', '--from-v13': '1.3.0-beta.1',
         '--from-v14': '1.4.0-beta.1', '--from-v15': '1.5.0-beta.2', '--from-v16': '1.6.0-beta.1',
-        '--from-v17': '1.7.0-beta.1', '--from-v18': '1.8.0-beta.1', '--from-v19': '1.9.0-beta.1', '--from-v110': '1.10.0-beta.1', '--from-v111': '1.11.0-beta.1', '--from-v112': '1.12.0-beta.1', '--from-v113': '1.13.0-beta.1', '--from-v114': '1.14.0-beta.1', '--from-v115': '1.15.0-beta.1' };
+        '--from-v17': '1.7.0-beta.1', '--from-v18': '1.8.0-beta.1', '--from-v19': '1.9.0-beta.1', '--from-v110': '1.10.0-beta.1', '--from-v111': '1.11.0-beta.1', '--from-v112': '1.12.0-beta.1', '--from-v113': '1.13.0-beta.1', '--from-v114': '1.14.0-beta.1', '--from-v115': '1.15.0-beta.1', '--from-v116': '1.16.0-beta.1' };
       assert.ok(flags.length === 1 && Object.hasOwn(paths, flags[0]),
         'Choose one upgrade path using ' + Object.keys(paths).join(', '));
       const from = paths[flags[0]];
@@ -41,6 +41,7 @@ async function testPayload() {
       assert.ok(previous, 'Missing ' + name);
       // Keep local installer checks separate from the published baselines used in CI.
       const local = {
+        '1.16.0-beta.1': 'e31ed669c773394d6e9d47755b369efb98b8427175f57a6a5c7aea65a4a99530',
         '1.15.0-beta.1': '94daa6d97e01e55f635681108b3e141643e4c1a8eb87100f6dd8ebc0924742a1',
         '1.14.0-beta.1': '215c2e946df6f379c186f152b02b0ca5402e94e271ea7ac388431695fab92aaf',
         '1.13.0-beta.1': '639411e4a07a6fdc01b87c8cf043481a4023e98515f8a430f76e892a6cfb81fb',

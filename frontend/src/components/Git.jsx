@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowDownToLine, ArrowUpFromLine, ChevronRight, CircleCheck, FileDiff, GitBranch, GitCommitHorizontal, GitMerge, History, Plus, RefreshCw, Trash2, X } from 'lucide-react'
+import { FileMinus, ArrowDownToLine, ArrowUpFromLine, ChevronRight, CircleCheck, FileDiff, GitBranch, GitCommitHorizontal, GitMerge, History, Plus, RefreshCw, Trash2, X } from 'lucide-react'
 import { api } from '../store/api'
 import './Git.css'
 
@@ -106,7 +106,7 @@ function Changes({ data, disabled, call, run }) {
         </button>
       </div>)}</div>
       <form onSubmit={commit} className="gitStack">
-        <p>Review selected files for secrets. Git ignore rules are not applied.</p>
+        <p>Review selected files for secrets. Ignore rules apply only to untracked files.</p>
         <label>Commit message<input value={message} maxLength={240} required placeholder="Describe the change" onChange={e => setMessage(e.target.value)}/></label>
         <details><summary>Commit as {author}</summary>
           <label>Author name<input value={author} onChange={e => setAuthor(e.target.value)} maxLength={80}/></label>
@@ -124,14 +124,144 @@ function Changes({ data, disabled, call, run }) {
   </div>
 }
 
-function Branches({ data, disabled, run, dirty }) {
+function IgnoreRules({ data, run, disabled }) {
+  const [rules, setRules] = useState(data.rules)
+  return <div className="gitStack gitRules">
+    <div><h3>Local ignore rules</h3>
+      <p>Hide new files from Git without removing them from the workspace. Tracked files stay tracked. Repository .gitignore rules take priority.</p>
+    </div>
+    <label>Patterns for this workspace
+      <textarea spellCheck={false} maxLength={8192} value={rules} disabled={disabled}
+        placeholder={'*.log\nreports/\n!example.txt'} onChange={e => setRules(e.target.value)}/>
+    </label>
+    <div className="gitInline">
+      <button className="primary" disabled={disabled || rules === data.rules}
+        onClick={() => run('ignore',{previous:data.rules,rules},'Saving…')}>Save ignore rules</button>
+      <span>Stored on this host. Ignored files are still visible to collaborators.</span>
+    </div>
+    <details open><summary>Ignored files · {data.ignored.length}</summary>
+      {data.ignored.length ? data.ignored.map(name => <code key={name}>{name}</code>) : <p>No untracked files match the current rules.</p>}
+    </details>
+  </div>
+}
+
+function Resolution({ info, value, choose, disabled }) {
+  const sides = [['current','Current',info.current],['incoming','Incoming',info.incoming]]
+  return <div className="gitResolution">
+    <div className="gitSides">
+      {sides.map(([key,label,code]) => <div key={key}>
+        <div className="gitInline"><strong>{label}</strong>
+          <button disabled={disabled} aria-pressed={value?.choice === key} onClick={() => choose({choice:key,text:value?.text})}>
+            {code === null ? 'Accept deletion' : 'Use ' + label.toLowerCase()}
+          </button>
+        </div>
+        <pre tabIndex={0}>{code === null ? 'File deleted' : code || 'Empty file'}</pre>
+      </div>)}
+    </div>
+    <details><summary>Common ancestor</summary><pre>{info.original ?? 'New on both branches'}</pre></details>
+    <div className="gitInline">
+      <button aria-pressed={value?.choice === 'edit'} disabled={disabled}
+        onClick={() => choose({ choice:'edit',text:value?.text ?? info.draft })}>Edit result</button>
+      <span>Choosing a side uses the entire file. Edit to combine both versions.</span>
+    </div>
+    {value?.choice === 'edit' && <label>Merged text
+      <textarea value={value.text} spellCheck={false} onChange={e => choose({choice:'edit',text:e.target.value})} disabled={disabled}/>
+      {!resolved(value) && <span role="alert">Remove conflict markers and keep the result within 64,000 characters.</span>}
+    </label>}
+  </div>
+}
+
+function resolved(value) {
+  return !!value && (value.choice !== 'edit' || (value.text.length <= 64000 && !/^(?:<{7,}|>{7,}|\|{7,}|={7,})(?:\s|$)/m.test(value.text)))
+}
+
+function MergeReview({ data, plan, back, finish, busy, dirty, disabled, call, run }) {
+  const { target, source, tip, kind, differences, result, ahead, behind, blocked } = plan
+  const label = (source === 'remote' ? 'origin/' : '') + target
+  const [direct, setDirect] = useState(kind === 'current' || !!blocked)
+  const [row, setRow] = useState(null)
+  const [info, setInfo] = useState(null)
+  const [choices, setChoices] = useState(new Map())
+  const [message, setMessage] = useState('Merge ' + label + ' into ' + data.branch)
+  const [author, setAuthor] = useState('Synvora user')
+  const [email, setEmail] = useState('author@synvora.invalid')
+  const files = direct ? differences : result
+  const conflicts = result.filter(file => file.kind === 'Conflict')
+  const left = conflicts.filter(file => !resolved(choices.get(file.path))).length
+  const decisions = [...choices].map(([path,item]) => ({ path,choice:item.choice,text:item.choice === 'edit' ? item.text : undefined }))
+  const tooLarge = new TextEncoder().encode(JSON.stringify(decisions)).length > 480000
+  const canApply = !direct && !dirty && !data.rows.length && !left && !tooLarge && message.trim() && !disabled
+  const params = {target,source,tip}
+  async function view(file, compare) {
+    setDirect(compare)
+    setRow(file)
+    setInfo(null)
+    if (file && !file.hidden) setInfo(await call('compareFile',{...params,path:file.path,direct:compare},'Comparing…'))
+  }
+  const first = useRef(() => view(files[0],direct))
+  useEffect(() => {
+    const timer = setTimeout(() => first.current(),0)
+    return () => clearTimeout(timer)
+  },[])
+  async function apply() {
+    if (!confirm('Merge ' + label + ' at ' + tip.slice(0,8) + ' into ' + data.branch + '? This updates workspace files and saves a safety copy.')) return
+    if (await run('integrate',{...params,choices:decisions,author,email,message,confirm:true},'Merging…')) finish()
+  }
+  return <div className="gitReview">
+    <div className="gitInline gitCompareBar">
+      <button disabled={busy} onClick={back}>Back</button>
+      <strong>{data.branch} ← {label}</strong><code>{tip.slice(0,8)}</code>
+      <div className="spacer"/><span>{ahead} local · {behind} incoming</span>
+    </div>
+    <div className="gitInline gitCompareBar">
+      <button aria-pressed={direct} disabled={disabled} onClick={() => view(differences[0],true)}>Branch differences · {differences.length}</button>
+      {!blocked && !!behind && <button aria-pressed={!direct} disabled={disabled} onClick={() => view(result[0],false)}>Merge preview · {result.length}</button>}
+      <div className="spacer"/>
+      {!!conflicts.length && <b className={left ? undefined : 'resolved'}>{left ? left + ' unresolved' : 'All conflicts resolved'}</b>}
+    </div>
+    {blocked && <p role="alert">{blocked}</p>}
+    {!behind && <p>This branch is already included in {data.branch}.</p>}
+    {!!behind && (dirty || !!data.rows.length) && <p role="alert">Commit your saved changes and clear drafts before applying a merge.</p>}
+    <div className="gitSplit">
+      <div className="gitFiles">
+        <div className="gitList">{files.map(file => <div key={file.path} className={row?.path === file.path ? 'current' : ''}>
+          <button disabled={disabled} onClick={() => view(file,direct)} title={file.path}>
+            {file.kind === 'Conflict' && resolved(choices.get(file.path)) ? <CircleCheck/> :
+              <b className={file.kind}>{file.kind === 'Conflict' ? '!' : file.kind[0]}</b>}
+            <span>{file.path}</span><ChevronRight/>
+          </button>
+        </div>)}</div>
+        {!direct && !blocked && !!behind && <div className="gitStack">
+          {kind === 'merge' ? <>
+            <label>Merge message<input value={message} maxLength={240} onChange={e => setMessage(e.target.value)}/></label>
+            <details><summary>Commit as {author}</summary>
+              <label>Author name<input value={author} onChange={e => setAuthor(e.target.value)} maxLength={80}/></label>
+              <label>Author email<input type="email" value={email} onChange={e => setEmail(e.target.value)}/></label>
+            </details>
+          </> : <p>Fast-forward to the incoming commit. No extra commit is needed.</p>}
+          {tooLarge && <p role="alert">Custom text exceeds the 480 KB review limit. Choose a side for larger files.</p>}
+          <button className="primary" disabled={!canApply} onClick={apply}><GitMerge/>{kind === 'merge' ? 'Create merge commit' : 'Fast-forward'}</button>
+          <p>Updates this workspace locally. Nothing is pushed to GitHub.</p>
+        </div>}
+      </div>
+      <div className="gitViewer">
+        {row && <div className="gitInline"><strong>{row.path}</strong><span>{resolved(choices.get(row.path)) ? 'Resolved' : row.kind}{row.modeChanged ? ' · mode changed' : ''}</span></div>}
+        {!row ? <p className="gitBlank">No file changes in this comparison.</p> :
+          row.hidden ? <p className="gitBlank">This path stays in Git outside the editor. Review unsupported files in Git before merging.</p> :
+            info?.conflict ? <Resolution info={info} disabled={disabled} value={choices.get(row.path)}
+              choose={choice => setChoices(new Map(choices).set(row.path,choice))}/> :
+              info ? <Patch diff={info}/> : <p className="gitBlank">Loading differences…</p>}
+      </div>
+    </div>
+  </div>
+}
+
+function Branches({ data, disabled, run, dirty, compare }) {
   const [name, setName] = useState('')
-  const branches = [...new Set([...data.branches,...data.remoteBranches])]
   const blocked = disabled || !!data.rows.length || dirty
-  const change = (action,target) => {
-    const label = action === 'switch' ? 'Switch to ' + target : 'Fast-forward ' + data.branch + ' to ' + target
-    if (confirm(label + '? This updates the shared workspace files and saves a safety copy in History.'))
-      run(action,{ target, confirm:true },'Updating…')
+  const change = target => {
+    if (confirm('Switch to ' + target + '? This updates shared files and saves a safety copy in History.'))
+      run('switch',{ target, confirm:true },'Updating…')
   }
   return <div className="gitStack">
     <form className="gitInline" onSubmit={async e => {
@@ -141,21 +271,24 @@ function Branches({ data, disabled, run, dirty }) {
       <input aria-label="New branch name" placeholder="feature/new-page" maxLength={100} value={name} onChange={e => setName(e.target.value)}/>
       <button className="primary" disabled={disabled || !data.head || !name.trim()}><Plus/>Create and switch</button>
     </form>
-    <p>{!data.head ? 'Make your first commit to create a branch.' : 'A new branch keeps current edits. Before switching or merging, save and commit changes, leave Co-edit and close other workspace sessions. Merges are fast-forward only.'}</p>
-    {branches.map(target => <div key={target} className="gitBranch">
-      <GitBranch/><strong>{target}</strong><span>{data.branches.includes(target) ? 'Local' : 'GitHub'}</span><div className="spacer"/>
-      {target === data.branch ? <b>Current</b> : <>
-        <button disabled={blocked} onClick={() => change('switch',target)}>Switch</button>
-        <button disabled={blocked} onClick={() => change('merge',target)}><GitMerge/>Merge</button>
-        {data.branches.includes(target) && <button aria-label={'Delete ' + target} disabled={disabled}
-          onClick={() => confirm('Delete merged local branch ' + target + '? The GitHub branch stays intact.') &&
-            run('delete',{target,confirm:true},'Deleting…')}><Trash2/></button>}
-      </>}
-    </div>)}
+    <p>{!data.head ? 'Make your first commit to create a branch.' : 'Compare saved commits before merging. To switch or merge, commit your changes, leave Co-edit and close other workspace sessions.'}</p>
+    {['local','remote'].map(source => (source === 'local' ? data.branches : data.remoteBranches).map(target => {
+      const remote = source === 'remote'
+      return <div key={source + target} className="gitBranch">
+        <GitBranch/><strong>{target}</strong><span>{remote ? 'GitHub' : 'Local'}</span><div className="spacer"/>
+        {!remote && target === data.branch ? <b>Current</b> : <>
+          {(!remote || !data.branches.includes(target)) && <button disabled={blocked} onClick={() => change(target)}>Switch</button>}
+          <button disabled={disabled || !data.head} onClick={() => compare(target,source)}><GitMerge/>Compare</button>
+          {!remote && <button aria-label={'Delete ' + target} disabled={disabled}
+            onClick={() => confirm('Delete merged local branch ' + target + '? The GitHub branch stays intact.') &&
+              run('delete',{target,confirm:true},'Deleting…')}><Trash2/></button>}
+        </>}
+      </div>
+    }))}
   </div>
 }
 
-function Remote({ data, disabled, run, dirty }) {
+function Remote({ data, disabled, run, dirty, compare }) {
   const [destination, setDestination] = useState('')
   const [authenticated, setAuth] = useState(false)
   if (!data.repo) return <form className="gitStack" onSubmit={e => {
@@ -182,13 +315,14 @@ function Remote({ data, disabled, run, dirty }) {
         onClick={() => confirm('Share all committed history through ' + data.head.slice(0,8) + ' with github.com/' + data.repo + ' on ' + data.branch + '? Check for secrets first.') &&
           run('push',{ authenticated,confirm:true },'Pushing…')}><ArrowUpFromLine/>Push branch</button>}
     </div>
-    {!!data.ahead && !!data.behind && <p>Branches diverged. Resolve on GitHub or push your work on a new branch.</p>}
+    {!!data.ahead && !!data.behind && <button disabled={disabled} onClick={() => compare(data.branch,'remote')}>Compare and merge fetched branch</button>}
   </div>
 }
 
-const tabs = [['Changes',FileDiff],['Branches',GitBranch],['Commits',History],['GitHub',ArrowUpFromLine]]
+const tabs = [['Changes',FileDiff],['Branches',GitBranch],['Commits',History],['GitHub',ArrowUpFromLine],['Ignore',FileMinus]]
 
 export default function SourceControl({ state, model, close }) {
+  const [plan, setPlan] = useState(null)
   const [tab, setTab] = useState('Changes')
   const [busy, setBusy] = useState('Reading…')
   const [error, setError] = useState('')
@@ -213,7 +347,7 @@ export default function SourceControl({ state, model, close }) {
     setNotice('')
     setError('')
     const result = await state.send('git',{ action, branch:data.branch, head:data.head, repo:data.repo, seq:data.seq, ...params },setError)
-    if (!result || action === 'diff') setBusy('')
+    if (!result || ['diff','compare','compareFile'].includes(action)) setBusy('')
     return result
   }
   async function run(action, params, label) {
@@ -226,11 +360,23 @@ export default function SourceControl({ state, model, close }) {
   }
   const stale = data?.initialized && data.seq !== state.project?.seq
   const disabled = !!busy || stale || state.status !== 'Live'
-  const props = { data, run, call, disabled, dirty:model.dirty }
-  return <Panel title="Source control" busy={busy} close={close}>
+  async function compare(target, source) {
+    const review = await call('compare',{target,source},'Comparing…')
+    if (review) setPlan(review)
+  }
+  function leaveReview() {
+    if (!plan || !plan.result.some(r => r.kind === 'Conflict') || confirm('Leave review? Unmerged choices will be discarded.')) {
+      setPlan(null)
+      setError('')
+      return true
+    }
+    return false
+  }
+  const props = { data, run, call, disabled, dirty:model.dirty, compare }
+  return <Panel title="Source control" busy={busy} close={() => { if (leaveReview()) close() }}>
     <div className="gitInline gitMeta">
       <strong>{data?.branch || 'Local Git'}</strong><span>{data?.head ? data.head.slice(0,8) : data?.initialized ? 'No commits' : 'Workspace files'}</span>
-      <div className="spacer"/><button disabled={!!busy} onClick={refresh}><RefreshCw/>Refresh Git</button>
+      <div className="spacer"/><button disabled={!!busy} onClick={() => { if (leaveReview()) refresh() }}><RefreshCw/>Refresh Git</button>
     </div>
     {error && <p role="alert">{error}</p>}
     {notice && !error && <p className="gitNotice" role="status">{notice}</p>}
@@ -241,11 +387,13 @@ export default function SourceControl({ state, model, close }) {
       <p>Start a local repository for your saved source files. Database contents, drafts and archived files stay out. Install Git on the host first. Git history stays on this device outside library backups.</p>
       <button disabled={disabled} className="primary" onClick={() => run('init',{},'Initializing…')}>Initialize Git</button>
     </div>}
-    {data?.initialized && <>
+    {data?.initialized && plan && <MergeReview {...props} busy={!!busy} plan={plan} back={leaveReview} finish={() => setPlan(null)}/>}
+    {data?.initialized && !plan && <>
       <div className="gitTabs">{tabs.map(([label,Icon]) => <button key={label} aria-pressed={tab === label}
         disabled={!!busy} onClick={() => setTab(label)}><Icon/>{label}{label === 'Changes' ? ' · ' + data.rows.length : ''}</button>)}</div>
       {!!data.hidden && <p>{data.hidden} unsupported or hidden entries stay in Git outside the editor.</p>}
       {tab === 'Changes' && <Changes key={generation} {...props} disabled={disabled || model.dirty}/>}
+      {tab === 'Ignore' && <IgnoreRules key={generation} {...props}/>}
       {tab === 'Branches' && <Branches {...props}/>}
       {tab === 'GitHub' && <Remote {...props}/>}
       {tab === 'Commits' && <div className="gitStack">
