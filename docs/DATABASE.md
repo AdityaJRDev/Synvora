@@ -1,6 +1,6 @@
 # Database Engine 2.0
 
-Synvora 1.15.0 Beta 1 runs SQLite on the host computer. The Windows package includes the engine. The browser edition uses the same backend. No hosted database, subscription, API key or new paid service is required.
+Synvora 1.16.0 Beta 1 runs SQLite on the host computer. The Windows package includes the engine. The browser edition uses the same backend. No hosted database, subscription, API key or new paid service is required.
 
 ## Control database access
 

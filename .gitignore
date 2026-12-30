@@ -25,6 +25,7 @@ frontend/test-results/
 *.db
 *.db-journal
 *.synvora-links*
+*.synvora-git/
 connections.key
 *.db-shm
 *.db-wal

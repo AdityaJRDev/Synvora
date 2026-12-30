@@ -150,6 +150,26 @@ function createHub({ db, port = 5000, origin, useDocker = false, model, desktopK
     const list = await db.list(req.user.id);
     res.json(list.map(w => ({ ...w, syncStatus:syncCenter.backgroundStatus(w._id, req.user.id) })));
   });
+  const cloning = new Set();
+  app.post('/api/git/clone', async (req, res) => {
+    const git = require('./git');
+    const personal = !!desktopKey && req.user.email === 'This device';
+    const authenticated = req.body?.authenticated === true;
+    if (authenticated && !personal) return res.status(403).json({ error:'Use the personal desktop session for GitHub sign-in.' });
+    if (cloning.size >= 2 || cloning.has(req.user.id)) return res.status(409).json({ error:'A clone is already in progress. Try again shortly.' });
+    cloning.add(req.user.id);
+    try {
+      const repo = git.github(req.body?.repo);
+      const name = (req.body?.name || repo.split('/')[1]).trim();
+      if (!name || name.length > 60) return res.status(400).json({ error:'Choose a workspace name up to 60 characters.' });
+      const workspace = { _id:newId(), name, tenantId:req.user.id };
+      const hidden = await git.clone({ db, id:workspace._id, repo, authenticated,
+        live:() => !req.session.revoked && !res.destroyed,
+        create:project => db.createWorkspace({ ...workspace, code:'', project }) });
+      res.status(201).json({ ...workspace, hidden });
+    } catch (err) { res.status(400).json(git.failure(err)); }
+    finally { cloning.delete(req.user.id); }
+  });
   app.post('/api/workspaces', async (req, res) => {
     const name = typeof req.body?.name === 'string' && req.body.name.trim();
     if (!name || name.length > 60) return res.status(400).json({ error: 'Choose a name up to 60 characters.' });

@@ -158,7 +158,7 @@ export function useWorkspace(workspace) {
   async function send(event, body, report = setError) {
     try {
       if (status !== 'Live' || !connection?.connected) throw new Error('No connection. Reconnect before continuing.')
-      const response = await connection.timeout(event === 'database' && body.action === 'copy-table' ? 445000 : event === 'database' && body.action === 'import' ? 325000 : 70000).emitWithAck(event, body)
+      const response = await connection.timeout(event === 'git' ? 150000 : event === 'database' && body.action === 'copy-table' ? 445000 : event === 'database' && body.action === 'import' ? 325000 : 70000).emitWithAck(event, body)
       if (response.error) throw new Error(response.error)
       if (response.project) updateProject(response, !response.conflict && !response.restored)
       return response

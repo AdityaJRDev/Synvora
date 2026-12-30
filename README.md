@@ -4,7 +4,9 @@
 
 A workspace for students and small teams. Co-edit code across computers, preview websites and run Python projects, SQL queries and standalone JavaScript and TypeScript files.
 
-**1.15.0-beta.1 · Windows and browser · ISC**
+**1.16.0-beta.1 · Windows and browser · ISC**
+
+**[Git and GitHub](docs/GIT.md)** are available from the dashboard and workspace. Clone a small GitHub repository, compare lines, commit selected files and manage branches. Local work uses Git installed on the host. Private access and push use the personal Windows desktop session with Git Credential Manager.
 
 **[Sync Center](docs/DATABASE.md#sync-center)** lets workspace owners manage saved PostgreSQL and MySQL tables from one dashboard. Set a check interval for each table, choose which links start at sign-in and see which edits need review. Owners approve writes to the source in the workspace. Local operation costs ₹0.
 

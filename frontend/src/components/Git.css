@@ -1,0 +1,63 @@
+.gitPanel { width:min(980px,95vw); max-height:92dvh; padding:0; background:#16171b; color:#f1f2f6; box-shadow:0 30px 80px #0008; overflow:auto; font-size:14px; line-height:1.5 }
+.gitPanel.gitCompact { width:min(510px,95vw) }
+.gitPanel :is(button,input) { font-size:13px; padding:9px 12px; border-radius:8px }
+.gitPanel :is(button,svg) { flex-shrink:0 }
+.gitPanel svg { width:17px; height:17px }
+.gitPanel p,.gitPanel span,.gitPanel summary { color:var(--muted); font-size:13px }
+.gitPanel>p { padding:10px 22px }
+.gitPanel [role=alert] { color:#ffd0a8; background:#382822; overflow-wrap:anywhere }
+.gitPanel .gitNotice,.gitPanel .gitProgress,.gitBranch b,.gitBranch code,.gitBar>svg { color:var(--accent) }
+.gitPanel strong,.gitPanel span,.gitPanel summary { overflow-wrap:anywhere; min-width:0 }
+.gitPanel details label { margin:12px 0 8px }
+.gitPanel summary { cursor:pointer }
+.gitInline,.gitBar,.gitTabs,.gitActions,.gitBranch,.gitList>div { display:flex; align-items:center; gap:10px }
+.gitBar { padding:16px 20px; background:#1c1e22; border-bottom:1px solid var(--border) }
+.gitBar h2 { font-size:20px }
+.gitBar>svg { width:22px; height:22px }
+.gitMeta { padding:12px 20px; flex-wrap:wrap }
+.gitMeta strong,.gitViewer strong,.gitList button span { font:13px var(--mono); color:#eee }
+.gitTabs { padding:0 16px; border-bottom:1px solid var(--border); gap:4px; flex-wrap:wrap }
+.gitPanel .gitTabs button { background:transparent; color:var(--muted); padding:12px; border:0; border-bottom:2px solid transparent; border-radius:0 }
+.gitTabs button[aria-pressed=true] { border-bottom-color:var(--accent); color:var(--accent) }
+.gitTabs button:hover { background:#26282e }
+.gitBlank { display:grid; justify-items:center; align-content:center; min-height:270px; padding:36px 18px; gap:16px; text-align:center }
+.gitBlank p { max-width:48ch }
+.gitBlank>svg { width:36px; height:36px; color:var(--accent) }
+.gitStack { display:grid; gap:16px; padding:22px; min-width:0; grid-template-columns:minmax(0,1fr) }
+.gitBranch { flex-wrap:wrap; padding:14px; background:#1e2025; border:1px solid var(--border); border-radius:10px }
+.gitActions { flex-wrap:wrap }
+.gitBranch strong { margin-right:auto }
+.gitSplit { display:grid; grid-template-columns:minmax(245px,31%) minmax(0,1fr); min-height:390px }
+.gitFiles { border-right:1px solid var(--border); display:flex; flex-direction:column; min-width:0 }
+.gitFiles .gitStack { border-top:1px solid var(--border); padding:16px; margin-top:auto }
+.gitList { max-height:275px; overflow:auto; padding:6px }
+.gitList>div { padding-left:10px; border-radius:6px; gap:6px }
+.gitPanel .gitList button { min-width:0; flex:1; background:none; border:0; justify-content:flex-start; padding:8px 5px }
+.gitList button svg { margin-left:auto }
+.gitList>div:is(.current,:hover) { background:#292d34 }
+.gitList b { font:13px var(--mono); color:#9ec5ff }
+.gitList .Added { color:var(--accent) }
+.gitList .Deleted { color:#ffa2a2 }
+.gitCheck { display:flex; align-items:center; gap:8px; font-size:13px }
+.gitPanel input[type=checkbox] { width:15px; height:15px; margin:0; flex:none; accent-color:var(--accent) }
+.gitViewer { background:#101216; min-width:0 }
+.gitFiles>.gitInline,.gitViewer>.gitInline { padding:12px 16px; border-bottom:1px solid var(--border); justify-content:space-between; flex-wrap:wrap }
+.gitPatch { overflow:auto; max-height:49dvh; font:13px/1.8 var(--mono) }
+.gitPatch>div { width:max-content; min-width:100% }
+.gitPatch>div>div { display:flex; padding-right:18px }
+.gitPatch span { color:#818794; text-align:right; width:5em; padding:0 8px; border-right:1px solid #ffffff0c; user-select:none }
+.gitPatch code { font:inherit; white-space:pre; tab-size:2; padding-left:12px }
+.gitPatch .plus { background:#193023; color:#b4efba }
+.gitPatch .minus { background:#381f29; color:#ffb8c3 }
+.gitPatch .hunk { background:#212837; color:#a5c7f7 }
+@media(max-width:700px) {
+  .gitSplit { grid-template-columns:minmax(0,1fr) }
+  .gitPanel .gitTabs button { padding:10px 6px; font-size:12px }
+  .gitTabs button svg { display:none }
+  .gitTabs { padding:0 6px }
+  .gitStack,.gitBar,.gitMeta { padding:14px }
+  .gitList { max-height:158px }
+  .gitBlank { min-height:160px }
+  .gitStack>.gitInline { flex-wrap:wrap }
+  .gitBar h2 { font-size:17px }
+}

@@ -64,8 +64,8 @@ function versionHistory(db, id, onCommit = () => {}) {
       } else {
         const label = { 'co-edit': 'Before co-editing', save: 'Before file save', move: 'Before rename or move',
           create: 'Before creation', archive: 'Before archive', restore: 'Before unarchive',
-          permissions: 'Before database access change', database: 'Before database change', rollback: 'Before version restore' }[action];
-        history = append(list, snapshot(current, socket.data.user.email, label, action === 'rollback' ? 'safety' : 'auto'));
+          permissions: 'Before database access change', database: 'Before database change', git: 'Before Git branch update', rollback: 'Before version restore' }[action];
+        history = append(list, snapshot(current, socket.data.user.email, label, ['git','rollback'].includes(action) ? 'safety' : 'auto'));
       }
     }
     if (!socket.connected || !await db.saveProject(id, workspace.project, project, history)) return false;

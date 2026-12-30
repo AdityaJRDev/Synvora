@@ -274,6 +274,35 @@ function registerWorkspace({ io, auth, db, newId, useDocker, model, issuePreview
       return { project };
     }));
     on('present', payload => write(async () => shared.demo.change(socket, payload, readProject(await db.workspace(id)))));
+    on('git', async body => {
+      if (role || !socket.data.owner) return { error:'Only the workspace owner can use Git.' };
+      const git = require('./git');
+      const live = () => socket.connected;
+      try {
+        return await git.execute({
+          db, id, user, desktop, body, live,
+          load:async () => readProject(await db.workspace(id)),
+          replace:async (seq, project, move, undo) => {
+            const result = await write(async () => {
+              const workspace = await db.workspace(id);
+              const current = readProject(workspace);
+              if (current.seq !== seq) throw new ProjectError('Project changed. Refresh Git and try again.');
+              if (clients.size > 1 || socket.data.editing)
+                throw new ProjectError('Close other workspace sessions and leave Co-edit before changing branches.');
+              await move();
+              try {
+                if (!await shared.history.commit(socket,workspace,project,'git'))
+                  throw new ProjectError('Project changed. Refresh Git and try again.');
+              } catch (err) { await undo(); throw err; }
+              for (const file of current.entries) editing.forget(file.id);
+              room.emit('saved',{ project, restored:true },socket);
+              return true;
+            });
+            if (result !== true) throw new ProjectError('Session ended. Check the active branch.');
+          },
+        });
+      } catch (err) { return git.failure(err); }
+    });
     on('co-edit', payload => write(() => editing.sync(socket, payload)));
     on('history', payload => write(async () => {
       const result = await shared.history.manage(socket, payload, clients, editing);

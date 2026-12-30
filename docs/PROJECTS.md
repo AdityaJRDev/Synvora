@@ -118,7 +118,7 @@ Open **Program input** below the console. Enter `Mira` on the first line and `41
 - Program input is kept in memory for this file in this window. Leaving the workspace or reloading clears it. Each run sends up to 4,000 characters to the host. Output and tracebacks are shared, so keep secrets out of code and input.
 - The person who started a run can press **Stop** in the console. A run also stops if that connection closes. Other editors can run the next script after this one finishes. Viewers can read shared output.
 - The runtime supports project imports, offline packages and bundled modules such as `statistics`, `math`, `json`, `random` and `datetime`. Python cannot access your computer's files or open network connections.
-- A fresh CPython 3.14.11 interpreter runs on the host in WebAssembly, even in Docker mode. Choose **5 s · 64 MiB** or **10 s · 128 MiB** below the console. The memory limit covers WebAssembly linear memory. Console output stops at 16,000 bytes. The temporary filesystem caps cumulative writes and growth at 1,024,000 bytes. Symbolic links and renames are unsupported. Keep all devices on the same v1.15 build.
+- A fresh CPython 3.14.11 interpreter runs on the host in WebAssembly, even in Docker mode. Choose **5 s · 64 MiB** or **10 s · 128 MiB** below the console. The memory limit covers WebAssembly linear memory. Console output stops at 16,000 bytes. The temporary filesystem caps cumulative writes and growth at 1,024,000 bytes. Symbolic links and renames are unsupported. Keep all devices on the same v1.16 build.
 
 ## Python packages
 

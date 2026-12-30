@@ -26,6 +26,7 @@ extraResources:
     filter:
       - desktop/service.cjs
       - backend/server.js
+      - backend/git.js
       - backend/auth.js
       - backend/quickjs.js
       - backend/python.js

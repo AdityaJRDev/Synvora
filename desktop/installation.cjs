@@ -27,7 +27,7 @@ const required = [
   'backend/node_modules/@bjorn3/browser_wasi_shim/package.json',
   ...['index', 'wasi', 'wasi_defs', 'fd', 'debug', 'fs_mem', 'fs_opfs', 'strace']
     .map(name => 'backend/node_modules/@bjorn3/browser_wasi_shim/dist/' + name + '.js'),
-  'backend/presentation.js', 'backend/project.js', 'backend/languages.json', 'backend/team.js', 'backend/relay.js', 'frontend/dist/index.html',
+  'backend/git.js', 'backend/presentation.js', 'backend/project.js', 'backend/languages.json', 'backend/team.js', 'backend/relay.js', 'frontend/dist/index.html',
 ];
 
 async function digest(root, file) {

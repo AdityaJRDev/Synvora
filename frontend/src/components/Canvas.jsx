@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { ArrowLeft, CodeXml, GripHorizontal, Maximize, MessageSquare, Minus, Plus, RotateCcw, Terminal, UserPlus, X } from 'lucide-react'
 import { languageName } from '../languages'
 import { api } from '../store/api'
@@ -18,7 +18,7 @@ import History from './History'
 import DatabaseExplorer from './DatabaseExplorer'
 import { WorkspaceDrafts } from './Drafts'
 import { useRecovery } from '../store/recovery'
-import { History as HistoryIcon } from 'lucide-react'
+import { GitBranch, History as HistoryIcon } from 'lucide-react'
 
 const defaults = {
   editor: { x: 0, y: 0, width: 713, height: 382, title: 'Editor', icon: <CodeXml/> },
@@ -63,6 +63,8 @@ function Invite({ id, close }) {
   </dialog>
 }
 
+const SourceControl = lazy(() => import('./Git'))
+
 export default function Canvas({ room, user, leave, settings }) {
   const state = useWorkspace(room)
   const [share, setShare] = useState(false)
@@ -76,6 +78,7 @@ export default function Canvas({ room, user, leave, settings }) {
   const model = useProject(state, state.guest?.user.id || user.id)
   const recovery = useRecovery(user.id, room._id || state.settings.workspaceId, name, model)
   const [showDrafts, setShowDrafts] = useState(false)
+  const [git, setGit] = useState(!!room.openGit)
   const [history, setHistory] = useState(false)
   const owner = room.tenantId === user.id
   const { file, dirty, save } = model
@@ -223,6 +226,7 @@ export default function Canvas({ room, user, leave, settings }) {
       {file && state.settings.database && model.databaseAccess.mode !== 'none' && <DatabaseExplorer initialOpen={!!room.openDatabase} model={model} state={state} owner={owner}/>}
       {!!recovery.items.length && !model.viewer && file &&
         <button onClick={() => { closePreview(); setShowDrafts(true) }}>Recover · {recovery.items.length}</button>}
+      {owner && file && <button disabled={status !== 'Live'} onClick={() => { closePreview(); setGit(true) }} title="Source control"><GitBranch/>Git</button>}
       {file && !model.viewer && state.settings.history && <button disabled={status !== 'Live'} onClick={() => setHistory(true)}>
         <HistoryIcon/>{owner ? 'History' : 'Checkpoint'}</button>}
       {available && !demo && (available.mine ?
@@ -250,6 +254,7 @@ export default function Canvas({ room, user, leave, settings }) {
       edit={editTitle} preview={showSite} close={() => setGuided(false)} share={() => setShare(true)}/>}
     {recovery.problem && <p className="draftWarning" role="alert">Draft storage unavailable. Save or export before leaving.</p>}
     {showDrafts && <WorkspaceDrafts recovery={recovery} model={model} close={() => setShowDrafts(false)}/>}
+    {git && owner && file && status === 'Live' && <Suspense fallback={null}><SourceControl state={state} model={model} close={() => setGit(false)}/></Suspense>}
     {history && <History state={state} model={model} owner={owner} close={() => setHistory(false)}/>}
     {invite && <Invite id={room._id} close={() => setInvite(false)}/>}
     {offer && <DemoDialog offer={offer} state={state} owner={owner} close={() => setOffer(null)} open={openDemo}/>}

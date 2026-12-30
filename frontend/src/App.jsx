@@ -11,6 +11,7 @@ import { extensions, languageName, sourceProject } from './languages'
 import Help from './components/Help'
 import { GraduationCap } from 'lucide-react'
 
+const Clone = lazy(() => import('./components/Git').then(m => ({ default:m.Clone })))
 const SyncCenter = lazy(() => import('./components/SyncCenter'))
 
 const templates = [
@@ -121,6 +122,7 @@ function Auth({ onLogin }) {
 }
 
 function Dashboard({ user, onOpen, logout, settings, notice }) {
+  const [cloning, setCloning] = useState(false)
   const [syncOpen, setSyncOpen] = useState(false)
   const [choosing, setChoosing] = useState(false)
   const [joining, setJoining] = useState(false)
@@ -184,6 +186,7 @@ function Dashboard({ user, onOpen, logout, settings, notice }) {
         <button onClick={() => setJoining(true)}><MessageSquare/> Join team</button></div>
       {choosing && <LanguageStart close={() => setChoosing(false)} busy={busy} error={error}
         create={(title, project) => create({ name: starterName(title + ' project'), project })}/>}
+      {cloning && <Suspense fallback={<p>Opening GitHub…</p>}><Clone user={user} open={onOpen} close={() => setCloning(false)}/></Suspense>}
       {joining && <JoinTeam close={() => setJoining(false)} open={onOpen}/>}
       <p>{rooms?.length ? 'Reopen saved projects under All workspaces. Each starter below creates a new copy.'
         : 'Start with a script, explore a sample website or import a project copy.'}</p>
@@ -195,6 +198,7 @@ function Dashboard({ user, onOpen, logout, settings, notice }) {
         <input hidden type="file" accept={extensions.join(',')} ref={picker} onChange={importScript} aria-label="Import source file"/>
         <input hidden type="file" accept=".synvora.json,.nexus.json" ref={projectPicker} onChange={e => importScript(e, true)} aria-label="Import Synvora project"/>
         <button disabled={busy || !rooms} onClick={() => { setError(''); setChoosing(true) }}><CodeXml/> Start by language</button>
+        <button disabled={busy} onClick={() => setCloning(true)}><ArrowRight/>Clone from GitHub</button>
         <button disabled={busy} onClick={() => projectPicker.current.click()}><FolderOpen/> Import project</button>
         <button disabled={busy} onClick={() => picker.current.click()}><FileUp/> Import source</button>
         {templates.map(t => <button key={t.name} disabled={busy || !rooms}
