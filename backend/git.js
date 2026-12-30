@@ -291,7 +291,7 @@ async function clone({ db, id, repo, authenticated, create, live }) {
     }
   });
 }
-async function execute({ db, id, body, desktop, user, live, load, replace }) {
+async function execute({ db, id, body, desktop, user, live, load, replace, board }) {
   const dir = directory(db,id);
   const { action, target } = body;
   const personal = desktop && user.email === 'This device';
@@ -323,10 +323,29 @@ async function execute({ db, id, body, desktop, user, live, load, replace }) {
       let ahead = 0, behind = 0;
       if (head && remote) [ahead,behind] = (await git(['rev-list','--left-right','--count',head + '...' + remote])).split(/\s+/).map(Number);
       return { initialized:true, branch, head, seq:project.seq, branches, remoteBranches, remote, repo, ahead, behind,
+        remoteTips:Object.fromEntries(remoteBranches.map(name=>[name,refs.get(remoteRef(name))])),
         rows, rules, ignored, hidden:base.hidden.size, history, personal };
     }
     check(live() && body.head === head && body.branch === branch && body.seq === project.seq && body.repo === repo,
       'Project or branch changed. Refresh Git and review again.');
+    if (action === 'pulls') return require('./git-pulls').pulls({ repo,state,body,personal,check,live,remoteRef,validBranch });
+    if (action === 'boardStop') {
+      board.close(body,check);
+      return { notice:'Branch board closed.' };
+    }
+    if (action === 'boardStart') {
+      check(head && body.confirm === true,'Commit first and confirm sharing.');
+      if (!body.path) return board.open(state);
+      const tip = refs.get(body.source === 'remote' ? remoteRef(target) : localRef(target));
+      check(validBranch(target) && tip && tip === body.tip,'Branch changed. Compare again.');
+      const diff = await require('./git-merge').review({
+        git,run,dir,check,tree,patch,head,tip,base,body:{ ...body,action:'compareFile',direct:true },
+      });
+      check(!diff.clipped && diff.lines.length && Buffer.byteLength(JSON.stringify(diff)) <= 80000,
+        'Choose a nonempty text difference under 80 KB and 2,500 lines.');
+      check(live(),'Session ended.');
+      return board.open(state,{ meta:{ path:body.path, target, tip, remote:body.source === 'remote' }, patch:diff });
+    }
     if (action === 'ignore') return save(body);
     if (action === 'diff') return preview(dir,rows.find(row => row.path === body.path),base,project);
     if (action === 'commit') return commit(dir,git,state,base,project,rows,body,live);
@@ -349,6 +368,14 @@ async function execute({ db, id, body, desktop, user, live, load, replace }) {
       return { notice:'Pushed ' + head.slice(0,8) + ' to ' + repo + '/' + branch + '.' };
     }
     check(validBranch(target), 'Use letters, numbers, hyphens, underscores, dots or slashes for a branch.');
+    if (action === 'boardDecide') {
+      return board.decide({ body,state,check,create:async () => {
+        check(!refs.has(localRef(target)) && !refs.has(remoteRef(target)), 'Branch already exists.');
+        await git(['check-ref-format',localRef(target)]);
+        check(live(),'Session ended.');
+        await git(['update-ref',localRef(target),head,'0'.repeat(40)]);
+      } });
+    }
     if (action === 'create') {
       check(!refs.has(localRef(target)) && !refs.has(remoteRef(target)), 'Branch already exists.');
       await git(['check-ref-format',localRef(target)]);
@@ -404,4 +431,4 @@ async function execute({ db, id, body, desktop, user, live, load, replace }) {
 function failure(error) {
   return { error:error instanceof GitError || error instanceof ProjectError ? error.message : 'Git operation failed. Refresh and check local storage.' };
 }
-module.exports = { execute, clone, failure, github };
+module.exports = { execute, clone, failure, github, validBranch };

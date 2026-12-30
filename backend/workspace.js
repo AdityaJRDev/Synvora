@@ -89,7 +89,7 @@ function registerWorkspace({ io, auth, db, newId, useDocker, model, issuePreview
       const clients = new Set();
       const demo = presentations(clients, newId);
       const history = versionHistory(db, id, demo.clear);
-      rooms.set(id, { clients, history, demo, editing: coediting(db, id, clients, history), queue: Promise.resolve() });
+      rooms.set(id, { clients, history, demo, board:require('./git-board').branchBoard(clients), editing: coediting(db, id, clients, history), queue: Promise.resolve() });
     }
     const shared = rooms.get(id);
     const { clients, editing } = shared;
@@ -197,6 +197,7 @@ function registerWorkspace({ io, auth, db, newId, useDocker, model, issuePreview
       importing?.abort();
       upload.clear();
       clients.delete(socket);
+      shared.board.leave();
       shared.demo.leave(socket);
       editing.leave(socket);
       room.emit('live-edit', { peer: socket.id });
@@ -274,12 +275,14 @@ function registerWorkspace({ io, auth, db, newId, useDocker, model, issuePreview
       return { project };
     }));
     on('present', payload => write(async () => shared.demo.change(socket, payload, readProject(await db.workspace(id)))));
+    on('branch-board', body => shared.board.handle(user,body,require('./git').validBranch));
     on('git', async body => {
       if (role || !socket.data.owner) return { error:'Only the workspace owner can use Git.' };
       const git = require('./git');
       const live = () => socket.connected;
       try {
-        return await git.execute({
+        const result = await git.execute({
+          board:shared.board,
           db, id, user, desktop, body, live,
           load:async () => readProject(await db.workspace(id)),
           replace:async (seq, project, move, undo) => {
@@ -301,6 +304,8 @@ function registerWorkspace({ io, auth, db, newId, useDocker, model, issuePreview
             if (result !== true) throw new ProjectError('Session ended. Check the active branch.');
           },
         });
+        if (['create','commit','switch','integrate','pull','merge'].includes(body.action)) shared.board.invalidate();
+        return result;
       } catch (err) { return git.failure(err); }
     });
     on('co-edit', payload => write(() => editing.sync(socket, payload)));

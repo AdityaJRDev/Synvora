@@ -45,7 +45,7 @@ async function run(binary) {
     await expect(button('Branches')).toBeEnabled({timeout:25000});
     await button('Branches').click();
     await expect(git).toContainText('Current');
-    await page.screenshot({path:path.join(__dirname,'../release/v117-github' + (binary ? '-desktop' : '') + '.png')});
+    await page.screenshot({path:path.join(__dirname,'../release/v118-github' + (binary ? '-desktop' : '') + '.png')});
     const branch = git.locator('.gitBranch').filter({ hasText:'change-the-title' }).first();
     await branch.getByRole('button',{name:'Compare'}).click();
     await expect(git.getByText(/Branch differences ·/)).toBeVisible({timeout:20000});
@@ -53,9 +53,16 @@ async function run(binary) {
     await expect(button('Back')).toBeEnabled({timeout:20000});
     page.once('dialog',dialog=>dialog.accept());
     await button('Back').click();
+    await button('Pull requests').click();
+    await button('Load pull requests').click();
+    await expect(button('Open by number')).toBeVisible({timeout:30000});
+    await git.locator('.prRow').first().click();
+    await expect(git.getByText(/Changed files ·/)).toBeVisible({timeout:65000});
+    await expect(button('Submit review')).toHaveCount(0);
+    await page.screenshot({path:path.join(__dirname,'../release/v118-pulls' + (binary ? '-desktop' : '') + '.png')});
     await button('Close Git').click();
     await expect(page.getByLabel('Open index.html',{exact:true})).toBeVisible();
-    console.log('GitHub public clone, commit history, anonymous fetch, remote branch comparison and push restrictions passed.');
+    console.log('GitHub public clone, commit history, anonymous fetch, remote branch comparison, public pull review and push restrictions passed.');
   } finally {
     await app?.close();
     await hub?.close();

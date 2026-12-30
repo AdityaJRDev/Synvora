@@ -4,9 +4,9 @@
 
 A workspace for students and small teams. Co-edit code across computers, preview websites and run Python projects, SQL queries and standalone JavaScript and TypeScript files.
 
-**1.17.0-beta.1 · Windows and browser · ISC**
+**1.18.0-beta.1 · Windows and browser · ISC**
 
-**[Git and GitHub](docs/GIT.md)** let owners compare local and fetched branches, preview a merge and resolve conflicting edits side by side. New files follow repository ignore rules. Clone a small GitHub repository from the dashboard or open **Git** in a workspace. Local work uses Git installed on the host. Private access and push use the personal Windows desktop session with Git Credential Manager.
+**[Pull requests and team reviews](docs/GIT.md#review-github-pull-requests)** are new in v1.18. Inspect GitHub changes, request a reviewer, submit a review or merge from the personal Windows session. For a local project, share a file difference and let editors propose branches on a live board. Git runs on the host. Local reviews work without GitHub or a paid service.
 
 **[Sync Center](docs/DATABASE.md#sync-center)** lets workspace owners manage saved PostgreSQL and MySQL tables from one dashboard. Set a check interval for each table, choose which links start at sign-in and see which edits need review. Owners approve writes to the source in the workspace. Local operation costs ₹0.
 

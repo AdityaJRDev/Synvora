@@ -29,6 +29,8 @@ extraResources:
       - backend/git.js
       - backend/git-merge.js
       - backend/git-ignore.js
+      - backend/git-pulls.js
+      - backend/git-board.js
       - backend/auth.js
       - backend/quickjs.js
       - backend/python.js

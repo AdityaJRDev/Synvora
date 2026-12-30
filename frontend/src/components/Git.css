@@ -97,3 +97,28 @@
 .gitReview .gitFiles>.gitStack { margin-top:0 }
 .gitReview .gitList { min-height:90px }
 .gitReview .gitFiles { background:#191a1e }
+
+.gitPulls,.gitBoard { overflow-wrap:anywhere }
+.gitPanel select { display:block; max-width:100%; padding:9px; border-radius:7px; border:1px solid var(--border); background:#101216; color:inherit }
+.gitPanel .prNav,.gitPulls>.gitNotice { padding:12px 20px; background:#1c1e22 }
+.gitPulls .prLink { display:flex; justify-content:space-between; user-select:all; font:12px var(--mono); color:var(--muted); padding:12px 20px 0 }
+.gitPanel .prRow { background:#1e2025; display:grid; grid-template-columns:22px minmax(0,1fr) auto; text-align:left; padding:15px; gap:12px; align-items:center; white-space:normal }
+.gitPanel .prRow:hover { background:#292d34; border-color:#598447 }
+.prRow svg,.prRow b,.prHeader b { color:var(--accent) }
+.prRow span { display:block; margin-top:4px; font-weight:400 }
+.gitPulls .prHeader { gap:8px }
+.gitPulls .prFiles { min-height:180px; border-block:1px solid var(--border) }
+.gitPulls .gitBranch p,.gitPulls details p { width:100%; white-space:pre-wrap }
+.gitPulls .gitBranch p { max-height:180px; overflow:auto }
+.gitPanel .boardForm,.gitPanel .prForm { padding:16px; gap:12px; background:#1c1e22; border-radius:10px }
+.gitPanel .boardForm { grid-template-columns:minmax(0,1fr) minmax(0,2fr) auto; align-items:end }
+.boardForm [role=alert] { grid-column:1/-1 }
+.gitPanel .gitActions input { min-width:0; width:200px; max-width:100% }
+.gitPanel .gitBoard .gitViewer { border:1px solid var(--border); border-radius:10px; overflow:hidden }
+.gitBoard .gitBranch div { flex:1 1 190px; min-width:0 }
+.gitBoard .gitPatch,.gitPulls .gitPatch { max-height:32dvh }
+@media(max-width:700px) {
+  .gitPanel .boardForm { grid-template-columns:minmax(0,1fr) }
+  .gitPanel .prRow { gap:6px; padding:10px }
+  .gitPanel .prNav { padding:10px }
+}

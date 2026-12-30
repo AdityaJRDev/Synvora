@@ -179,7 +179,7 @@ async function run() {
   await page.getByText('Save checkpoint', { exact: true }).click();
   await expect(page.getByText('Checkpoint saved.')).toBeVisible();
   await page.getByTitle('Close history').click();
-  if (['1.8.0-beta.1', '1.9.0-beta.1', '1.10.0-beta.1', '1.11.0-beta.1', '1.12.0-beta.1', '1.13.0-beta.1', '1.14.0-beta.1', '1.15.0-beta.1', '1.16.0-beta.1'].includes(previousVersion) || !previous) {
+  if (['1.8.0-beta.1', '1.9.0-beta.1', '1.10.0-beta.1', '1.11.0-beta.1', '1.12.0-beta.1', '1.13.0-beta.1', '1.14.0-beta.1', '1.15.0-beta.1', '1.16.0-beta.1', '1.17.0-beta.1'].includes(previousVersion) || !previous) {
     await page.getByRole('button', { name: 'Database', exact: true }).click();
     await page.getByRole('button', { name: 'Import CSV' }).click();
     await page.getByLabel('Choose CSV file').setInputFiles({
@@ -252,9 +252,13 @@ async function run() {
   await source.getByLabel('Patterns for this workspace').fill('local-only.txt');
   await source.getByRole('button',{name:'Save ignore rules'}).click();
   await expect(source).toContainText('Updated local Git ignore rules.',{timeout:20000});
+  await source.getByRole('button',{name:'Pull requests',exact:true}).click();
+  await expect(source).toContainText('Connect a repository');
+  await source.getByRole('button',{name:'Team',exact:true}).click();
+  await expect(source.getByRole('button',{name:'Start branch board'})).toBeEnabled();
   await source.getByRole('button',{name:'Close Git'}).click();
   console.log('Packaged source control initialized a repository and verified a local commit.');
-  if (['1.8.0-beta.1', '1.9.0-beta.1', '1.10.0-beta.1', '1.11.0-beta.1', '1.12.0-beta.1', '1.13.0-beta.1', '1.14.0-beta.1', '1.15.0-beta.1', '1.16.0-beta.1'].includes(previousVersion) || !previous) {
+  if (['1.8.0-beta.1', '1.9.0-beta.1', '1.10.0-beta.1', '1.11.0-beta.1', '1.12.0-beta.1', '1.13.0-beta.1', '1.14.0-beta.1', '1.15.0-beta.1', '1.16.0-beta.1', '1.17.0-beta.1'].includes(previousVersion) || !previous) {
     await page.getByRole('button', { name: 'Database', exact: true }).click();
     await expect(page.getByLabel('Database rows')).toContainText('Salem');
     await page.getByRole('button', { name: 'Close database' }).click();

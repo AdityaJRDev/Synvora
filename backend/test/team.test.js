@@ -122,6 +122,8 @@ test(mode + ': two independent hubs share one workspace only after approval, wit
   const { guest: viewer } = await approve('viewer');
   const named = { action: 'create', seq: 2, label: 'Review' };
   assert.match((await ask(viewer, 'history', named)).error, /read-only/);
+  assert.match((await ask(viewer, 'branch-board', {action:'read'})).error, /read-only/);
+  assert.match((await ask(viewer, 'branch-board', {action:'propose'})).error, /read-only/);
   assert.deepEqual(await ask(guest, 'history', named), { ok: true });
   const { versions } = await ask(owner, 'history', { action: 'list' });
   assert.equal(versions[0].label, 'Review');

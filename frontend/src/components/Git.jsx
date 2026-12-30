@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { FileMinus, ArrowDownToLine, ArrowUpFromLine, ChevronRight, CircleCheck, FileDiff, GitBranch, GitCommitHorizontal, GitMerge, History, Plus, RefreshCw, Trash2, X } from 'lucide-react'
+import BranchBoard from './BranchBoard'
+import PullRequests from './PullRequests'
+import { GitPullRequest, Users, FileMinus, ArrowDownToLine, ArrowUpFromLine, ChevronRight, CircleCheck, FileDiff, GitBranch, GitCommitHorizontal, GitMerge, History, Plus, RefreshCw, Trash2, X } from 'lucide-react'
 import { api } from '../store/api'
 import './Git.css'
 
@@ -217,6 +219,10 @@ function MergeReview({ data, plan, back, finish, busy, dirty, disabled, call, ru
       <button aria-pressed={direct} disabled={disabled} onClick={() => view(differences[0],true)}>Branch differences · {differences.length}</button>
       {!blocked && !!behind && <button aria-pressed={!direct} disabled={disabled} onClick={() => view(result[0],false)}>Merge preview · {result.length}</button>}
       <div className="spacer"/>
+      {direct && !!info?.lines?.length && !info.clipped && <button disabled={disabled} onClick={() => {
+        if (confirm('Share the displayed difference for ' + row.path + ' and both branch names with current and joining editors? This replaces the previous board and its feedback. Check for secrets first.'))
+          run('boardStart',{...params,path:row.path,confirm:true},'Sharing…')
+      }}>Share diff with team</button>}
       {!!conflicts.length && <b className={left ? undefined : 'resolved'}>{left ? left + ' unresolved' : 'All conflicts resolved'}</b>}
     </div>
     {blocked && <p role="alert">{blocked}</p>}
@@ -319,7 +325,7 @@ function Remote({ data, disabled, run, dirty, compare }) {
   </div>
 }
 
-const tabs = [['Changes',FileDiff],['Branches',GitBranch],['Commits',History],['GitHub',ArrowUpFromLine],['Ignore',FileMinus]]
+const tabs = [['Changes',FileDiff],['Branches',GitBranch],['Commits',History],['GitHub',ArrowUpFromLine],['Pull requests',GitPullRequest],['Team',Users],['Ignore',FileMinus]]
 
 export default function SourceControl({ state, model, close }) {
   const [plan, setPlan] = useState(null)
@@ -347,14 +353,15 @@ export default function SourceControl({ state, model, close }) {
     setNotice('')
     setError('')
     const result = await state.send('git',{ action, branch:data.branch, head:data.head, repo:data.repo, seq:data.seq, ...params },setError)
-    if (!result || ['diff','compare','compareFile'].includes(action)) setBusy('')
+    if (!result || ['diff','compare','compareFile','pulls'].includes(action)) setBusy('')
     return result
   }
   async function run(action, params, label) {
     const result = await call(action,params,label)
     if (result) {
       setNotice(result.notice)
-      await refresh()
+      if (action === 'boardStart' && plan) setBusy('')
+      else await refresh()
     }
     return result
   }
@@ -396,6 +403,8 @@ export default function SourceControl({ state, model, close }) {
       {tab === 'Ignore' && <IgnoreRules key={generation} {...props}/>}
       {tab === 'Branches' && <Branches {...props}/>}
       {tab === 'GitHub' && <Remote {...props}/>}
+      {tab === 'Pull requests' && <PullRequests key={generation} {...props} Patch={Patch}/>}
+      {tab === 'Team' && <BranchBoard {...props} state={state} Patch={Patch}/>}
       {tab === 'Commits' && <div className="gitStack">
         {!data.history.length && <p>No commits yet. Select saved files under Changes to get started.</p>}
         {data.history.map(item => <div key={item.hash} className="gitBranch"><GitCommitHorizontal/>
@@ -405,4 +414,8 @@ export default function SourceControl({ state, model, close }) {
       </div>}
     </>}
   </Panel>
+}
+
+export function EditorBoard({ state, close }) {
+  return <Panel title="Branch board" close={close}><BranchBoard state={state} Patch={Patch}/></Panel>
 }

@@ -12,6 +12,9 @@ Install [Git](https://git-scm.com/downloads) on the computer that hosts the work
 | Clone and fetch public GitHub repositories | Yes | Yes |
 | Private GitHub clone and fetch | No | With Git Credential Manager |
 | Push a branch to GitHub | No | With confirmation and write access |
+| Browse public pull requests | Yes | Yes |
+| Private pull requests, publishing, reviews and merge | No | With signed-in GitHub CLI and repository permissions |
+| Share a local branch board | Yes | Yes |
 
 Members and guests may edit according to their workspace roles. Only the owner controls the repository. Every participant sees the active workspace files.
 
@@ -33,6 +36,32 @@ Before switching or merging, save all drafts, commit active file changes, close 
 4. Choose **Fetch** to update the list of remote branches. Ahead and behind counts compare the current local branch against its last fetched counterpart. Under **Branches**, switch to a remote-only branch to create a local copy.
 5. **Pull fetched** advances the active branch to the previously fetched commit if it is a clean fast-forward. To publish, review committed history, destination and permissions. Choose **Push branch** and confirm the branch and commit. A push can trigger GitHub workflows. Check your own GitHub workflow billing and limits before publishing.
 6. If histories diverge, choose **Compare and merge fetched branch** after fetching. Review and merge locally, then push separately when ready. You can also push another branch and open a GitHub pull request. Synvora does not force-push. If a push times out, fetch and check the remote before trying again.
+
+## Review GitHub pull requests
+
+1. Link or clone a repository. Select **Git → Pull requests → Load pull requests**. Public browsing works with no login. Loading sends the repository name to GitHub. Use **Next page** for more open requests, or enter a number to find a specific request, including a closed one.
+2. Select a request to see the author, source and base branches, commit ID, changed files, line differences, requested reviewers and review summaries. The comparison doesn't check out or run the contribution. Use **Copy link** to open it in your browser for full threads, CI and repository rules.
+3. For private repositories and publishing, install [GitHub CLI](https://cli.github.com/) separately on the Windows host. Run `gh auth login --hostname github.com --web` in PowerShell, then `gh auth status`. Restart Synvora, choose **Continue on this device**, enable **Use GitHub CLI** and load requests. Verify the displayed account before publishing. Git Credential Manager still handles Git fetch and push. The CLI login can be a different account.
+4. To propose a change, **Fetch** in the GitHub tab, commit and push your working branch, then choose **New pull request**. Select another fetched base branch in the same repository, add a title and description and optionally choose a draft. Check the destination before confirming. Synvora checks both remote branch tips before sending the request. GitHub creates it from branch names, so check the result if another push happens at the same time.
+5. Enter a GitHub username to **Request review**. To review another person's contribution, choose **Comment**, **Approve** or **Request changes**. Add a summary, check the commit and select **Submit review**. Authors can comment on their own requests. A GitHub review refers to the displayed head commit. If either branch changes, reload and review again.
+6. Check the complete conversation, checks and merge policy on GitHub. If appropriate, expand **Merge on GitHub** and confirm the merge commit. Synvora sends the reviewed head SHA to GitHub and uses the signed-in account's permissions. Check the base branch again after concurrent changes. A remote merge leaves the local project untouched. Fetch, switch and pull when ready.
+
+### GitHub limits
+
+- Public reads use GitHub's API allowance. Signed access uses the active github.com account in GitHub CLI. Synvora doesn't need a paid API or a server. Check your repository workflow settings, quotas and billing before publishing. GitHub may send notifications or run workflows. Missing permission, a protected branch or a rate limit can prevent an action.
+- The list shows 20 open requests per page. Detail shows the first 100 files and first 100 review summaries. Summaries display up to 1,600 characters each. Text patches have a 64,000-character limit per file and 240,000 characters in total. API responses larger than 4 MiB are rejected. Check large, binary, renamed or incomplete changes on GitHub. Use GitHub for inline conversations, fork-based creation, squash or rebase merges and marking drafts ready.
+- Reviews are submitted as summaries. Synvora does not store unsent forms across closing, refreshing or switching tabs. If GitHub doesn't confirm a write, check the remote result before retrying.
+
+## Run a team branch board
+
+An owner can collect feedback and create local branches with no GitHub account. Editors can participate over the same workspace connection. Viewers are excluded.
+
+1. Commit the project. Choose **Git → Team → Start branch board** to collect branch proposals. To include code, instead select **Git → Branches → Compare → Branch differences**, choose one supported changed text file and select **Share diff with team**. Review the visible lines for sensitive data. Sharing replaces any previous board.
+2. The owner returns to **Git → Team**. Editors use **Branch board** from the workspace toolbar. They can review the shared snapshot, comment, approve or request changes and suggest a branch name with a reason. Feedback is advisory and stays on the board. It never approves a GitHub pull request.
+3. As owner, choose **Create branch** or **Decline**. Accepted branches start at the active commit shown on the board. Synvora leaves the active branch and shared files unchanged. After everyone saves work and leaves, the owner can switch to a new branch in **Branches**.
+4. End the board when finished. All current and joining editors see the snapshot, branch labels, commit IDs, participants' workspace identities and discussion. The snapshot stays fixed if a remote branch advances. Share a fresh diff to update it. The board clears on replacement, a local commit or branch change, or when the last owner disconnects. Save important feedback elsewhere first.
+
+Each board supports one complete text diff up to 80 KB and 2,500 lines, 20 proposals and 40 feedback entries. Editors cannot fetch, push, change branches or browse private Git history through the board. The host and guests should use the same version.
 
 ## Compare branches and resolve conflicts
 

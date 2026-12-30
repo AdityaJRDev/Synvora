@@ -63,6 +63,7 @@ function Invite({ id, close }) {
   </dialog>
 }
 
+const EditorBoard = lazy(() => import('./Git').then(m => ({ default:m.EditorBoard })))
 const SourceControl = lazy(() => import('./Git'))
 
 export default function Canvas({ room, user, leave, settings }) {
@@ -226,6 +227,7 @@ export default function Canvas({ room, user, leave, settings }) {
       {file && state.settings.database && model.databaseAccess.mode !== 'none' && <DatabaseExplorer initialOpen={!!room.openDatabase} model={model} state={state} owner={owner}/>}
       {!!recovery.items.length && !model.viewer && file &&
         <button onClick={() => { closePreview(); setShowDrafts(true) }}>Recover · {recovery.items.length}</button>}
+      {!owner && !model.viewer && file && <button disabled={status !== 'Live'} onClick={() => { closePreview(); setGit(true) }}><GitBranch/>Branch board</button>}
       {owner && file && <button disabled={status !== 'Live'} onClick={() => { closePreview(); setGit(true) }} title="Source control"><GitBranch/>Git</button>}
       {file && !model.viewer && state.settings.history && <button disabled={status !== 'Live'} onClick={() => setHistory(true)}>
         <HistoryIcon/>{owner ? 'History' : 'Checkpoint'}</button>}
@@ -254,6 +256,7 @@ export default function Canvas({ room, user, leave, settings }) {
       edit={editTitle} preview={showSite} close={() => setGuided(false)} share={() => setShare(true)}/>}
     {recovery.problem && <p className="draftWarning" role="alert">Draft storage unavailable. Save or export before leaving.</p>}
     {showDrafts && <WorkspaceDrafts recovery={recovery} model={model} close={() => setShowDrafts(false)}/>}
+    {git && !owner && !model.viewer && file && status === 'Live' && <Suspense fallback={null}><EditorBoard state={state} close={() => setGit(false)}/></Suspense>}
     {git && owner && file && status === 'Live' && <Suspense fallback={null}><SourceControl state={state} model={model} close={() => setGit(false)}/></Suspense>}
     {history && <History state={state} model={model} owner={owner} close={() => setHistory(false)}/>}
     {invite && <Invite id={room._id} close={() => setInvite(false)}/>}
