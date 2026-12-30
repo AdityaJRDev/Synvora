@@ -21,6 +21,7 @@ function sessions(io, secure) {
     const session = active.get(key);
     if (!session) return;
     clearTimeout(session.timer);
+    session.revoked = true;
     active.delete(key);
     io.in('session:' + key).disconnectSockets(true);
     for (const listener of listeners) listener(session);
@@ -35,6 +36,7 @@ function sessions(io, secure) {
       const timer = setTimeout(() => revoke(key), lifetime * 1000).unref();
       active.set(key, { key, user, timer });
       res.cookie('synvora', key, { httpOnly: true, sameSite: 'strict', secure, maxAge: lifetime * 1000 });
+      return active.get(key);
     },
     revoke,
     onRevoke(listener) { listeners.add(listener); return () => listeners.delete(listener); },

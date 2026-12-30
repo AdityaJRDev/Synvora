@@ -201,6 +201,7 @@ async function verify() {
     await open(true);
     await tables.selectOption({ label: 'public.sync_people' });
     await page.getByLabel('Keep syncing in the background').check();
+    await page.getByLabel('Start this link automatically').check();
     await page.getByLabel('Two-way sync').check();
     await page.getByLabel('New project table').fill('people_live');
     await page.getByLabel('Check source').selectOption('60');
@@ -283,8 +284,18 @@ async function verify() {
       await page.getByTitle('All workspaces').click();
       await signInAgain();
     }
-    await page.getByText('PostgreSQL lab', { exact:true }).click();
-    await button('Database').click();
+    await button('Sync Center').click();
+    const center = page.getByRole('dialog', {name:'Sync Center'});
+    await expect(center.getByText('Review needed', {exact:true})).toBeVisible({timeout:18000});
+    await expect(center.getByLabel('Start at sign-in')).toBeChecked();
+    await expect(center).toContainText('2 changes awaiting owner review');
+    await expect(center).not.toContainText(login);
+    await expect(center).not.toContainText('invalid');
+    if (!process.argv[2] && process.env.SYNVORA_CAPTURE_CENTER === '1') {
+      await page.screenshot({ path:'release/v115-review.png' });
+    }
+    await center.getByRole('button',{name:'Open for review'}).click();
+    console.log('Sign-in restored the pending review before opening a workspace.');
     const restored = page.getByRole('region', { name:'Live sync status' }).filter({hasText:'people_live'});
     await expect(restored).toContainText('Owner review required', { timeout:15000 });
     await expect(restored).toContainText('2 changes');

@@ -11,6 +11,8 @@ import { extensions, languageName, sourceProject } from './languages'
 import Help from './components/Help'
 import { GraduationCap } from 'lucide-react'
 
+const SyncCenter = lazy(() => import('./components/SyncCenter'))
+
 const templates = [
   { ...campus, icon: <CalendarDays/> },
   { name: 'Blank script', icon: <Braces/>, code: '' },
@@ -119,6 +121,7 @@ function Auth({ onLogin }) {
 }
 
 function Dashboard({ user, onOpen, logout, settings, notice }) {
+  const [syncOpen, setSyncOpen] = useState(false)
   const [choosing, setChoosing] = useState(false)
   const [joining, setJoining] = useState(false)
   const picker = useRef(null)
@@ -200,7 +203,10 @@ function Dashboard({ user, onOpen, logout, settings, notice }) {
         </button>)}
       </div>
       {error && <p role="alert">{error}</p>}
-      <div className="row"><h3>{rooms?.length === 0 ? 'No workspaces yet' : 'All workspaces' + (rooms ? ' · ' + rooms.length : '')}</h3><button onClick={load} title="Refresh workspaces"><RefreshCw/></button></div>
+      {syncOpen && <Suspense fallback={<p role="status">Opening Sync Center…</p>}>
+        <SyncCenter rooms={rooms} onOpen={onOpen} close={() => { setSyncOpen(false); load() }}/>
+      </Suspense>}
+      <div className="row workspaceListHeader"><h3>{rooms?.length === 0 ? 'No workspaces yet' : 'All workspaces' + (rooms ? ' · ' + rooms.length : '')}</h3><div className="spacer"/><button onClick={() => setSyncOpen(true)}>Sync Center</button><button onClick={load} title="Refresh workspaces"><RefreshCw/></button></div>
       {rooms?.length === 0 && <section className="firstSite">
         <GraduationCap/>
         <div><div className="eyebrow">GUIDED PROJECT</div><h2>Build your first website</h2>

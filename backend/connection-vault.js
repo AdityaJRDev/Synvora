@@ -12,10 +12,26 @@ function openVault(library, encoded) {
     db.exec('PRAGMA trusted_schema=OFF; PRAGMA busy_timeout=1500;' +
       'CREATE TABLE IF NOT EXISTS profiles (scope TEXT PRIMARY KEY, data BLOB NOT NULL)');
   } catch (e) { db.close(); throw e; }
+  // The dashboard only needs non-secret metadata. Cache this allowlist, never
+  // the decrypted password or individual row values of inactive profiles.
+  const summaries = new Map();
+  function summary(profile) {
+    return (profile?.links || []).map(link => ({
+      linkId:link.id, table:link.table, engine:link.engine, interval:link.interval,
+      source:link.source.schema + '.' + link.source.name, twoWay:link.twoWay,
+      count:link.count, updated:link.updated, autoStart:!!link.autoStart,
+      message:link.blocked ? link.blockedReason : undefined,
+      state:link.blocked ? 'blocked' : link.paused ? 'paused' : 'idle',
+    }));
+  }
   function scope(owner, workspace, engine) {
     const id = JSON.stringify([owner, workspace, engine]);
     const aad = Buffer.from(JSON.stringify(['synvora-1', require('node:path').resolve(library), id]));
     return {
+      links() {
+        if (!summaries.has(id)) summaries.set(id, summary(this.load()));
+        return summaries.get(id);
+      },
       load() {
         const row = db.prepare('SELECT data FROM profiles WHERE scope=?').get(id);
         if (!row) return null;
@@ -32,10 +48,28 @@ function openVault(library, encoded) {
         const body = Buffer.concat([cipher.update(JSON.stringify(profile), 'utf8'), cipher.final()]);
         db.prepare('INSERT OR REPLACE INTO profiles(scope,data) VALUES(?,?)')
           .run(id, Buffer.concat([iv, cipher.getAuthTag(), body]));
+        summaries.set(id, summary(profile));
       },
-      remove() { db.prepare('DELETE FROM profiles WHERE scope=?').run(id); },
+      remove() { db.prepare('DELETE FROM profiles WHERE scope=?').run(id); summaries.delete(id); },
     };
   }
-  return { scope, close() { key.fill(0); db.close(); } };
+  function directory(owner, workspaces) {
+    const stored = new Set(db.prepare('SELECT scope FROM profiles').all().map(row => row.scope));
+    const entries = [];
+    for (const w of workspaces) {
+      if (w.tenantId !== owner) continue;
+      for (const engine of ['mysql','postgres']) {
+        if (!stored.has(JSON.stringify([owner, w._id, engine]))) continue;
+        try {
+          for (const link of scope(owner, w._id, engine).links())
+            entries.push({ workspace:w._id, name:w.name, ...link });
+        } catch {
+          entries.push({ workspace:w._id, name:w.name, engine, state:'locked' });
+        }
+      }
+    }
+    return entries;
+  }
+  return { scope, directory, close() { key.fill(0); db.close(); } };
 }
 module.exports = { openVault };

@@ -220,7 +220,7 @@ export default function Canvas({ room, user, leave, settings }) {
       <div className="spacer"/>
       <Help {...settings} action={sample && !demo && !canvas ? () => setGuided(!guided) : null}
         label={guided ? 'Hide walkthrough' : 'Show walkthrough'}/>
-      {file && state.settings.database && model.databaseAccess.mode !== 'none' && <DatabaseExplorer model={model} state={state} owner={owner}/>}
+      {file && state.settings.database && model.databaseAccess.mode !== 'none' && <DatabaseExplorer initialOpen={!!room.openDatabase} model={model} state={state} owner={owner}/>}
       {!!recovery.items.length && !model.viewer && file &&
         <button onClick={() => { closePreview(); setShowDrafts(true) }}>Recover · {recovery.items.length}</button>}
       {file && !model.viewer && state.settings.history && <button disabled={status !== 'Live'} onClick={() => setHistory(true)}>

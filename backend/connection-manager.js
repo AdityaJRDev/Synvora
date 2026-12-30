@@ -70,6 +70,7 @@ function manager({ vault, owner, id, openSource, notify }) {
       const { login: _login, ...source } = item.binding;
       const { id, engine, table, interval, twoWay, revision, columns, digest, keys, count } = item;
       links.push({ id, engine, table, interval, twoWay, revision, columns, digest, keys, count, source,
+        autoStart:!!item.autoStart, updated:item.updated, blockedReason:item.blockedReason,
         base:twoWay ? [...item.base.values()] : undefined, blocked, paused:!!item.paused });
     }
     try { replace(item.engine, { ...p, links }); }

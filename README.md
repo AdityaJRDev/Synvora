@@ -4,9 +4,9 @@
 
 A workspace for students and small teams. Co-edit code across computers, preview websites and run Python projects, SQL queries and standalone JavaScript and TypeScript files.
 
-**1.14.0-beta.1 · Windows and browser · ISC**
+**1.15.0-beta.1 · Windows and browser · ISC**
 
-**Saved database connections and background sync.** [Save an encrypted login](docs/DATABASE.md#saved-connections-and-background-sync) for PostgreSQL or MySQL, keep selected tables updating while you switch projects and reconnect after a temporary outage. Reopen a workspace after restart to resume saved links. The owner reviews changes before any write back. Local operation costs ₹0.
+**[Sync Center](docs/DATABASE.md#sync-center)** lets workspace owners manage saved PostgreSQL and MySQL tables from one dashboard. Set a check interval for each table, choose which links start at sign-in and see which edits need review. Owners approve writes to the source in the workspace. Local operation costs ₹0.
 
 **Database Engine 2.0** brings shared SQLite tables to the host’s disk. Open **Database → Import CSV**, preview your file and choose **Create table**. Edit rows, use SQL or Python to analyze the data, and restore a checkpoint without reverting newer code. [Project databases](docs/PROJECTS.md#project-database) work offline with a 1 GiB logical limit. By default all participants can browse saved data. Review access before importing. [Benchmark and storage notes](docs/DATABASE.md).
 

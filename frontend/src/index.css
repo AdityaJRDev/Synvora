@@ -63,6 +63,7 @@ h1+p,h2+p { margin-top: 12px }
 .login .primary,.create button { padding: 14px 20px }
 header { height: 64px; background: #16171b; border-bottom: 1px solid var(--border); padding: 0 24px; gap: 17px; font-size: 14px; color: var(--muted) }
 header strong,header .brand { color: white }
+.dashboard .workspaceListHeader { flex-wrap: wrap }
 .dashboard { min-height: 100dvh }
 .dashboard main { max-width: 860px; padding: 11vh 24px; margin: auto }
 .dashboard h1 { margin-top: 15px; font-size: 46px }

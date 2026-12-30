@@ -83,8 +83,8 @@ function registerWorkspace({ io, auth, db, newId, useDocker, model, issuePreview
     if (socket.data.owner) hostControls(socket, attach, teamLoopback, sharing);
   });
 
-  function attach(socket) {
-    const { user, id, role } = socket.data;
+  function workspaceContext(participant, sessionKey, mode) {
+    const { user, id } = participant.data;
     if (!rooms.has(id)) {
       const clients = new Set();
       const demo = presentations(clients, newId);
@@ -93,34 +93,52 @@ function registerWorkspace({ io, auth, db, newId, useDocker, model, issuePreview
     }
     const shared = rooms.get(id);
     const { clients, editing } = shared;
-    function write(fn, actor = socket) {
+    function write(fn, actor = participant) {
       const result = shared.queue.then(() => actor.connected ? fn() : {});
       shared.queue = result.catch(() => {});
       return result;
     }
     const openSource = engine => require('./postgres').session(id, desktop, process.env, engine);
-    const sources = socket.data.owner ? { postgres: openSource('postgres'), mysql: openSource('mysql') } : {};
-    const connector = payload => payload.engine === 'mysql' ? sources.mysql : sources.postgres;
-    if (socket.data.owner) socket.once('disconnect', () => {
-      sync.detach(socket);
-      sources.postgres.close();
-      sources.mysql.close();
-    });
     const audit = require('./audit');
-    const upload = require('./upload').uploads();
-    let activeRun, importing;
-    const databaseFor = project => ({ file: db.engineFile(), workspace: id, limits: access.limits(project, socket.data), ref: project.databaseRef, legacy: project.database });
-    function claim(engine, preview, twoWay) {
-      const session = sources[engine];
-      if (session?.busy || !session?.page(preview) || (twoWay && !session.page(preview).twoWay)) return;
-      sources[engine] = openSource(engine);
-      return session;
+    const databaseFor = project => ({ file: db.engineFile(), workspace: id, limits: access.limits(project, participant.data), ref: project.databaseRef, legacy: project.database });
+    function visible(data, actor) {
+      if (!data?.project) return data;
+      return { ...data, project: access.present(data.project, actor) };
+    }
+    const room = { emit(event, data, except) {
+      for (const peer of clients) {
+        if (peer !== except) peer.emit(event, visible(data, peer.data));
+      }
+    } };
+    // Work on a private image outside the edit queue. Commit only if the exact
+    // snapshot survives the run. The host never accepts a replacement image here.
+    async function persist(seq, image, signal, beforeSave, actor = participant) {
+      let saved = false;
+      try {
+        const committed = await write(async () => {
+          const w = await db.workspace(id);
+          const current = readProject(w);
+          if (current.seq !== seq || signal?.aborted || !actor.connected) return false;
+          const project = image && validate({ ...current, seq: seq + 1, database: undefined, databaseRef: image });
+          // Serialize reviewed source writes with all project saves. An external
+          // commit and a local save are two distinct transactions.
+          if (beforeSave) await beforeSave();
+          if (!image) return true;
+          if (!await shared.history.commit(actor, w, project, 'database')) return false;
+          saved = true;
+          room.emit('saved', { project });
+          return true;
+        }, actor);
+        return committed === true;
+      } finally {
+        if (image && !saved) require('./pages').retire(db.engineFile(), id, [image.id]);
+      }
     }
     // The host owns background jobs. They can keep running with no open
     // editor, but never after the last participating session is revoked.
-    if (socket.data.owner) {
+    if (participant.data.owner) {
       shared.sessions ??= new Set();
-      shared.sessions.add(sessionKeys.get(socket));
+      shared.sessions.add(sessionKey);
       if (!shared.sync) {
         const emit = (event, data) => {
           for (const peer of clients) if (peer.data.owner && peer.data.user.id === user.id) peer.emit(event, data);
@@ -142,20 +160,33 @@ function registerWorkspace({ io, auth, db, newId, useDocker, model, issuePreview
             catch { console.warn('Database activity unavailable.'); }
           },
         });
-        shared.sync.restore();
-      }
+        shared.sync.restore(mode);
+      } else shared.sync.activate(mode);
+    }
+    return { shared, clients, editing, room, write, persist, databaseFor, openSource, visible, audit };
+  }
+
+  function attach(socket) {
+    const { user, id, role } = socket.data;
+    const { shared, clients, editing, room, write, persist, databaseFor, openSource, visible, audit } =
+      workspaceContext(socket, sessionKeys.get(socket), 'workspace');
+    const sources = socket.data.owner ? { postgres: openSource('postgres'), mysql: openSource('mysql') } : {};
+    const connector = payload => payload.engine === 'mysql' ? sources.mysql : sources.postgres;
+    if (socket.data.owner) socket.once('disconnect', () => {
+      sync.detach(socket);
+      sources.postgres.close();
+      sources.mysql.close();
+    });
+    const upload = require('./upload').uploads();
+    let activeRun, importing;
+    function claim(engine, preview, twoWay) {
+      const session = sources[engine];
+      if (session?.busy || !session?.page(preview) || (twoWay && !session.page(preview).twoWay)) return;
+      sources[engine] = openSource(engine);
+      return session;
     }
     const sync = socket.data.owner && shared.sync;
     clients.add(socket);
-    function visible(data, actor) {
-      if (!data?.project) return data;
-      return { ...data, project: access.present(data.project, actor) };
-    }
-    const room = { emit(event, data, except) {
-      for (const peer of clients) {
-        if (peer !== except) peer.emit(event, visible(data, peer.data));
-      }
-    } };
     function presence() {
       room.emit('presence', [...new Set([...clients].map(peer => peer.data.user.email))]);
     }
@@ -322,30 +353,6 @@ function registerWorkspace({ io, auth, db, newId, useDocker, model, issuePreview
     }
     on('save', ({ code, revision, fileId }) => write(() => change({ action: 'save', code, revision, id: fileId })));
     on('project', op => write(() => change(op)));
-    // Work on a private image outside the edit queue. Commit only if the exact
-    // snapshot survives the run. The host never accepts a replacement image here.
-    async function persist(seq, image, signal, beforeSave, actor = socket) {
-      let saved = false;
-      try {
-        const committed = await write(async () => {
-          const w = await db.workspace(id);
-          const current = readProject(w);
-          if (current.seq !== seq || signal?.aborted || !actor.connected) return false;
-          const project = image && validate({ ...current, seq: seq + 1, database: undefined, databaseRef: image });
-          // Serialize reviewed source writes with all project saves. An external
-          // commit and a local save are two distinct transactions.
-          if (beforeSave) await beforeSave();
-          if (!image) return true;
-          if (!await shared.history.commit(actor, w, project, 'database')) return false;
-          saved = true;
-          room.emit('saved', { project });
-          return true;
-        }, actor);
-        return committed === true;
-      } finally {
-        if (image && !saved) require('./pages').retire(db.engineFile(), id, [image.id]);
-      }
-    }
     const stale = 'The project changed. No database changes saved. Review the latest version and retry.';
     on('database', async payload => {
       const { action, seq, table, offset = 0, column = 0, text, allText, token, change } = payload;
@@ -513,7 +520,59 @@ function registerWorkspace({ io, auth, db, newId, useDocker, model, issuePreview
       } finally { activeRun = undefined; running.delete(id); }
     });
   }
-  return function backgroundStatus(id, owner) {
+  // Never join an owner to a room, expose a review token, or grant direct SQL
+  // access solely because the dashboard is open.
+  async function saved(session) {
+    if (!vault || session.revoked) return [];
+    const owned = await db.list(session.user.id);
+    return session.revoked ? [] : vault.directory(session.user.id, owned);
+  }
+  function forOwner(session, id, mode) {
+    const participant = { data:{ id, owner:true, user:session.user }, get connected() { return !session.revoked; } };
+    return workspaceContext(participant, session.key, mode).shared.sync;
+  }
+  async function signIn(session) {
+    const entries = await saved(session);
+    const ids = new Set(entries.filter(link => link.autoStart && link.state === 'idle').map(link => link.workspace));
+    for (const id of ids) {
+      if (session.revoked) return;
+      forOwner(session, id, 'signin');
+    }
+  }
+  async function list(session) {
+    const entries = await saved(session);
+    return entries.map(entry => {
+      const shared = rooms.get(entry.workspace);
+      if (!shared?.sync || shared.actor.data.user.id !== session.user.id) return entry;
+      const live = shared.sync.list().find(link => link.background && link.linkId === entry.linkId);
+      if (!live) return entry;
+      const { state, message, attempts, checked, updated, count, review } = live;
+      return { ...entry, state, message, attempts, checked, updated, count,
+        pending:review?.count, conflicts:review?.conflicts };
+    });
+  }
+  async function control(session, body) {
+    const { workspace, linkId, action, interval, autoStart, confirm } = body || {};
+    if (!['refresh','resume','pause','stop','configure'].includes(action) ||
+        typeof linkId !== 'string' || typeof workspace !== 'string' || (action === 'stop' && confirm !== true))
+      return { error:'Choose a saved link and confirm the requested action.' };
+    const entries = await saved(session);
+    if (session.revoked || !entries.some(link => link.workspace === workspace && link.linkId === linkId))
+      return { error:'This saved link is unavailable.' };
+    const sync = forOwner(session, workspace, 'dashboard');
+    const current = sync.list().find(link => link.background && link.linkId === linkId);
+    if (!current) return { error:'Refresh the saved links.' };
+    if (action === 'configure' && (body.expectedInterval !== current.interval || body.expectedAutoStart !== current.autoStart))
+      return { error:'The schedule changed in another window. Review its current settings.' };
+    if (current.review && ['pause','refresh'].includes(action)) return { error:'Open the workspace to review pending changes first.' };
+    const result = await sync.request({ action, linkId, interval, autoStart });
+    try {
+      require('./audit').log(db.engineFile(), workspace, session.user.email, 'Table sync ' + action,
+        result.error ? 'Failed' : 'Success');
+    } catch { console.warn('Database activity unavailable.'); }
+    return result;
+  }
+  function backgroundStatus(id, owner) {
     const shared = rooms.get(id);
     if (!shared?.sync || shared.actor.data.user.id !== owner) return;
     const links = shared.sync.list().filter(link => link.background);
@@ -521,7 +580,9 @@ function registerWorkspace({ io, auth, db, newId, useDocker, model, issuePreview
     if (links.some(link => link.review)) return 'Review sync';
     if (links.some(link => link.blocked || link.paused)) return 'Sync paused';
     if (links.some(link => link.state === 'retrying')) return 'Reconnecting';
+    if (links.every(link => link.state === 'idle')) return 'Ready to sync';
     return links.length + ' background link' + (links.length === 1 ? '' : 's');
-  };
+  }
+  return { backgroundStatus, signIn, list, control };
 }
 module.exports = { registerWorkspace };

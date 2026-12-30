@@ -4,6 +4,7 @@ const { sql } = require('./runner');
 const { indexRows, equivalent, compare, resolve, same, SyncError } = require('./sync-merge');
 
 const maxLinks = 4;
+const intervals = [5, 15, 60, 300, 900, 3600];
 const conflict = 'Project data or permissions changed. Sync stopped to preserve local changes.';
 async function sourceRows(snapshot, item) {
   if (snapshot.page.count > 2000 || (await stat(snapshot.path)).size > 1048576)
@@ -21,7 +22,7 @@ function synchronizer({ id, socket, running, read, databaseFor, persist, take, r
     if (!socket.connected || (item.controller.signal.aborted && !['stopped','error'].includes(state))) return;
     const plan = item.plan;
     item.status = {
-      background:!!item.background, attempts:item.attempts || 0, paused:!!item.paused, blocked:!!item.blocked,
+      autoStart:!!item.autoStart, background:!!item.background, attempts:item.attempts || 0, paused:!!item.paused, blocked:!!item.blocked,
       linkId: item.id, state, message, table: item.table, engine: item.engine, interval: item.interval,
       source: item.source, twoWay: item.twoWay, count: item.count, checked: item.checked, updated: item.updated,
       review: plan && { token: plan.token, count: plan.changes.length,
@@ -30,8 +31,22 @@ function synchronizer({ id, socket, running, read, databaseFor, persist, take, r
     socket.emit('database-sync-status', item.status);
   }
   function finish(item, error, keep = false) {
-    if (!item || !links.delete(item.id)) return;
+    if (!item || !links.has(item.id)) return;
     clearTimeout(item.timer);
+    if (error && item.background && item.persisted) {
+      // A failed automatic check must stay visible when nobody is in the
+      // editor. Require an explicit stop before a new binding can be created.
+      item.session?.close();
+      item.plan = null;
+      item.blocked = true;
+      item.blockedReason = error;
+      try { manager.update(item, false, true); }
+      catch { error += ' Could not save this warning. Check the host storage.'; }
+      record('Sync blocked', 'Failed');
+      status(item, 'blocked', error);
+      return;
+    }
+    links.delete(item.id);
     item.controller.abort();
     item.session?.close();
     item.plan = null;
@@ -65,23 +80,42 @@ function synchronizer({ id, socket, running, read, databaseFor, persist, take, r
     }
     status(item, 'retrying', 'Source unavailable. Reconnecting in ' + item.delay + ' seconds.');
   }
-  function restore() {
+  function activate(mode) {
+    for (const item of links.values()) {
+      if (item.idle && (mode === 'workspace' || (mode === 'signin' && item.autoStart))) {
+        item.idle = false;
+        void tick(item);
+      }
+    }
+  }
+  function restore(mode = 'workspace') {
     for (const link of manager.restore()) {
       if (links.has(link.id) || links.size >= maxLinks) continue;
       const item = { ...link, persisted:true, needsLogin:true, controller:new AbortController(),
         base:link.twoWay ? indexRows(link.base, link.keys, link.columns.length) : undefined };
       links.set(item.id, item);
-      if (item.blocked) status(item, 'blocked', 'An earlier transaction was interrupted. Check both copies and stop this link before relinking.');
+      if (item.blocked) status(item, 'blocked', item.blockedReason || 'An earlier transaction was interrupted. Check both copies and stop this link before relinking.');
       else if (item.paused) status(item, 'paused', 'Paused. Your last saved copy remains available.');
-      else void tick(item);
+      else {
+        item.idle = true;
+        status(item, 'idle', 'Ready to start.');
+      }
     }
+    activate(mode);
   }
   function schedule(item) {
     clearTimeout(item.timer);
-    if (!links.has(item.id) || item.paused || item.blocked) return;
+    if (!links.has(item.id) || item.paused || item.blocked || item.idle) return;
     if (item.plan) {
       item.timer = setTimeout(() => item.background ? tick(item) : finish(item, 'Review expired. Local changes are preserved. Reconnect to sync again.'), 290000).unref();
-    } else item.timer = setTimeout(() => tick(item), (item.delay || item.interval) * 1000).unref();
+    } else {
+      // Long schedules exceed the connector's five-minute idle lifetime.
+      if (item.interval >= 300 && item.binding && !item.needsLogin) {
+        item.session?.close();
+        item.needsLogin = true;
+      }
+      item.timer = setTimeout(() => tick(item), (item.delay || item.interval) * 1000).unref();
+    }
   }
   function permitted(item, project) {
     return (project.dbAccessRevision || 0) === item.revision;
@@ -268,8 +302,25 @@ function synchronizer({ id, socket, running, read, databaseFor, persist, take, r
       }
       if (item.pending && action !== 'review') return { error: 'Sync is already running.' };
       if (item.blocked) return { error:'Check both copies and stop this link.' };
+      if (action === 'configure') {
+        if (!item.background || !item.persisted || !intervals.includes(interval) || typeof body.autoStart !== 'boolean')
+          return { error:'Choose a supported schedule for a saved background link.' };
+        const old = { interval:item.interval, autoStart:item.autoStart };
+        item.interval = interval;
+        item.autoStart = body.autoStart;
+        try { manager.update(item); }
+        catch { Object.assign(item, old); return { error:'Could not save the new schedule.' }; }
+        status(item, item.status.state, item.status.message);
+        if (!item.plan && !item.delay && old.interval !== interval) schedule(item);
+        return {};
+      }
       if (action === 'pause' || action === 'resume') {
         const paused = action === 'pause';
+        if (!paused && item.idle) {
+          item.idle = false;
+          void tick(item);
+          return {};
+        }
         if (paused === !!item.paused) return {};
         item.paused = paused;
         if (item.persisted) {
@@ -277,6 +328,7 @@ function synchronizer({ id, socket, running, read, databaseFor, persist, take, r
           catch { item.paused = !paused; return { error:'Unable to save the pause setting.' }; }
         }
         clearTimeout(item.timer);
+        item.idle = false;
         item.plan = null;
         if (paused) {
           if (item.binding) { item.session?.close(); item.needsLogin = true; }
@@ -287,7 +339,7 @@ function synchronizer({ id, socket, running, read, databaseFor, persist, take, r
         }
         return {};
       }
-      if (item.paused) return { error:'Resume this link first.' };
+      if (item.paused || item.idle) return { error:'Resume this link first.' };
       if (action === 'refresh') { void tick(item); return {}; }
       if (action === 'apply') return apply(item, body);
       if (action === 'review' && item.plan && body.token === item.plan.token) {
@@ -299,7 +351,7 @@ function synchronizer({ id, socket, running, read, databaseFor, persist, take, r
       }
       return { error: 'Check the latest sync status.' };
     }
-    if (!['mysql','postgres'].includes(engine) || ![5,15,60].includes(interval) || typeof twoWay !== 'boolean' ||
+    if (!['mysql','postgres'].includes(engine) || !intervals.includes(interval) || typeof twoWay !== 'boolean' ||
         confirm !== true || typeof table !== 'string' || !/^[a-z_][a-z0-9_]{0,62}$/i.test(table) || /^sqlite_/i.test(table))
       return { error: 'Choose a new table name, refresh interval and confirm the sync.' };
     const project = await read();
@@ -321,12 +373,13 @@ function synchronizer({ id, socket, running, read, databaseFor, persist, take, r
       return { error:'Connect with a saved login before enabling background sync.' };
     }
     const item = { id: randomUUID(), session, engine, table, interval, preview, background, binding,
+      autoStart:background && body.autoStart === true,
       client:background ? undefined : client, revision: project.dbAccessRevision || 0,
       twoWay, keys: view?.keys, source: view?.source, controller: new AbortController() };
     links.set(item.id, item);
     void tick(item);
     return { started: true, linkId: item.id };
   }
-  return { request, stop, detach, restore, forget, list:() => [...links.values()].map(i => i.status).filter(Boolean) };
+  return { request, stop, detach, restore, activate, forget, list:() => [...links.values()].map(i => i.status).filter(Boolean) };
 }
 module.exports = { synchronizer };

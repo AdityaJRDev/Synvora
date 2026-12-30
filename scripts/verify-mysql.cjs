@@ -208,17 +208,31 @@ async function verify() {
     const people = page.getByRole('region', { name: 'Live sync status' }).filter({ hasText: 'people_live' });
     const control = name => people.getByRole('button', { name, exact: true });
     await expect(people).toContainText('2 rows');
+    // The five-second mirror can hold the workspace database while inspecting
+    // a new revision. Pause it during the local batch, then prove it catches
+    // up independently while the other table is still awaiting approval.
+    const mirror = name => status.getByRole('button', { name, exact:true });
+    await mirror('Pause sync').click();
+    await expect(status).toContainText('Paused.');
     await button('SQL workspace').click();
     const sql = page.getByLabel('SQL editor');
-    await sql.fill("UPDATE people_live SET score='90' WHERE id='1'");
-    await sql.press('Control+Enter');
-    await expect(page.getByText(/1 statement · 1 row changed/)).toBeVisible();
-    await sql.fill("DELETE FROM people_live WHERE id='2'; INSERT INTO people_live VALUES('3','75','third')");
-    await sql.press('Control+Enter');
-    await expect(page.getByText(/2 statements · 2 rows changed/)).toBeVisible();
+    // Check the actual SQL response, including any server alert. Never replay a
+    // write just because a busy machine took longer to display the result.
+    const response = page.locator('.dbWorkbench [role="status"], .dbWorkbench [role="alert"]');
+    async function runProjectSql(query, expected) {
+      await sql.fill(query);
+      await sql.press('Control+Enter');
+      await expect(response).toHaveText(expected, { timeout:15000 });
+    }
+    await runProjectSql("UPDATE people_live SET score='90' WHERE id='1'", /1 statement · 1 row changed/);
+    await runProjectSql("DELETE FROM people_live WHERE id='2'; INSERT INTO people_live VALUES('3','75','third')",
+      /2 statements · 2 rows changed/);
     await admin.query("UPDATE lab.sync_people SET note='remote' WHERE id=1");
     await button('Back to tables').click();
     await control('Sync now').click();
+    await expect(people).toContainText('Owner review required');
+    await mirror('Resume sync').click();
+    await expect(status).toContainText('Live ·', { timeout:15000 });
     await expect(people).toContainText('Owner review required');
     await control('Review changes').click();
     const comparison = page.getByLabel('Compare sync values');
@@ -250,8 +264,38 @@ async function verify() {
       await expect(peer.getByRole('region',{name:'Live sync status'})).toHaveCount(0);
       console.log('Background save reached a teammate while the owner remained on the dashboard.');
     }
-    await page.getByText('MySQL lab', {exact:true}).click();
-    await button('Database').click();
+    await button('Sync Center').click();
+    const center = page.getByRole('dialog', {name:'Sync Center'});
+    await expect(center).toContainText('lab.sync_people');
+    const schedule = center.getByLabel('Check every');
+    await expect(center.getByLabel('Start at sign-in')).not.toBeChecked();
+    await schedule.selectOption('300');
+    await expect(schedule).toHaveValue('300');
+    await center.getByRole('button',{name:'Pause',exact:true}).click();
+    await expect(center.getByText('Paused',{exact:true})).toBeVisible();
+    await center.getByLabel('Search saved links').fill('does-not-exist');
+    await expect(center).toContainText('No matching links');
+    await center.getByLabel('Search saved links').clear();
+    if (peer) {
+      const origin = new URL(page.url()).origin;
+      const api = origin + '/api/sync-center';
+      const summary = await (await page.request.get(api)).json();
+      assert.equal(summary.links.length, 1);
+      assert.ok(!JSON.stringify(summary).includes(login));
+      assert.deepEqual((await (await peer.request.get(api)).json()).links, []);
+      const { workspace, linkId } = summary.links[0];
+      const outsider = await peer.request.post(api, {headers:{Origin:origin}, data:{ action:'resume',workspace,linkId }});
+      assert.equal(outsider.status(),409);
+      await page.setViewportSize({width:390,height:760});
+      const width = await center.evaluate(el => [el.scrollWidth, el.clientWidth]);
+      assert.ok(width[0] <= width[1]+1, 'Sync Center overflowed at mobile width');
+      if (process.env.SYNVORA_CAPTURE_CENTER === '1') await page.screenshot({path:'release/v115-mobile.png'});
+      await page.setViewportSize({width:1400,height:920});
+    }
+    await center.getByRole('button',{name:'Resume sync'}).click();
+    await expect(center.getByText('Live',{exact:true})).toBeVisible({timeout:18000});
+    await center.getByRole('button',{name:'Open database'}).click();
+    console.log('Sync Center schedule, pause, search, resume and navigation passed.');
     await button('people_live').click();
     await expect(page.getByLabel('Database rows')).toContainText('background delivered', {timeout:35000});
     await control('Stop sync').click();

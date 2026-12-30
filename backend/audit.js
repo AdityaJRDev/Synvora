@@ -19,7 +19,7 @@ function describe(event, payload) {
   if (event === 'history' && ['restore','restore-database'].includes(payload?.action)) return 'Restore';
   if (event === 'postgres' && ['connect','disconnect','forget','browse','insert','update','delete','query'].includes(payload?.action))
     return (payload.engine === 'mysql' ? 'MySQL ' : 'PostgreSQL ') + payload.action;
-  if (event === 'database-sync' && ['start','stop','refresh','apply','review','pause','resume'].includes(payload?.action))
+  if (event === 'database-sync' && ['start','stop','refresh','apply','review','pause','resume','configure'].includes(payload?.action))
     return 'Table sync ' + payload.action;
   if (event !== 'database') return;
   if (payload?.action === 'edit' && ['insert','update','delete'].includes(payload.change?.action))

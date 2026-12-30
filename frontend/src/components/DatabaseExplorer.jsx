@@ -371,8 +371,8 @@ function Panel({ model, state, close, owner }) {
   </dialog>
 }
 
-export default function DatabaseExplorer({ model, state, owner }) {
-  const [open, setOpen] = useState(false)
+export default function DatabaseExplorer({ model, state, owner, initialOpen = false }) {
+  const [open, setOpen] = useState(initialOpen)
   return <>
     <button title="Database explorer" aria-label="Database" disabled={state.status !== 'Live' || model.busy}
       onClick={() => setOpen(true)}><Database/><span className="dbLabel">Database</span>

@@ -1,6 +1,6 @@
 # Database Engine 2.0
 
-Synvora 1.14.0 Beta 1 runs SQLite on the host computer. The Windows package includes the engine. The browser edition uses the same backend. No hosted database, subscription, API key or new paid service is required.
+Synvora 1.15.0 Beta 1 runs SQLite on the host computer. The Windows package includes the engine. The browser edition uses the same backend. No hosted database, subscription, API key or new paid service is required.
 
 ## Control database access
 
@@ -108,10 +108,22 @@ node -e "console.log(require('node:crypto').randomBytes(32).toString('base64'))"
 ### What happens when you leave
 
 - Saved background links run on the host while you work in another project or minimize Synvora. Refresh **All workspaces** on the dashboard to see the latest status. This does not keep a team sharing session open.
-- After the last participating owner session signs out or expires, polling stops. Quitting the app or server stops the host. After signing in again, open the workspace to resume saved links. There is no installed Windows background service. Ordinary links still end when their initiating connection closes.
+- After the last participating owner session signs out or expires, polling stops. Quitting the app or server stops the host. After signing in again, open the workspace to resume saved links or use [Sync Center](#sync-center) to start individual links. Links set to start at sign-in resume automatically unless paused or blocked. There is no installed Windows background service. Ordinary links still end when their initiating connection closes.
 - Each saved link remembers the original source identity, columns, access revision and last successful comparison. Reopening checks the existing destination. It does not create another copy. Pending two-way edits return for owner review. Unsaved review choices are discarded.
 - For a temporary read outage, automatic retries wait 5, 10, 20, 40 and 80 seconds. **Retry now** requests an earlier attempt. After six consecutive failures the link pauses. **Pause sync** keeps the last copy and baseline. **Resume sync** reconnects and compares again. **Stop sync** removes the link, leaving the saved login and project table.
 - External writes always require owner approval. If an interrupted transaction is flagged, inspect both databases before stopping and recreating the link. Synvora does not replay a submitted write automatically.
+
+## Sync Center
+
+Open **Sync Center** on the dashboard while signed in as the workspace owner. It lists your saved PostgreSQL and MySQL links across workspaces on this host. Temporary links stay inside their workspace. Saving a login alone does not add a table here.
+
+1. Search by workspace, source, destination or engine. **Needs attention** includes pending reviews, connection problems and blocked links. **Paused or ready** shows links you can start or resume. The list refreshes every 10 seconds while visible. **Refresh saved links** updates the list without requesting a new source check.
+2. Set **Check every** for each table. Choose 5 seconds, 15 seconds, 1 minute, 5 minutes, 15 minutes or 1 hour. Every check reads the whole source table. A longer interval can reduce load. **Sync now** requests an extra check.
+3. Enable **Start at sign-in** for the tables you want running the next time you sign in to Synvora. You can also select **Start this link automatically at sign-in** when creating a saved link. Existing links from v1.14 keep this setting off. Use **Start sync** to begin a ready link now. Turning off automatic start leaves the current check schedule running.
+4. **Pause** suspends checks across restarts until you choose **Resume sync**. **Stop sync** asks for confirmation and removes the link. It keeps the project copy and saved login. To remove the credentials too, open the workspace and use **Forget connection**.
+5. For a pending two-way review, choose **Open for review**, then **Review changes** inside the workspace. Sync Center shows counts and status only. It cannot approve external writes. If a link is blocked, check permissions, schema and both copies before stopping it and linking again.
+
+Starting at sign-in means signing in to Synvora on a running host. It does not launch Synvora at Windows startup. Signing in to multiple windows on the same host shares a single scheduler per workspace. The limit remains four live links per workspace.
 
 ## Live sync
 
@@ -119,7 +131,7 @@ node -e "console.log(require('node:crypto').randomBytes(32).toString('base64'))"
 
 1. Check **Database → Access**. People with read access can see future source data and may keep copies. Choose **Only me** for private data. Back up both databases before trying two-way sync.
 2. As owner, connect to MySQL or PostgreSQL. Leave writes off for a one-way copy. For two-way sync, enable writes at sign-in and use a dedicated account with only the necessary privileges.
-3. Preview a table, enter an unused **New project table** name and optionally select **Two-way sync with owner review**. Choose 5, 15 (default) or 60 seconds, then confirm **Start live sync**.
+3. Preview a table, enter an unused **New project table** name and optionally select **Two-way sync with owner review**. Choose 5 or 15 seconds (default), 1, 5 or 15 minutes, or 1 hour, then confirm **Start live sync**.
 4. Repeat with a fresh connection for each additional table. Up to four links per workspace can mix engines, directions and intervals. The first check creates a SQLite table of text values and SQL NULLs. Keys, types and constraints stay at the source.
 5. Close the explorer and keep working. Each link has its own **Sync now** and **Stop sync**. Changes to an unrelated project table no longer end a link. Checks can wait for busy projects. The Database button shows when a review is pending.
 
@@ -134,6 +146,8 @@ Two-way sync requires a primary key and supports composite keys. MySQL requires 
 3. Independent edits to different fields combine. For example, if the team updates a score and the source corrects a name, the proposal contains both. For the same field, choose the project value, source value, custom text or SQL NULL. Concurrent inserts with the same key and edits against deleted rows require a whole-row choice. To discard all project changes for this row, choose the source row.
 4. Visit every changed row and resolve each conflict. **Apply reviewed changes** asks for confirmation before writing. **Check again** discards the pending decisions and compares current data again. Closing the review leaves the project edits intact.
 5. Synvora rechecks access and project rows, prepares any local replacement, then locks and rechecks the source in a transaction. A stale comparison is rejected. Reopen the latest comparison before approving. If constraints or value conversions reject a batch, correct the project values and check again.
+
+If **Apply reviewed changes** reports **Database busy. Try again shortly.**, another check or task is using the project database. This message appears before the write starts. Wait for the other task to finish or pause the other table, then review and confirm again. If Synvora instead reports an interrupted transaction, check both copies before taking further action.
 
 ### Try a conflict with disposable data
 

@@ -81,6 +81,7 @@ export function ExternalDatabase({ state, close, engine, setUploading }) {
   const [twoWay, setTwoWay] = useState(false)
   const [remembered, setRemembered] = useState(false)
   const [background, setBackground] = useState(false)
+  const [autoStart, setAutoStart] = useState(false)
   const profile = settings.profiles?.[engine]
   const [manual, setManual] = useState(false)
   const saved = profile && !profile.locked && !manual
@@ -104,6 +105,7 @@ export function ExternalDatabase({ state, close, engine, setUploading }) {
       setWritable(reply.writable)
       setRemembered(!!reply.remembered)
       setBackground(false)
+      setAutoStart(false)
     }
     if (reply?.view) setView({ ...reply.view, table: body.table, seq: state.project.seq })
     if (reply?.closed || !reply) {
@@ -127,11 +129,11 @@ export function ExternalDatabase({ state, close, engine, setUploading }) {
   }
   async function startSync() {
     if (!confirm((twoWay ? 'Enable two-way sync with owner review for ' : 'Sync ') + selected.schema + '.' + selected.name + ' into a new project table called ' + name +
-      ' every ' + seconds + ' seconds?' + (background ? ' This link will continue outside this workspace while signed in and resume when you reopen it.' : '') + ' This includes future changes and deletions. People with access can see and copy the data. Snapshots may remain in history and backups.')) return
+      ' every ' + seconds + ' seconds?' + (background && autoStart ? ' This link starts automatically when you sign in and runs while the host is active.' : background ? ' This link will continue outside this workspace while signed in and resume when you reopen it.' : '') + ' This includes future changes and deletions. People with access can see and copy the data. Snapshots may remain in history and backups.')) return
     setError('')
     setBusy(true)
     const reply = await state.send('database-sync', {
-      engine, action: 'start', background, twoWay: twoWay && view.twoWay, confirm: true, preview: view.preview, seq: view.seq, table: name, interval: seconds,
+      engine, action: 'start', background, autoStart:background && autoStart, twoWay: twoWay && view.twoWay, confirm: true, preview: view.preview, seq: view.seq, table: name, interval: seconds,
     }, setError)
     setBusy(false)
     if (reply?.started) close()
@@ -229,11 +231,13 @@ export function ExternalDatabase({ state, close, engine, setUploading }) {
             {!view.twoWay && <p>Enable writes and choose a table with a primary key and no generated columns for two-way sync.</p>}
             {remembered && profile && <label className="dbMode"><input type="checkbox" checked={background} disabled={busy}
               onChange={e => setBackground(e.target.checked)}/>Keep syncing in the background and save this link</label>}
+            {background && <label className="dbMode"><input type="checkbox" checked={autoStart} disabled={busy}
+              onChange={e => setAutoStart(e.target.checked)}/>Start this link automatically at sign-in</label>}
             <p>{twoWay ? 'Up to 2,000 rows and 1 MiB. Review project changes before writing to the source. Key changes become a delete and an insert.' :
-              'Each check reads up to 16 MiB. A local edit to this table stops its one-way sync.'} {background ? 'Checks continue after leaving this workspace while signed in. After restart, reopen this workspace to resume. Project writes to the source still need approval.' :
+              'Each check reads up to 16 MiB. A local edit to this table stops its one-way sync.'} {background && autoStart ? 'After signing in, this table syncs before you open the project. Source writes still require review.' : background ? 'Checks continue after leaving this workspace while signed in. After restart, reopen this workspace to resume. Project writes to the source still need approval.' :
               'Leave this workspace to end the link. Save the login and enable background sync to keep it.'}</p>
             <div className="dbControls"><label>Check source<select value={seconds} disabled={busy} onChange={e => setSeconds(Number(e.target.value))}>
-              {[5,15,60].map(n => <option key={n} value={n}>Every {n} seconds</option>)}</select></label>
+              {[5,15,60,300,900,3600].map(n => <option key={n} value={n}>Every {n < 300 ? n + ' seconds' : n / 60 + ' minutes'}</option>)}</select></label>
               <button disabled={linked || busy || !name || view.seq !== state.project.seq} onClick={startSync}>
                 {linked ? 'Four links active' : 'Start live sync'}</button></div>
           </div>

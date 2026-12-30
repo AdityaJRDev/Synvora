@@ -82,6 +82,12 @@ function createHub({ db, port = 5000, origin, useDocker = false, model, desktopK
     next();
   });
   app.get('/api/health', (_, res) => res.json({ ok: true, service: 'synvora-workspace', version }));
+  async function signIn(res, profile) {
+    const session = auth.issue(res, profile);
+    try { await syncCenter.signIn(session); }
+    catch { console.warn('Could not restore scheduled links. Check the local connection store.'); }
+    res.json(profile);
+  }
   if (desktopKey) {
     // Reserved identifier cannot be used via email login or invitation.
     app.post('/api/personal', async (req, res) => {
@@ -98,8 +104,7 @@ function createHub({ db, port = 5000, origin, useDocker = false, model, desktopK
       }
       const profile = { id: user._id, email };
       auth.revoke(req.session?.key);
-      auth.issue(res, profile);
-      res.json(profile);
+      await signIn(res, profile);
     });
   }
   app.post(['/api/register', '/api/login'], async (req, res) => {
@@ -121,8 +126,7 @@ function createHub({ db, port = 5000, origin, useDocker = false, model, desktopK
     }
     const profile = { id: user._id, email };
     auth.revoke(req.session?.key);
-    auth.issue(res, profile);
-    res.json(profile);
+    await signIn(res, profile);
   });
   app.use('/api', (req, res, next) => {
     if (!req.session) return res.status(401).json({ error: 'Sign in to continue.' });
@@ -134,9 +138,17 @@ function createHub({ db, port = 5000, origin, useDocker = false, model, desktopK
     res.clearCookie('synvora').json({ ok: true });
   });
   app.get('/api/me', (req, res) => res.json(req.user));
+  app.get('/api/sync-center', async (req, res) => {
+    res.json({ enabled:!!vault, links:await syncCenter.list(req.session) });
+  });
+  app.post('/api/sync-center', async (req, res) => {
+    const result = await syncCenter.control(req.session, req.body);
+    if (result.error) return res.status(409).json(result);
+    res.json(result);
+  });
   app.get('/api/workspaces', async (req, res) => {
     const list = await db.list(req.user.id);
-    res.json(list.map(w => ({ ...w, syncStatus:backgroundStatus(w._id, req.user.id) })));
+    res.json(list.map(w => ({ ...w, syncStatus:syncCenter.backgroundStatus(w._id, req.user.id) })));
   });
   app.post('/api/workspaces', async (req, res) => {
     const name = typeof req.body?.name === 'string' && req.body.name.trim();
@@ -181,7 +193,7 @@ function createHub({ db, port = 5000, origin, useDocker = false, model, desktopK
     try { vault = require('./connection-vault').openVault(db.engineFile(), vaultKey); }
     catch { console.warn('Saved database logins unavailable. Check the local connection store.'); }
   }
-  const backgroundStatus = registerWorkspace({ io, auth, db, newId, useDocker, model, issuePreview, teamLoopback, desktop: !!desktopKey, vault });
+  const syncCenter = registerWorkspace({ io, auth, db, newId, useDocker, model, issuePreview, teamLoopback, desktop: !!desktopKey, vault });
   return {
     server,
     async close() {
