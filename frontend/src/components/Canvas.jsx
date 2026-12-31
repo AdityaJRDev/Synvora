@@ -12,6 +12,7 @@ import { Eye } from 'lucide-react'
 import Preview from './Preview'
 import DemoDialog from './DemoDialog'
 import Help from './Help'
+import QuickOpen from './QuickOpen'
 import Walkthrough from './Walkthrough'
 import { ShareTeam } from './Team'
 import History from './History'
@@ -79,7 +80,10 @@ export default function Canvas({ room, user, leave, settings }) {
   const model = useProject(state, state.guest?.user.id || user.id)
   const recovery = useRecovery(user.id, room._id || state.settings.workspaceId, name, model)
   const [showDrafts, setShowDrafts] = useState(false)
-  const [git, setGit] = useState(!!room.openGit)
+  const [git, setGit] = useState(room.openGit ? 'Changes' : null)
+  const databaseButton = useRef(null)
+  const helpButton = useRef(null)
+  const [focused, setFocused] = useState(false)
   const [history, setHistory] = useState(false)
   const owner = room.tenantId === user.id
   const { file, dirty, save } = model
@@ -99,6 +103,7 @@ export default function Canvas({ room, user, leave, settings }) {
     setGuideRun(0)
   }
   function openDemo(id, mine) {
+    setFocused(false)
     setOffer(null)
     setCanvas(false)
     setGuideRun(0)
@@ -118,6 +123,7 @@ export default function Canvas({ room, user, leave, settings }) {
     if (innerWidth <= 800) setShowTree(false)
   }
   function showSite() {
+    setFocused(false)
     setGuideRun(n => n + 1)
     setPrivatePreview(true)
     if (innerWidth <= 800) {
@@ -202,50 +208,89 @@ export default function Canvas({ room, user, leave, settings }) {
     if (personal) return setPositions({})
     for (const [tile, { x, y }] of Object.entries(defaults)) send('tile-moved', { tile, x, y })
   }
+  function switchView() {
+    setFocused(false)
+    closePreview()
+    if (personal && !positions && file) setPositions(state.layout)
+    setCanvas(!canvas)
+  }
+  function togglePreview() {
+    setFocused(false)
+    setCanvas(false)
+    if (preview) closePreview()
+    else setPrivatePreview(true)
+    if (innerWidth <= 800) setShowTree(false)
+  }
+  function jumpTo(place) {
+    if (!model.open(place.id)) return
+    setCanvas(false)
+    if (innerWidth <= 800) setShowTree(false)
+    setJump(place)
+  }
+  function openGit(tab) {
+    closePreview()
+    setGit(tab)
+  }
+  const live = status === 'Live'
+  const editor = !model.viewer && !model.busy
+  const database = state.settings.database && model.databaseAccess?.mode !== 'none'
+  const commands = [
+    editor && ['New file','Project',()=>model.ask('file'),'create'],
+    editor && ['New folder','Project',()=>model.ask('folder'),'create'],
+    editor && ['Export project','Project',()=>model.ask('export'),'zip backup download'],
+    !canvas && !preview && [focused ? 'Exit focus' : 'Focus editor','View',()=>setFocused(!focused),'distraction free maximize'],
+    !canvas && !focused && [showTree ? 'Hide explorer' : 'Show explorer','View',()=>setShowTree(!showTree),'files'],
+    (preview || pages.length) && [preview ? 'Close preview' : 'Open website preview','View',togglePreview,'html site'],
+    innerWidth > 800 && [canvas ? 'Switch to editor' : 'Switch to canvas','View',switchView,'layout'],
+    live && database && !model.busy && ['Database explorer','Data',()=>databaseButton.current?.click(),'sql csv tables sync'],
+    live && !model.viewer && state.settings.history && [owner ? 'Version history' : 'Checkpoint','Project',()=>setHistory(true),'restore checkpoint'],
+    !model.viewer && !!recovery.items.length && ['Recover drafts','Project',()=>{closePreview();setShowDrafts(true)}],
+    live && owner && ['Git changes','Git',()=>openGit('Changes'),'source control commit'],
+    live && owner && ['Compare branches','Git',()=>openGit('Branches'),'merge switch'],
+    live && owner && ['GitHub pull requests','Git',()=>openGit('Pull requests'),'pr reviews'],
+    live && owner && ['GitHub repository','Git',()=>openGit('GitHub'),'push pull fetch'],
+    live && !model.viewer && ['Branch board','Team',()=>openGit('Team'),'proposal review'],
+    live && owner && ['Share workspace','Team',()=>setShare(true),'internet wifi relay'],
+    owner && ['Invite local member','Team',()=>setInvite(true)],
+    ['Help and settings','Synvora',()=>helpButton.current?.click(),'preferences shortcuts'],
+  ]
   const content = {
-    editor: file && <Editor model={model} reportError={setError} jump={jump}/>,
+    editor: file && <Editor model={model} reportError={setError} jump={jump} showOutput={() => setFocused(false)}/>,
     console: <Console state={state} model={model} run={() => save(true)} />,
     chat: <Chat state={state} python={model.isPython && state.settings.python} sql={model.isSql && state.settings.sql}
       user={state.guest?.user || user}/>,
   }
   return <div style={{ '--code-size': settings.preferences.size }}
-    className={'workspace' + (canvas ? '' : ' docked') + (showTree && !canvas ? ' withTree' : '') + (preview ? ' previewing' : '')}>
+    className={'workspace' + (canvas ? '' : ' docked') + (focused ? ' focused' : showTree && !canvas ? ' withTree' : '') + (preview ? ' previewing' : '')}>
     <header>
       <button title="All workspaces" onClick={() => {
         if (!dirty || confirm(recovery.flush() ? 'Leave and keep unsaved edits in local Drafts?' :
           'Local storage failed. Leave and lose unsaved edits?')) leave()
       }}><ArrowLeft/></button>
-      {!canvas && <button title="Toggle explorer" aria-pressed={showTree} onClick={() => setShowTree(!showTree)}><PanelLeft/></button>}
+      {!canvas && !focused && <button title="Toggle explorer" aria-pressed={showTree} onClick={() => setShowTree(!showTree)}><PanelLeft/></button>}
+      {file && <QuickOpen model={model} commands={commands} jump={jumpTo}/>}
+      {focused && <button className="focusExit" onClick={()=>setFocused(false)}>Exit focus</button>}
       <img width="25" src="/favicon.svg" alt="Synvora"/>
       <strong className="project">{name}</strong>
       {state.guest && <span className="guestRole">{state.guest.role}</span>}
       <span className={'status ' + (status === 'Live' ? 'live' : '')}><i className="dot"/>{status}</span>
       {status === 'Sync paused' && <button className="primary" onClick={state.retrySync}>Retry sync</button>}
       <div className="spacer"/>
-      <Help {...settings} action={sample && !demo && !canvas ? () => setGuided(!guided) : null}
+      <Help {...settings} trigger={helpButton} action={sample && !demo && !canvas ? () => setGuided(!guided) : null}
         label={guided ? 'Hide walkthrough' : 'Show walkthrough'}/>
-      {file && state.settings.database && model.databaseAccess.mode !== 'none' && <DatabaseExplorer initialOpen={!!room.openDatabase} model={model} state={state} owner={owner}/>}
+      {file && database && <DatabaseExplorer trigger={databaseButton} initialOpen={!!room.openDatabase} model={model} state={state} owner={owner}/>}
       {!!recovery.items.length && !model.viewer && file &&
         <button onClick={() => { closePreview(); setShowDrafts(true) }}>Recover · {recovery.items.length}</button>}
-      {!owner && !model.viewer && file && <button disabled={status !== 'Live'} onClick={() => { closePreview(); setGit(true) }}><GitBranch/>Branch board</button>}
-      {owner && file && <button disabled={status !== 'Live'} onClick={() => { closePreview(); setGit(true) }} title="Source control"><GitBranch/>Git</button>}
+      {!owner && !model.viewer && file && <button disabled={status !== 'Live'} onClick={() => openGit('Changes')}><GitBranch/>Branch board</button>}
+      {owner && file && <button disabled={status !== 'Live'} onClick={() => openGit('Changes')} title="Source control"><GitBranch/>Git</button>}
       {file && !model.viewer && state.settings.history && <button disabled={status !== 'Live'} onClick={() => setHistory(true)}>
         <HistoryIcon/>{owner ? 'History' : 'Checkpoint'}</button>}
       {available && !demo && (available.mine ?
         <button onClick={state.leaveDemo}>Stop presenting</button> :
         <button className="followDemo" title={available.presenter + ' is presenting'} onClick={() => setOffer(available)}>Follow demo</button>)}
       {file && (pages.length > 0 || preview) && <button className="previewToggle" aria-pressed={preview}
-        title="Run trusted website code on this device" onClick={() => {
-          setCanvas(false)
-          if (preview) closePreview()
-          else setPrivatePreview(true)
-          if (innerWidth <= 800) setShowTree(false)
-        }}><Eye/>Preview</button>}
-      <button className="viewToggle" onClick={() => {
-        closePreview()
-        if (personal && !positions && file) setPositions(state.layout)
-        setCanvas(!canvas)
-      }}>{canvas ? <><PanelsTopLeft/> Editor</> : <><LayoutGrid/> Canvas</>}</button>
+        title="Run trusted website code on this device" onClick={togglePreview}><Eye/>Preview</button>}
+      <button className="viewToggle" onClick={switchView}>{canvas ? <><PanelsTopLeft/> Editor</> : <><LayoutGrid/> Canvas</>}</button>
       <div className="people" title={people.join(', ')}>{people.slice(0, 4).map(p => <span className="avatar" key={p}>{p[0]}</span>)}{people.length} online</div>
       {window.synvoraDesktop && !room.invite && <NewWindow/>}
       {room.tenantId === user.id && <button onClick={() => setInvite(true)}><UserPlus/> Invite</button>}
@@ -257,7 +302,7 @@ export default function Canvas({ room, user, leave, settings }) {
     {recovery.problem && <p className="draftWarning" role="alert">Draft storage unavailable. Save or export before leaving.</p>}
     {showDrafts && <WorkspaceDrafts recovery={recovery} model={model} close={() => setShowDrafts(false)}/>}
     {git && !owner && !model.viewer && file && status === 'Live' && <Suspense fallback={null}><EditorBoard state={state} close={() => setGit(false)}/></Suspense>}
-    {git && owner && file && status === 'Live' && <Suspense fallback={null}><SourceControl state={state} model={model} close={() => setGit(false)}/></Suspense>}
+    {git && owner && file && status === 'Live' && <Suspense fallback={null}><SourceControl initialTab={git} state={state} model={model} close={() => setGit(false)}/></Suspense>}
     {history && <History state={state} model={model} owner={owner} close={() => setHistory(false)}/>}
     {invite && <Invite id={room._id} close={() => setInvite(false)}/>}
     {offer && <DemoDialog offer={offer} state={state} owner={owner} close={() => setOffer(null)} open={openDemo}/>}
@@ -266,7 +311,7 @@ export default function Canvas({ room, user, leave, settings }) {
     {share && <ShareTeam state={state} code={code} setCode={setCode} close={() => setShare(false)}/>}
     {model.dialog && <ProjectDialog model={model} name={name} seq={state.project.seq} exported={setExported}/>}
     <div className="workspaceBody">
-    {file && !canvas && showTree && <Explorer model={model} owner={room.tenantId === user.id}
+    {file && !focused && !canvas && showTree && <Explorer model={model} owner={room.tenantId === user.id}
       onPick={() => { if (innerWidth <= 800) setShowTree(false) }}/>}
     {error && <div className="toast" role="alert">{error}<button onClick={() => setError('')} title="Dismiss"><X/></button></div>}
     <main className="surface dotted" onPointerDown={e => start(e)} onPointerMove={move} onPointerUp={end} onPointerCancel={end}

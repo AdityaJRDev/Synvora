@@ -70,6 +70,10 @@ function registerWorkspace({ io, auth, db, newId, useDocker, model, issuePreview
       const w = await db.workspace(id);
       if (!w || (w.tenantId !== session.user.id && !w.members.includes(session.user.id))
           || !auth.get(socket.request)) return next(new Error('Access denied'));
+      // Local profiles only. A failed recency update must not block editing.
+      try { await db.home(session.user.id,id,'opened',Date.now()); }
+      catch { console.warn('Could not update recent workspaces.'); }
+      if (!auth.get(socket.request)) return next(new Error('Access denied'));
       sessionKeys.set(socket, session.key);
       socket.data = { id, user: session.user, owner: w.tenantId === session.user.id, name: w.name };
       socket.join('session:' + session.key);

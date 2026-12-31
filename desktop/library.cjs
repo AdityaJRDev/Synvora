@@ -16,8 +16,9 @@ function checkLibrary(db) {
   const schema = objects.some(row => row.name === 'engine_versions') ? {
     ...tables, engine_versions: 'workspace,id,bytes,blocks', engine_blocks: 'workspace,id,data',
   } : tables;
-  const allowed = objects.some(row => row.name === 'database_audit')
-    ? { ...schema, database_audit: 'workspace,time,actor,operation,outcome' } : schema;
+  const allowed = { ...schema };
+  if (objects.some(row => row.name === 'database_audit')) allowed.database_audit = 'workspace,time,actor,operation,outcome';
+  if (objects.some(row => row.name === 'workspace_home')) allowed.workspace_home = 'userId,workspaceId,pinned,archived,opened';
   if (objects.length !== Object.keys(allowed).length || objects.some(row =>
     row.type !== 'table' || !Object.hasOwn(allowed, row.name) || !/^CREATE TABLE /i.test(row.sql))) {
     throw new Error('Choose a Synvora SQLite library from a compatible version.');

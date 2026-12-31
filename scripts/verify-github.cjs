@@ -45,21 +45,33 @@ async function run(binary) {
     await expect(button('Branches')).toBeEnabled({timeout:25000});
     await button('Branches').click();
     await expect(git).toContainText('Current');
-    await page.screenshot({path:path.join(__dirname,'../release/v118-github' + (binary ? '-desktop' : '') + '.png')});
+    await page.screenshot({path:path.join(__dirname,'../release/v20-github' + (binary ? '-desktop' : '') + '.png')});
     const branch = git.locator('.gitBranch').filter({ hasText:'change-the-title' }).first();
     await branch.getByRole('button',{name:'Compare'}).click();
     await expect(git.getByText(/Branch differences ·/)).toBeVisible({timeout:20000});
     await expect(git).toContainText('origin/change-the-title');
     await expect(button('Back')).toBeEnabled({timeout:20000});
-    page.once('dialog',dialog=>dialog.accept());
-    await button('Back').click();
+    const leaveComparison = dialog=>dialog.accept();
+    page.on('dialog',leaveComparison);
+    try { await button('Back').click(); }
+    finally { page.off('dialog',leaveComparison); }
     await button('Pull requests').click();
     await button('Load pull requests').click();
     await expect(button('Open by number')).toBeVisible({timeout:30000});
     await git.locator('.prRow').first().click();
     await expect(git.getByText(/Changed files ·/)).toBeVisible({timeout:65000});
     await expect(button('Submit review')).toHaveCount(0);
-    await page.screenshot({path:path.join(__dirname,'../release/v118-pulls' + (binary ? '-desktop' : '') + '.png')});
+    await page.screenshot({path:path.join(__dirname,'../release/v20-pulls' + (binary ? '-desktop' : '') + '.png')});
+    // The board lives only in this disposable workspace. All GitHub access stays anonymous.
+    if (await button('Share patch with team').count()) {
+      page.once('dialog',dialog=>dialog.accept());
+      await button('Share patch with team').click();
+      await expect(git.getByText('Team feedback · 0')).toBeVisible({timeout:65000});
+      await button('Team').click();
+      await expect(git.getByText(/Pull request #/)).toBeVisible();
+      await expect(git.getByLabel('Line differences')).toBeVisible();
+      console.log('Verified a live public GitHub patch on a private test board.');
+    }
     await button('Close Git').click();
     await expect(page.getByLabel('Open index.html',{exact:true})).toBeVisible();
     console.log('GitHub public clone, commit history, anonymous fetch, remote branch comparison, public pull review and push restrictions passed.');

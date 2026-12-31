@@ -24,8 +24,15 @@ async function mongoStore(uri) {
     async createUser(user) { await User.create(user); },
     async createWorkspace(doc) { await Workspace.create(doc); },
     async list(id) {
-      return plain(await Workspace.find({ $or: [{ tenantId: id }, { members: id }] })
-        .select('name tenantId').sort({ createdAt: -1 }));
+      const [rooms, user] = await Promise.all([
+        Workspace.find({ $or: [{ tenantId: id }, { members: id }] }).select('name tenantId').sort({ createdAt: -1 }),
+        User.findById(id).select('home').lean(),
+      ]);
+      return plain(rooms).map(room => ({ ...room, ...user?.home?.[room._id] }));
+    },
+    async home(userId, workspaceId, field, value) {
+      if (!/^[a-f0-9]{24}$/.test(workspaceId) || !['pinned','archived','opened'].includes(field)) throw Error('Invalid home setting');
+      await User.updateOne({ _id:userId },{ $set:{ ['home.' + workspaceId + '.' + field]:value } });
     },
     async workspace(id) { return plain(await Workspace.findById(id).select('-history')); },
     async versions(id) { return plain((await Workspace.findById(id).select('history')).history || []); },
@@ -70,6 +77,11 @@ function sqliteStore(file) {
       workspaceId TEXT REFERENCES workspaces, userId TEXT REFERENCES users,
       PRIMARY KEY (workspaceId, userId)
     );
+    CREATE TABLE IF NOT EXISTS workspace_home (
+      userId TEXT REFERENCES users, workspaceId TEXT REFERENCES workspaces,
+      pinned INTEGER DEFAULT 0, archived INTEGER DEFAULT 0, opened INTEGER DEFAULT 0,
+      PRIMARY KEY(userId, workspaceId)
+    );
     CREATE TABLE IF NOT EXISTS messages (
       _id TEXT PRIMARY KEY, workspaceId TEXT REFERENCES workspaces,
       sender TEXT NOT NULL, message TEXT NOT NULL, timestamp TEXT NOT NULL
@@ -109,8 +121,17 @@ function sqliteStore(file) {
     createUser: u => query('INSERT INTO users VALUES (?,?,?)').run(u._id, u.email, u.passwordHash),
     createWorkspace: w => query('INSERT INTO workspaces (_id,tenantId,name,code,project) VALUES (?,?,?,?,?)')
       .run(w._id, w.tenantId, w.name, w.code, w.project ? JSON.stringify(w.project) : null),
-    list: id => query(`SELECT _id, name, tenantId FROM workspaces WHERE tenantId=? OR
-      _id IN (SELECT workspaceId FROM members WHERE userId=?) ORDER BY rowid DESC`).all(id, id),
+    list: id => query(`SELECT w._id, w.name, w.tenantId, h.pinned, h.archived, h.opened
+      FROM workspaces w LEFT JOIN workspace_home h ON h.workspaceId=w._id AND h.userId=?
+      WHERE w.tenantId=? OR w._id IN (SELECT workspaceId FROM members WHERE userId=?)
+      ORDER BY w.rowid DESC`).all(id,id,id).map(({ pinned,archived,opened,...room }) =>
+        pinned === null ? room : { ...room,pinned:!!pinned,archived:!!archived,opened }),
+    home(userId, workspaceId, field, value) {
+      if (!['pinned','archived','opened'].includes(field)) throw Error('Invalid home setting');
+      query(`INSERT INTO workspace_home (userId,workspaceId,${field}) VALUES (?,?,?)
+        ON CONFLICT(userId,workspaceId) DO UPDATE SET ${field}=excluded.${field}`)
+        .run(userId,workspaceId,Number(value));
+    },
     workspace(id) {
       const w = query('SELECT _id,tenantId,name,layout,code,revision,project FROM workspaces WHERE _id=?').get(id);
       if (!w) return null;

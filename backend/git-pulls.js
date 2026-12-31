@@ -49,7 +49,7 @@ function summary(pr) {
     baseHash:pr.base?.sha, hash:pr.head?.sha, state:pr.merged ? 'merged' : pr.state };
 }
 
-async function pulls({ repo, state, body, personal, check, live, remoteRef, validBranch }, api = request) {
+async function pulls({ repo, state, body, personal, check, live, remoteRef, validBranch, board }, api = request) {
   const signed = body.authenticated === true;
   const { op, number } = body;
   const write = ['create','review','invite','merge'].includes(op);
@@ -99,8 +99,14 @@ async function pulls({ repo, state, body, personal, check, live, remoteRef, vali
   const pr = await send(detail);
   const info = summary(pr);
   check(info.number === number && sha(info.hash) && sha(info.baseHash),'GitHub returned incomplete branch information.');
-  if (op === 'detail') {
-    const [files,reviews] = await Promise.all([send(detail + '/files?per_page=100'),send(detail + '/reviews?per_page=100')]);
+  if (op === 'detail' || op === 'board') {
+    if (op === 'board') {
+      check(body.confirm === true && state.head,'Commit first and confirm sharing this patch.');
+      check(info.hash === body.hash && info.baseHash === body.baseHash && info.base === body.base,
+        'Pull request changed. Reload and review again.');
+    }
+    const [files,reviews] = await Promise.all([send(detail + '/files?per_page=100'),
+      op === 'board' ? [] : send(detail + '/reviews?per_page=100')]);
     const latest = summary(await send(detail));
     check(latest.hash === info.hash && latest.baseHash === info.baseHash && latest.state === info.state,
       'This pull request changed during review. Open it again.');
@@ -112,6 +118,18 @@ async function pulls({ repo, state, body, personal, check, live, remoteRef, vali
         kind:file.status, add:file.additions, remove:file.deletions,
         patch, clipped:!patch || patch.length !== file.patch.length };
     });
+    if (op === 'board') {
+      // Only share the complete patch we just verified against GitHub. Do not
+      // forward account, repository, author, review or private branch details.
+      const file = changed.find(f=>f.path === body.path);
+      check(file && !file.clipped && file.patch === body.patch && file.path.length < 1024,
+        'Choose a complete and unchanged patch. Reload the pull request and review it again.');
+      const patch = { lines:file.patch.split('\n'),clipped:false };
+      check(patch.lines.length <= 2500 && Buffer.byteLength(JSON.stringify(patch)) <= 80000,
+        'Choose a smaller text patch under 80 KB and 2,500 lines.');
+      check(live(),'Session ended.');
+      return board.open(state,{ meta:{path:file.path,number,tip:info.hash,baseHash:info.baseHash},patch });
+    }
     return { ...info, description:short(pr.body,6000), files:changed, total:pr.changed_files,
       reviewers:(pr.requested_reviewers || []).map(login),
       reviews:reviews.map(row => ({ author:login(row.user), state:row.state, body:short(row.body,1600),

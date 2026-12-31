@@ -1,5 +1,5 @@
 .homeTitle { flex-wrap: wrap; gap: 16px; margin-bottom: 10px }
-.homeTitle button, .workspace header .hosting, .typing[aria-pressed=true] { background: #28351e; color: var(--accent); border-color: #475936 }
+.workspace header .hosting, .typing[aria-pressed=true] { background: #28351e; color: var(--accent); border-color: #475936 }
 .teamPanel { width: min(470px,95vw); max-height: 90dvh; color: #f4f5f7 }
 .teamPanel h2 { margin: 10px 0 18px }
 .teamPanel .stack { gap: 16px; font-size: 14px; grid-template-columns: minmax(0, 1fr) }

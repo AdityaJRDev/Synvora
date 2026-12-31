@@ -46,6 +46,14 @@ Before switching or merging, save all drafts, commit active file changes, close 
 5. Enter a GitHub username to **Request review**. To review another person's contribution, choose **Comment**, **Approve** or **Request changes**. Add a summary, check the commit and select **Submit review**. Authors can comment on their own requests. A GitHub review refers to the displayed head commit. If either branch changes, reload and review again.
 6. Check the complete conversation, checks and merge policy on GitHub. If appropriate, expand **Merge on GitHub** and confirm the merge commit. Synvora sends the reviewed head SHA to GitHub and uses the signed-in account's permissions. Check the base branch again after concurrent changes. A remote merge leaves the local project untouched. Fetch, switch and pull when ready.
 
+### Review a GitHub patch with workspace editors
+
+1. Select **Git → Pull requests**, open a request and select a changed file. Read the patch carefully. It may include private source or deleted lines.
+2. Choose **Share patch with team**. This replaces the current board and clears its feedback. Confirm only when every current and joining workspace editor, including invited editors, may see this patch. Teammates do not need GitHub access. Viewers cannot join the board.
+3. Synvora checks the base and head against GitHub again and verifies the selected patch. A changed or incomplete patch cannot be shared. The board includes the path, pull request number, commit IDs and patch. It also identifies the local branch that will be used for any branch proposals.
+4. Editors use **Branch board** to respond. The owner can stay on the selected file to see **Team feedback** or open **Git → Team** to manage proposals. A proposal starts at the local branch tip, even if GitHub has a different commit. If new commits arrive, reload the request and share the updated file again.
+5. Local feedback never posts to GitHub. To submit a GitHub review, write a separate summary and confirm the account and destination. Ending the board removes its temporary notes.
+
 ### GitHub limits
 
 - Public reads use GitHub's API allowance. Signed access uses the active github.com account in GitHub CLI. Synvora doesn't need a paid API or a server. Check your repository workflow settings, quotas and billing before publishing. GitHub may send notifications or run workflows. Missing permission, a protected branch or a rate limit can prevent an action.

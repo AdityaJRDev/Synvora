@@ -371,10 +371,10 @@ function Panel({ model, state, close, owner }) {
   </dialog>
 }
 
-export default function DatabaseExplorer({ model, state, owner, initialOpen = false }) {
+export default function DatabaseExplorer({ model, state, owner, initialOpen = false, trigger }) {
   const [open, setOpen] = useState(initialOpen)
   return <>
-    <button title="Database explorer" aria-label="Database" disabled={state.status !== 'Live' || model.busy}
+    <button ref={trigger} title="Database explorer" aria-label="Database" disabled={state.status !== 'Live' || model.busy}
       onClick={() => setOpen(true)}><Database/><span className="dbLabel">Database</span>
       {owner && state.sync?.length > 0 && <span className="dbPulse" title="Live tables">
         {state.liveLinks.some(link => link.review) ? 'Review' : state.liveLinks.length ? state.liveLinks.length + ' linked' : 'Sync off'}</span>}</button>

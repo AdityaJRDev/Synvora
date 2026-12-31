@@ -14,7 +14,7 @@ import { oneDark } from '@codemirror/theme-one-dark'
 
 const setup = { foldGutter: false, highlightActiveLine: true }
 
-export function Editor({ model, reportError, jump }) {
+export function Editor({ model, reportError, jump, showOutput }) {
   const { file, draft, save, change, conflict, discard, busy, runnable, ask } = model
   const [watch, setWatch] = useState(null)
   const watching = model.streams.find(edit => edit.peer === watch && edit.fileId === file.id)
@@ -28,8 +28,11 @@ export function Editor({ model, reportError, jump }) {
     const handle = requestAnimationFrame(() => {
       const view = editor.current
       if (!view) return
-      const match = jump.find ? view.state.doc.toString().indexOf(jump.find) : -1
-      const anchor = match >= 0 ? match : view.state.doc.line(Math.min(jump.line || 1, view.state.doc.lines)).from
+      const line = view.state.doc.line(Math.min(jump.line || 1, view.state.doc.lines))
+      const match = jump.column !== undefined ?
+        (line.text.slice(jump.column,jump.column+jump.find.length) === jump.find ? line.from+jump.column : -1) :
+        jump.find ? view.state.doc.toString().indexOf(jump.find) : -1
+      const anchor = match >= 0 ? match : line.from
       view.dispatch({ selection: { anchor, head: match >= 0 ? anchor + jump.find.length : anchor }, scrollIntoView: true })
       view.focus()
     })
@@ -56,7 +59,10 @@ export function Editor({ model, reportError, jump }) {
     if ((e.metaKey || e.ctrlKey) && ['s', 'Enter'].includes(e.key)) {
       e.preventDefault()
       e.stopPropagation()
-      if (!watching) save(e.key === 'Enter')
+      if (!watching) {
+        if (e.key === 'Enter') showOutput()
+        save(e.key === 'Enter')
+      }
     }
   }}>
     <Tabs model={model}/>
@@ -91,7 +97,7 @@ export function Editor({ model, reportError, jump }) {
         <><span>{draft ? 'Unsaved edits' : <><Check/> Saved</>}</span>
           <button onClick={() => save()} disabled={!draft || busy} title="Save (Ctrl+S)"><Save/> Save</button>
           {/\.html$/i.test(name) && <button className="primary" onClick={() => ask('export')} disabled={busy}>Export site</button>}
-          {runnable && <button className="primary" onClick={() => save(true)} disabled={busy} title="Save and run (Ctrl+Enter)"><Play fill="currentColor"/> Run</button>}</>}
+          {runnable && <button className="primary" onClick={() => { showOutput(); save(true) }} disabled={busy} title="Save and run (Ctrl+Enter)"><Play fill="currentColor"/> Run</button>}</>}
       </>}
     </footer>
     {model.reviewing && conflict && !file.missing && <MergeReview model={model}/>}

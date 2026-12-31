@@ -1,0 +1,80 @@
+.dashboard.home { background:radial-gradient(ellipse at 37% 0%,#1b1f21,transparent 62%),#101114 }
+.dashboard.home main { max-width:1140px; padding:clamp(30px,5vh,68px) 30px 64px }
+.home header { background:#141518; min-height:64px; height:auto; flex-wrap:wrap; padding-block:10px }
+.home .betaBadge { font:11px var(--mono); background:#c0fc7610; border:1px solid #c0fc7633; padding:4px 8px; color:var(--accent); border-radius:6px }
+.home .homeTitle { margin-bottom:24px; flex-wrap:wrap; gap:10px }
+.home .homeTitle h1 { font-size:clamp(32px,4vw,42px); margin:0 }
+.homeLaunch { display:grid; grid-template-columns:minmax(0,2.2fr) minmax(266px,1fr); gap:18px; margin-bottom:36px }
+.quickCreate,.exampleGrid { background:#191b20; border:1px solid #34373e; border-radius:16px; overflow:hidden }
+.quickCreate { position:relative; isolation:isolate; padding:26px; display:flex; flex-direction:column; justify-content:center; background:linear-gradient(106deg,#1a1c20 40%,#232e26); border-color:#3b463d }
+.homeArt { width:310px; position:absolute; z-index:-1; right:-52px; top:-40px; color:var(--accent); opacity:.72; pointer-events:none; mask-image:linear-gradient(black 52%,transparent 87%) }
+.quickCreate h2 { font-size:27px; margin-top:8px; letter-spacing:-.035em }
+.home .quickCreate .create { margin:20px 0 15px; gap:10px }
+.quickCreate .create input { background:#111317; padding:12px 14px }
+.home .quickCreate .starters { margin:0 }
+.home .quickCreate .starters button { background:#171a1d; font-size:13px; border:1px solid #383d43; padding:8px 10px }
+.home .quickCreate .starters button:hover { background:#2a3030 }
+.quickCreate .starters button svg { color:#b9c4d2 }
+.home .exampleGrid { padding:17px 20px; display:grid; gap:2px; align-content:center }
+.exampleGrid .row { margin-bottom:8px }
+.exampleGrid .row span { color:var(--muted); font-size:12px }
+.home .exampleGrid button { background:none; border:0; padding:7px 8px; margin:0 -6px; justify-content:start; text-align:left; white-space:normal; gap:11px; font-size:14px }
+.home .exampleGrid button:hover { background:#252830 }
+.exampleGrid button svg:first-child { background:#293827; color:var(--accent); border-radius:7px; width:29px; height:29px; padding:6px }
+.exampleGrid button:nth-of-type(2) svg:first-child { background:#322c48; color:#c4b2ff }
+.exampleGrid button:nth-of-type(3) svg:first-child { background:#3c3024; color:#ffc077 }
+.exampleGrid button:nth-of-type(4) svg:first-child { background:#1d3343; color:#7dcbff }
+.exampleGrid button svg:last-child { color:#9197a1; margin-left:auto; width:15px }
+.home .workspaceListHeader { margin:0 0 14px; gap:8px }
+.home .workspaceListHeader h3 { font-size:21px; letter-spacing:-.025em }
+.workspaceListHeader button { font-size:13px; padding:8px 10px }
+.homeFilters,.homeFilters [role=group],.findRoom,.projectRow { display:flex; gap:8px; align-items:center }
+.homeFilters { flex-wrap:wrap; margin-bottom:14px }
+.homeFilters [role=group] { gap:3px; flex-wrap:wrap; margin-right:auto }
+.homeFilters button,.projectRow button { background:none; border:0; font-size:13px; color:#abb0bb; padding:8px 10px }
+.homeFilters button[aria-pressed=true] { background:#2b3030; color:var(--accent) }
+.findRoom,.homeFilters select { background:#17191e; border-radius:9px; border:1px solid var(--border); color:#c6cad3; font:inherit; font-size:13px; padding:0 10px; height:38px }
+.findRoom { max-width:100%; width:232px }
+.findRoom:focus-within { border-color:var(--accent) }
+.findRoom input,.findRoom button { background:none; padding:0; border:none; outline:none }
+.findRoom button:focus-visible { outline:2px solid var(--accent) }
+.projectList { background:#191b20; border:1px solid var(--border); border-radius:14px; overflow:hidden }
+.projectRow { padding:0 16px 0 8px; gap:4px }
+.projectRow+.projectRow { border-top:1px solid #2b2e35 }
+.projectRow:hover,.projectRow:focus-within { background:#202328 }
+.projectRow .openRoom { flex:1; min-width:0; white-space:normal; text-align:left; gap:14px; padding-block:14px; justify-content:start }
+.projectRow .openRoom:hover { background:none }
+.openRoom i { padding:9px; background:#303b2a; color:#c4fa92; border-radius:10px; display:flex }
+.openRoom i.joined { background:#2c2d45; color:#b4b8ff }
+.openRoom strong { flex:1; font-size:15px; color:#f0f2f6; overflow-wrap:anywhere }
+.openRoom small { color:#becfff }
+.openRoom time { width:140px; text-align:right; font-size:12px; font-weight:500 }
+.projectRow button[aria-pressed=true] { color:var(--accent) }
+.projectRow button[aria-pressed=true] svg { fill:#c0fc7622 }
+.projectRow button:focus-visible { outline-offset:-3px }
+.homeEmpty { padding:28px; text-align:center; display:grid; gap:10px }
+@media(max-width:960px) {
+  .homeLaunch { grid-template-columns:minmax(0,1fr) }
+  .home .exampleGrid { grid-template-columns:repeat(2,minmax(0,1fr)); column-gap:20px }
+  .exampleGrid .row { grid-column:1/-1 }
+  .homeFilters [role=group] { width:100% }
+  .home .homeLaunch { margin-bottom:24px }
+}
+@media(max-width:660px) {
+  .dashboard.home main { padding:24px 14px }
+  .home .homeTitle h1 { width:100% }
+  .homeTitle .spacer { display:none }
+  .home .homeTitle { justify-content:flex-start }
+  .homeArt { right:-116px; opacity:.45 }
+  .home .exampleGrid,.quickCreate { padding:16px }
+  .home .exampleGrid button { font-size:13px; gap:6px }
+  .exampleGrid button svg:last-child,.openRoom time { display:none }
+  .findRoom { min-width:110px; flex:1 }
+  .homeFilters [role=group] button { padding:7px 6px; font-size:12px }
+  .projectRow { padding-inline:4px }
+  .projectRow button { padding:7px }
+  .projectRow .openRoom { display:grid; grid-template-columns:auto minmax(0,1fr); gap:3px 10px }
+  .openRoom i { grid-row:1/3 }
+  .openRoom small { grid-column:2 }
+  .home .workspaceListHeader h3 { font-size:17px }
+}

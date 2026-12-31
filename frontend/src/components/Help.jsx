@@ -5,8 +5,10 @@ import { api } from '../store/api'
 import './Help.css'
 
 const topics = [
+  ['Quick open and search', 'Use Ctrl+K for commands, Ctrl+Shift+O for files or Ctrl+Shift+F for code. Pick a matching line with the arrow keys and press Enter. Code search includes local drafts and skips archived files. Search for Focus editor to hide chat and output while writing.'],
+  ['Organize workspaces', 'Search by name, pin projects or archive them for your profile only. Open Archived to restore one. Archiving leaves access, backups and background sync unchanged. Use Shared with me to find projects shared with your local account.'],
   ['Build your first website', 'On the dashboard, choose Start walkthrough. You get a separate Campus events project to edit, preview and export. Reopen the project and choose Show walkthrough in Help to continue.'],
-  ['Git and GitHub', 'Install Git on the host. Clone from GitHub on the dashboard, or open Git in a workspace you own. Save edits, select files, review differences and commit. Branch changes require closing other workspace sessions and leaving Co-edit. Use Continue on this device for private repositories and pushes. Browse pull requests under Git → Pull requests. Install GitHub CLI and run gh auth login for publishing. Open Git → Team to collect branch proposals, or share a file from Branch differences for editor feedback.'],
+  ['Git and GitHub', 'Install Git on the host. Clone from GitHub on the dashboard, or open Git in a workspace you own. Save edits, select files, review differences and commit. Branch changes require closing other workspace sessions and leaving Co-edit. Use Continue on this device for private repositories and pushes. Browse requests under Git → Pull requests. Share a reviewed patch with your team to see local feedback next to the GitHub review. Install GitHub CLI and run gh auth login for publishing. Open Git → Team to collect branch proposals, or share a file from Branch differences for editor feedback.'],
   ['Start by language', 'Choose a sample or blank file on the dashboard, or import a source file. All supported formats can be edited together and exported. Use your own tools to run Java, C++, Go and other languages outside Synvora.'],
   ['Project database', 'Open Database to import a CSV, edit rows, review recent SQL or create a Python report. Set the default for all SQL and Python files here, or change it per file below the console. Successful changes are shared. Back up creates a checkpoint. Owners can restore only the database from History. In Database → Access, owners choose who can browse, edit or copy data and who sees results. PostgreSQL previews are private until copied.'],
   ['Run SQL', 'Start by language → SQL. Run or Ctrl+Enter uses a temporary database by default. Include setup and queries in one file. Your team sees result tables. Expand a table to browse it or export the displayed rows as CSV. Runs stop after five seconds.'],
@@ -44,7 +46,7 @@ function BuildInfo() {
   </div>
 }
 
-export default function Help({ preferences, setPreferences, action, label, disabled }) {
+export default function Help({ preferences, setPreferences, action, label, disabled, trigger }) {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const dialog = useRef(null)
@@ -73,7 +75,7 @@ export default function Help({ preferences, setPreferences, action, label, disab
   const terms = query.trim().toLowerCase().split(/\s+/)
   const results = topics.filter(topic => terms.every(term => topic.join(' ').toLowerCase().includes(term)))
   return <>
-    <button onClick={() => setOpen(true)} title="Help and settings (F1)" aria-label="Help and settings"><CircleHelp/></button>
+    <button ref={trigger} onClick={() => setOpen(true)} title="Help and settings (F1)" aria-label="Help and settings"><CircleHelp/></button>
     {open && <dialog className="helpPanel" aria-labelledby="helpTitle" ref={dialog} onCancel={close}>
       <div className="row">
         <h2 id="helpTitle">Help and settings</h2>

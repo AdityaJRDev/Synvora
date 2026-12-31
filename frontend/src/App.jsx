@@ -1,5 +1,5 @@
 import { Component, lazy, Suspense, useEffect, useRef, useState } from 'react'
-import { ArrowRight, ArrowUpRight, Box, ChevronRight, CodeXml, Layers, LogOut, MessageSquare, Plus, RefreshCw, Terminal } from 'lucide-react'
+import { ArrowRight, GitBranch, ChevronRight, CodeXml, Layers, LogOut, MessageSquare, Plus, RefreshCw, Terminal } from 'lucide-react'
 import { api } from './store/api'
 import { LibraryButton, NewWindow, Welcome } from './components/Desktop'
 import { FileUp, Braces, ListChecks, ChartColumn, CalendarDays, FolderOpen } from 'lucide-react'
@@ -9,6 +9,8 @@ import { DashboardDrafts } from './components/Drafts'
 import LanguageStart from './components/LanguageStart'
 import { extensions, languageName, sourceProject } from './languages'
 import Help from './components/Help'
+import WorkspaceList from './components/WorkspaceList'
+import './components/Home.css'
 import { GraduationCap } from 'lucide-react'
 
 const Clone = lazy(() => import('./components/Git').then(m => ({ default:m.Clone })))
@@ -173,38 +175,49 @@ function Dashboard({ user, onOpen, logout, settings, notice }) {
       await create({ name: file.name.slice(0, 60), project: sourceProject(file.name, code) })
     } catch (err) { setError(err.message); setBusy(false) }
   }
-  return <div className="dotted dashboard">
-    <header><Brand/><ChevronRight/><span>Workspaces</span><div className="spacer"/><span className="email">{user.email}</span>
+  return <div className="dashboard home">
+    <header><Brand/><ChevronRight/><span>Home</span><span className="betaBadge">2.0 BETA</span><div className="spacer"/><span className="email">{user.email}</span>
       {window.synvoraDesktop && <><NewWindow/><LibraryButton/></>}
       <Help {...settings} action={walkthrough} label="Start website walkthrough" disabled={busy}/>
       <button onClick={logout} title="Sign out"><LogOut/> Sign out</button></header>
     <main>
-      <div className="eyebrow"><Layers/> SYNVORA HOME</div>
+
       {notice && <p role="alert">{notice}</p>}
       <div className="row homeTitle"><h1>Workspaces</h1><div className="spacer"/>
         <DashboardDrafts account={user.id} open={onOpen}/>
-        <button onClick={() => setJoining(true)}><MessageSquare/> Join team</button></div>
+        <button className="primary" onClick={() => setJoining(true)}><MessageSquare/> Join team</button></div>
       {choosing && <LanguageStart close={() => setChoosing(false)} busy={busy} error={error}
         create={(title, project) => create({ name: starterName(title + ' project'), project })}/>}
       {cloning && <Suspense fallback={<p>Opening GitHub…</p>}><Clone user={user} open={onOpen} close={() => setCloning(false)}/></Suspense>}
       {joining && <JoinTeam close={() => setJoining(false)} open={onOpen}/>}
-      <p>{rooms?.length ? 'Reopen saved projects under All workspaces. Each starter below creates a new copy.'
-        : 'Start with a script, explore a sample website or import a project copy.'}</p>
+      <div className="homeLaunch">
+      <section className="quickCreate">
+        <svg className="homeArt" viewBox="0 0 310 175" fill="none" aria-hidden="true">
+          {Array.from({length:23},(_,i)=><rect key={i} x={34 + i*5.7} y={18+i*.86} width="123" height="123" rx="23"
+            stroke="currentColor" strokeOpacity={.08+i*.024} transform={'rotate('+(38-i*2.7)+' '+(96+i*5.7)+' '+(80+i*.86)+')'}/>)}
+        </svg>
+        <div className="eyebrow"><Layers/> NEW WORKSPACE</div>
+        <h2>Start a project</h2>
       <form className="create" onSubmit={e => { e.preventDefault(); create({ name }) }}>
-        <input aria-label="Workspace name" placeholder="Workspace name" maxLength="60" required value={name} onChange={e => setName(e.target.value)} />
+        <input aria-label="Workspace name" placeholder="Name your workspace" maxLength="60" required value={name} onChange={e => setName(e.target.value)} />
         <button className="primary" disabled={busy || !name.trim()}><Plus/> Create workspace</button>
       </form>
       <div className="starters" role="group" aria-label="Start a new workspace">
         <input hidden type="file" accept={extensions.join(',')} ref={picker} onChange={importScript} aria-label="Import source file"/>
         <input hidden type="file" accept=".synvora.json,.nexus.json" ref={projectPicker} onChange={e => importScript(e, true)} aria-label="Import Synvora project"/>
         <button disabled={busy || !rooms} onClick={() => { setError(''); setChoosing(true) }}><CodeXml/> Start by language</button>
-        <button disabled={busy} onClick={() => setCloning(true)}><ArrowRight/>Clone from GitHub</button>
+        <button disabled={busy} onClick={() => setCloning(true)}><GitBranch/>Clone from GitHub</button>
         <button disabled={busy} onClick={() => projectPicker.current.click()}><FolderOpen/> Import project</button>
         <button disabled={busy} onClick={() => picker.current.click()}><FileUp/> Import source</button>
+      </div>
+      </section>
+      <section className="exampleGrid" aria-label="Project examples">
+        <div className="row"><h3>Examples</h3><span>Opens a new copy</span></div>
         {templates.map(t => <button key={t.name} disabled={busy || !rooms}
           onClick={() => create({ ...t, name: starterName(t.name) })}>
-          {t.icon}{names.has(t.name) ? 'New copy · ' + t.name : t.name}
+          {t.icon}<span>{names.has(t.name) ? 'New copy · ' + t.name : t.name}</span><ArrowRight/>
         </button>)}
+      </section>
       </div>
       {error && <p role="alert">{error}</p>}
       {syncOpen && <Suspense fallback={<p role="status">Opening Sync Center…</p>}>
@@ -217,9 +230,8 @@ function Dashboard({ user, onOpen, logout, settings, notice }) {
           <p>Rename an event, see it on the page and export your own copy.</p></div>
         <button className="primary" disabled={busy} onClick={walkthrough}>Start walkthrough <ArrowRight/></button>
       </section>}
-      <div className="rooms" role="group" aria-label="Saved workspaces">{rooms?.map(w => <button key={w._id} className="room" onClick={() => onOpen(w)}>
-        <Box/><strong>{w.name}</strong><span>{w.syncStatus || (w.tenantId === user.id ? 'Owner' : 'Member')}</span><ArrowUpRight/>
-      </button>)}</div>
+      {!!rooms?.length && <WorkspaceList rooms={rooms} user={user} open={onOpen} update={setRooms}/>}
+      {!rooms && !error && <p role="status">Loading workspaces…</p>}
     </main>
   </div>
 }

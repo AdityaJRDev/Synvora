@@ -49,7 +49,7 @@ test('reopening a named example keeps the original distinct from new copies', as
     await page.getByTitle('All workspaces').click()
   }
   const saved = page.getByRole('group', { name: 'Saved workspaces' })
-  await expect(saved.getByRole('button')).toHaveCount(3)
+  await expect(saved.getByRole('button', { name:/ Owner$/ })).toHaveCount(3)
   await saved.getByText('Blank script', { exact: true }).click()
   await expect(page.locator('.cm-content')).toHaveText('const saved = 42')
 })

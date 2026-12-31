@@ -327,9 +327,9 @@ function Remote({ data, disabled, run, dirty, compare }) {
 
 const tabs = [['Changes',FileDiff],['Branches',GitBranch],['Commits',History],['GitHub',ArrowUpFromLine],['Pull requests',GitPullRequest],['Team',Users],['Ignore',FileMinus]]
 
-export default function SourceControl({ state, model, close }) {
+export default function SourceControl({ state, model, close, initialTab = 'Changes' }) {
   const [plan, setPlan] = useState(null)
-  const [tab, setTab] = useState('Changes')
+  const [tab, setTab] = useState(initialTab)
   const [busy, setBusy] = useState('Reading…')
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -403,7 +403,7 @@ export default function SourceControl({ state, model, close }) {
       {tab === 'Ignore' && <IgnoreRules key={generation} {...props}/>}
       {tab === 'Branches' && <Branches {...props}/>}
       {tab === 'GitHub' && <Remote {...props}/>}
-      {tab === 'Pull requests' && <PullRequests key={generation} {...props} Patch={Patch}/>}
+      {tab === 'Pull requests' && <PullRequests key={generation} {...props} Patch={Patch} connection={state.connection}/>}
       {tab === 'Team' && <BranchBoard {...props} state={state} Patch={Patch}/>}
       {tab === 'Commits' && <div className="gitStack">
         {!data.history.length && <p>No commits yet. Select saved files under Changes to get started.</p>}

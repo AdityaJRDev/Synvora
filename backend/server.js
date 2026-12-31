@@ -150,6 +150,16 @@ function createHub({ db, port = 5000, origin, useDocker = false, model, desktopK
     const list = await db.list(req.user.id);
     res.json(list.map(w => ({ ...w, syncStatus:syncCenter.backgroundStatus(w._id, req.user.id) })));
   });
+  app.post('/api/workspaces/:id/home', async (req,res) => {
+    const { id } = req.params;
+    const { field, value } = req.body || {};
+    if (!['pinned','archived'].includes(field) || typeof value !== 'boolean')
+      return res.status(400).json({ error:'Choose a valid workspace preference.' });
+    if (!/^[a-f0-9]{24}$/.test(id) || !(await db.list(req.user.id)).some(room => room._id === id))
+      return res.status(403).json({ error:'Workspace unavailable. Refresh your list.' });
+    await db.home(req.user.id,id,field,value);
+    res.json({ [field]:value });
+  });
   const cloning = new Set();
   app.post('/api/git/clone', async (req, res) => {
     const git = require('./git');

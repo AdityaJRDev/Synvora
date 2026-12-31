@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ArrowLeft, GitPullRequest, RefreshCw, Send } from 'lucide-react'
 
 function NewPull({ data, disabled, publish }) {
@@ -22,7 +22,34 @@ function NewPull({ data, disabled, publish }) {
   </form>
 }
 
-function Detail({ pr, account, disabled, publish, Patch }) {
+function TeamNotes({ connection, pr, file }) {
+  const [board,setBoard] = useState(null)
+  useEffect(() => {
+    let active = true
+    function update(result) {
+      active = false
+      setBoard(result.board)
+    }
+    connection.on('branch-update',update)
+    connection.timeout(15000).emitWithAck('branch-board',{action:'read'}).then(result=>{
+      if (active) update(result)
+    }).catch(()=>{})
+    return () => { active=false; connection.off('branch-update',update) }
+  },[connection])
+  const shared = board?.file
+  if (!shared || shared.number !== pr.number || shared.path !== file?.path) return null
+  if (shared.tip !== pr.hash || shared.baseHash !== pr.baseHash)
+    return <p role="alert">The team board is reviewing an older version of this file.</p>
+  return <div className="gitStack teamNotes">
+    <h3>Team feedback · {board.reviews.length}</h3>
+    <p>Visible to Synvora editors. These notes and decisions stay off GitHub. Manage the board in Team.</p>
+    {board.reviews.map((note,i)=><div key={i} className="gitBranch">
+      <strong>{note.author}</strong><b>{note.decision}</b><p>{note.message}</p>
+    </div>)}
+  </div>
+}
+
+function Detail({ pr, account, disabled, publish, Patch, share, connection }) {
   const [fileIndex,setFile] = useState(0)
   const [decision,setDecision] = useState('COMMENT')
   const file = pr.files[fileIndex]
@@ -47,12 +74,14 @@ function Detail({ pr, account, disabled, publish, Patch }) {
         </div>)}</div>
       </div>
       <div className="gitViewer">
-        {file && <div className="gitInline"><strong>{file.before && file.before + ' → '}{file.path}</strong><span>{file.kind}</span></div>}
+        {file && <div className="gitInline"><strong>{file.before && file.before + ' → '}{file.path}</strong><span>{file.kind}</span>
+          {!file.clipped && <button disabled={disabled} onClick={()=>share(identity,file)}>Share patch with team</button>}</div>}
         {file?.patch ? <Patch diff={{lines:file.patch.split('\n')}}/> : <p className="gitBlank">No text patch available. Inspect the file on GitHub.</p>}
       </div>
     </div>
     <div className="gitStack">
-      <h3>Reviews · {pr.reviews.length}</h3>
+      <TeamNotes connection={connection} pr={pr} file={file}/>
+      <h3>GitHub reviews · {pr.reviews.length}</h3>
       {pr.reviews.map((review,i) => <div className="gitBranch" key={i}>
         <strong>@{review.author}</strong><b>{review.state.replaceAll('_',' ')}</b>
         {review.hash !== pr.hash && <span>Earlier commit</span>}<p>{review.body || 'No summary'}</p>
@@ -88,7 +117,7 @@ function Detail({ pr, account, disabled, publish, Patch }) {
   </>
 }
 
-export default function PullRequests({ data, disabled, call, Patch }) {
+export default function PullRequests({ data, disabled, call, Patch, connection }) {
   const [signed,setSigned] = useState(false)
   const [list,setList] = useState(null)
   const [pr,setPr] = useState(null)
@@ -103,6 +132,12 @@ export default function PullRequests({ data, disabled, call, Patch }) {
   async function open(number) {
     const result = await ask('detail',{number})
     if (result) { setPr(result); setCreating(false) }
+  }
+  async function share(identity,file) {
+    if (!confirm('Share ' + file.path + ' from pull request #' + identity.number + ' with all current and joining workspace editors, including guests? They can see the patch, deleted lines and commit IDs even without repository access. This replaces the previous team board. Check for secrets first.')) return
+    setNotice('')
+    const result = await ask('board',{...identity,path:file.path,patch:file.patch,confirm:true})
+    if (result) setNotice('Shared ' + file.path + '. Editors can now open Branch board.')
   }
   async function publish(op,params,action) {
     if (!confirm(action + ' in ' + data.repo + ' as @' + account + '? This may notify people or run workflows.')) return
@@ -135,7 +170,7 @@ export default function PullRequests({ data, disabled, call, Patch }) {
           } catch { setNotice('Select the link and copy it manually.') }
         }}>Copy link</button>
       </div>
-      <Detail key={pr.number + pr.hash + pr.baseHash} {...{pr,account,disabled,publish,Patch}}/>
+      <Detail key={pr.number + pr.hash + pr.baseHash} {...{pr,account,disabled,publish,Patch,share,connection}}/>
     </> : <div className="gitStack">
       {data.personal ? <>
         <label className="gitCheck"><input type="checkbox" checked={signed} disabled={disabled} onChange={e=>{

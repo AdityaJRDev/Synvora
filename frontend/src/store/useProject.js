@@ -138,9 +138,10 @@ export function useProject({ project, send, setError, guest, edits, sharing, con
   }, [dirty])
 
   function open(id) {
-    if (id !== file.id && !canSwitch()) return
+    if (id !== file.id && !canSwitch()) return false
     setOpened([...new Set([...tabs.map(t => t.id), id])])
     select(id)
+    return true
   }
   function discard(id) {
     if (reviewId === id) setReviewId(null)

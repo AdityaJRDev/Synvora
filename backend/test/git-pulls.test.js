@@ -125,3 +125,26 @@ test('GitHub CLI adapter fixes the host, uses stdin for review text and omits en
   assert.equal(options.env.GH_TOKEN,undefined);
   assert.equal(JSON.parse(data).body,'Review @local-file');
 });
+
+test('a team board shows exactly one revalidated patch, rejects changes and keeps approval local',async () => {
+  const { call,calls,ctx } = fixture();
+  const board = ctx.board = require('../git-board').branchBoard(new Set());
+  const { files } = await call('detail',{authenticated:false});
+  const { path, patch } = files[0];
+  const share = fields => call('board',{authenticated:false,path,patch,...fields});
+  await assert.rejects(share({confirm:false}),/confirm/);
+  await assert.rejects(share({patch:'forged'}),/unchanged/);
+  await assert.rejects(share({hash:baseHash}),/changed/);
+  await assert.rejects(share({path:'not-here'}),/unchanged/);
+  assert.equal(board.handle({},{action:'read'}).board,null);
+  await share({});
+  const snapshot=board.handle({},{action:'read'});
+  assert.deepEqual(snapshot.board.file,{path,number:4,tip:hash,baseHash});
+  assert.equal(snapshot.patch.lines.join('\n'),patch);
+  assert.ok(!JSON.stringify(snapshot).includes('class/web'));
+  const feedback = { action:'feedback',id:snapshot.board.id,decision:'Approve',message:'Looks good' };
+  assert.ok(board.handle({email:'peer'},feedback).ok);
+  assert.ok(calls.every(c=>c.method==='GET' && !c.signed));
+  board.leave();
+  assert.ok(board.handle({email:'peer'},feedback).error);
+});

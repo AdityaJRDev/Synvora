@@ -122,3 +122,6 @@
   .gitPanel .prRow { gap:6px; padding:10px }
   .gitPanel .prNav { padding:10px }
 }
+
+.gitPulls .teamNotes { padding:16px; background:#202a20; border:1px solid #415737; border-radius:10px; gap:8px }
+.teamNotes h3 { color:var(--accent) }

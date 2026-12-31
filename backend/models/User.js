@@ -10,6 +10,10 @@ const userSchema = new mongoose.Schema({
     type: String,
     required: true,
   },
+  // Personal workspace navigation. Never include it in normal user queries.
+  home: { type: Map, of: new mongoose.Schema({
+    pinned: Boolean, archived: Boolean, opened: Number,
+  }, { _id:false }), select:false },
   createdAt: {
     type: Date,
     default: Date.now,

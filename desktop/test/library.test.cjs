@@ -117,7 +117,7 @@ test('legacy library import preserves membership, chat, layout, empty text and r
   old.insertMessage({ _id: 'm', workspaceId: 'w', sender: 'a', message: 'Hi', timestamp: '2026' });
   old.close();
   const raw = new DatabaseSync(store.current());
-  raw.exec('ALTER TABLE workspaces DROP COLUMN project; UPDATE workspaces SET revision=8');
+  raw.exec('DROP TABLE workspace_home; ALTER TABLE workspaces DROP COLUMN project; UPDATE workspaces SET revision=8');
   raw.close();
   const copy = await store.importCopy(store.current());
   store.select(copy);
@@ -206,4 +206,28 @@ test('library backup keeps old database blocks and rejects an incomplete snapsho
     await assert.rejects(copyLibrary(backup, path.join(library.root, 'bad.sqlite')), /Incomplete project database/);
     assert.equal(fs.existsSync(path.join(library.root, 'bad.sqlite')), false);
   } finally { store.close(); }
+});
+
+test('backup preserves per-profile home settings without changing shared workspace data', async t => {
+  const store = fixture(t);
+  const db = sqliteStore(store.current());
+  for (const id of ['a','b']) db.createUser({_id:id,email:id,passwordHash:'example'});
+  db.createWorkspace({_id:'lab',tenantId:'a',name:'Lab',code:'42'});
+  db.addMember('lab','b');
+  db.home('a','lab','pinned',true);
+  db.home('a','lab','opened',1234);
+  db.home('b','lab','archived',true);
+  db.close();
+  const copy = await store.importCopy(store.current());
+  store.select(copy);
+  const restored = sqliteStore(store.current());
+  try {
+    const [a] = restored.list('a'), [b] = restored.list('b');
+    assert.equal(a.opened,1234);
+    assert.ok(a.pinned && !a.archived);
+    assert.ok(!b.pinned && b.archived);
+    assert.equal(restored.workspace('lab').code,'42');
+    restored.home('b','lab','archived',false);
+    assert.ok(!restored.list('b')[0].archived);
+  } finally { restored.close(); }
 });

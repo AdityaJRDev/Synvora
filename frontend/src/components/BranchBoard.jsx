@@ -80,13 +80,14 @@ export default function BranchBoard({ state, data, run, disabled, Patch }) {
     <p>Shared with all editors until the last owner leaves, the active commit changes or this board ends. Messages show your workspace identity. Feedback stays in Synvora.</p>
     {file && <>
       <div className="gitViewer"><div className="gitInline"><strong>{file.path}</strong>
-        <span>{branch} → {file.remote && 'origin/'}{file.target} · {file.tip.slice(0,8)}</span></div><Patch diff={patch}/></div>
+        <span>{file.number ? 'Pull request #' + file.number + ' · ' + file.baseHash.slice(0,8) + ' → ' :
+          branch + ' → ' + (file.remote ? 'origin/' : '') + file.target + ' · '}{file.tip.slice(0,8)}</span></div><Patch diff={patch}/></div>
       <h3>File review · {reviews.length}</h3>
       {reviews.map((item,i) => <div className="gitBranch" key={i}><span>{item.author}</span><b>{item.decision}</b><div>{item.message}</div></div>)}
       <Post feedback state={state} board={board}/>
     </>}
     <h3>Branch proposals · {proposals.length}</h3>
-    <p>Approved branches start at {head.slice(0,8)}. Creating one leaves everyone on {branch}.</p>
+    <p>Approved branches start at local {branch} · {head.slice(0,8)}. Creating one leaves everyone on {branch}.</p>
     {proposals.map(item => <div key={item.target} className="gitBranch">
       <strong>{item.target}</strong><span>{item.author}</span><div>{item.message}</div>
       {data && item.status === 'Pending' ? <>

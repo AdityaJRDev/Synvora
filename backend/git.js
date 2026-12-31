@@ -328,7 +328,7 @@ async function execute({ db, id, body, desktop, user, live, load, replace, board
     }
     check(live() && body.head === head && body.branch === branch && body.seq === project.seq && body.repo === repo,
       'Project or branch changed. Refresh Git and review again.');
-    if (action === 'pulls') return require('./git-pulls').pulls({ repo,state,body,personal,check,live,remoteRef,validBranch });
+    if (action === 'pulls') return require('./git-pulls').pulls({ repo,state,body,personal,check,live,remoteRef,validBranch,board });
     if (action === 'boardStop') {
       board.close(body,check);
       return { notice:'Branch board closed.' };
