@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { lazy, useEffect, useRef, useState } from 'react'
 import { ArrowLeft, CodeXml, GripHorizontal, Maximize, MessageSquare, Minus, Plus, RotateCcw, Terminal, UserPlus, X } from 'lucide-react'
 import { languageName } from '../languages'
 import { api } from '../store/api'
@@ -12,6 +12,7 @@ import { Eye } from 'lucide-react'
 import Preview from './Preview'
 import DemoDialog from './DemoDialog'
 import Help from './Help'
+import ToolPanel from './ToolPanel'
 import QuickOpen from './QuickOpen'
 import Walkthrough from './Walkthrough'
 import { ShareTeam } from './Team'
@@ -301,8 +302,10 @@ export default function Canvas({ room, user, leave, settings }) {
       edit={editTitle} preview={showSite} close={() => setGuided(false)} share={() => setShare(true)}/>}
     {recovery.problem && <p className="draftWarning" role="alert">Draft storage unavailable. Save or export before leaving.</p>}
     {showDrafts && <WorkspaceDrafts recovery={recovery} model={model} close={() => setShowDrafts(false)}/>}
-    {git && !owner && !model.viewer && file && status === 'Live' && <Suspense fallback={null}><EditorBoard state={state} close={() => setGit(false)}/></Suspense>}
-    {git && owner && file && status === 'Live' && <Suspense fallback={null}><SourceControl initialTab={git} state={state} model={model} close={() => setGit(false)}/></Suspense>}
+    {git && (owner || !model.viewer) && file && live && <ToolPanel name={owner ? 'Git' : 'Branch board'} close={() => setGit(null)}>
+      {owner ? <SourceControl initialTab={git} state={state} model={model} close={() => setGit(null)}/>
+        : <EditorBoard state={state} close={() => setGit(null)}/>}
+    </ToolPanel>}
     {history && <History state={state} model={model} owner={owner} close={() => setHistory(false)}/>}
     {invite && <Invite id={room._id} close={() => setInvite(false)}/>}
     {offer && <DemoDialog offer={offer} state={state} owner={owner} close={() => setOffer(null)} open={openDemo}/>}

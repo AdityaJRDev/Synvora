@@ -100,12 +100,14 @@ function libraryActions(store, key) {
       return { saved: true };
     },
     async exportCode(win, { code, name }) {
-      if (typeof code !== 'string' || code.length > 64000) throw new Error('Limit the file to 64,000 characters.');
       checkPath(name, false);
       if (name.includes('/')) throw new Error('Invalid source file name.');
       const ext = path.extname(name).toLowerCase();
+      // A recovery copy can exceed the project's per-file limit. Only allow that for plain text.
+      const limit = ext === '.txt' ? 500000 : 64000;
+      if (typeof code !== 'string' || code.length > limit) throw new Error('Limit the file to ' + limit + ' characters.');
       const { canceled, filePath } = await dialog.showSaveDialog(win, {
-        title: 'Export the current editor text',
+        title: 'Save a copy of the text',
         defaultPath: path.join(app.getPath('documents'), name),
         filters: [{ name: 'Source file', extensions: [ext.slice(1)] }],
       });

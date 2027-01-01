@@ -11,6 +11,8 @@ const { DatabaseSync } = require('node:sqlite');
 const executablePath = path.resolve(process.argv[2] || 'release/win-unpacked/Synvora.exe');
 const previous = process.argv[3];
 const previousVersion = process.argv[4];
+const hasHome = !previous || previousVersion === '2.0.0-beta.1';
+const hasDatabase = hasHome || /^1\.(?:[89]|1[0-8])\./.test(previousVersion);
 const base = path.resolve(__dirname, '../.test-data');
 fs.mkdirSync(base, { recursive: true });
 const profile = fs.mkdtempSync(path.join(base, 'profile-'));
@@ -77,6 +79,16 @@ async function checkRecovery() {
   app = null;
   await launch();
   await page.getByText('Drafts · 1', { exact: true }).click();
+  const copy = path.join(profile, 'recovered.txt');
+  await app.evaluate(({ dialog }, filePath) => {
+    dialog.showSaveDialog = async () => ({ filePath });
+  }, copy);
+  const saveCopy = page.getByRole('button', { name: 'Save text copy', exact: true });
+  await saveCopy.click();
+  await expect(page.getByText('Text copy saved.')).toBeVisible();
+  assert.equal(fs.readFileSync(copy, 'utf8'), unsaved);
+  await saveCopy.click();
+  await expect(page.getByText('That file exists. Choose a new name.')).toBeVisible();
   await page.getByText('Recover as new workspace', { exact: true }).click();
   await expect(editor()).toHaveText(unsaved);
   await page.getByTitle('All workspaces').click();
@@ -179,7 +191,7 @@ async function run() {
   await page.getByText('Save checkpoint', { exact: true }).click();
   await expect(page.getByText('Checkpoint saved.')).toBeVisible();
   await page.getByTitle('Close history').click();
-  if (['1.8.0-beta.1', '1.9.0-beta.1', '1.10.0-beta.1', '1.11.0-beta.1', '1.12.0-beta.1', '1.13.0-beta.1', '1.14.0-beta.1', '1.15.0-beta.1', '1.16.0-beta.1', '1.17.0-beta.1', '1.18.0-beta.1'].includes(previousVersion) || !previous) {
+  if (hasDatabase) {
     await page.getByRole('button', { name: 'Database', exact: true }).click();
     await page.getByRole('button', { name: 'Import CSV' }).click();
     await page.getByLabel('Choose CSV file').setInputFiles({
@@ -200,6 +212,10 @@ async function run() {
     assert.ok(fs.statSync(target).size > 0);
   }
   await page.getByTitle('All workspaces').click();
+  if (hasHome) {
+    await page.getByRole('button', {name: 'Pin Desktop test', exact:true}).click();
+    await expect(page.getByRole('button', {name: 'Unpin Desktop test', exact:true})).toBeVisible();
+  }
   // Only the OS file pickers and confirmation are stubbed. Exercise actual IPC and SQLite.
   await app.evaluate(({ dialog }, target) => {
     dialog.showSaveDialog = async () => ({ filePath: target });
@@ -233,7 +249,7 @@ async function run() {
   await expect(page.locator('.cm-content')).toHaveText('console.log(7 * 8)');
   await expect(page.getByLabel('Console output')).not.toContainText('56');
   await page.getByTitle('All workspaces').click();
-  await page.getByRole('button',{name:'Pin Desktop test',exact:true}).click();
+  if (!hasHome) await page.getByRole('button',{name:'Pin Desktop test',exact:true}).click();
   await expect(page.getByRole('button',{name:'Unpin Desktop test',exact:true})).toBeVisible();
   await page.getByText('Desktop test').click();
   await expect(page.locator('.cm-content')).toHaveText('console.log(7 * 8)');
@@ -263,7 +279,7 @@ async function run() {
   await expect(source.getByRole('button',{name:'Start branch board'})).toBeEnabled();
   await source.getByRole('button',{name:'Close Git'}).click();
   console.log('Packaged source control initialized a repository and verified a local commit.');
-  if (['1.8.0-beta.1', '1.9.0-beta.1', '1.10.0-beta.1', '1.11.0-beta.1', '1.12.0-beta.1', '1.13.0-beta.1', '1.14.0-beta.1', '1.15.0-beta.1', '1.16.0-beta.1', '1.17.0-beta.1', '1.18.0-beta.1'].includes(previousVersion) || !previous) {
+  if (hasDatabase) {
     await page.getByRole('button', { name: 'Database', exact: true }).click();
     await expect(page.getByLabel('Database rows')).toContainText('Salem');
     await page.getByRole('button', { name: 'Close database' }).click();

@@ -23,6 +23,11 @@ async function verifyInstalled() {
     assert.equal(info.version, mode === 'seed' ? fromVersion : version);
     assert.equal(info.root, path.join(profile, 'Libraries'));
     await page.getByText('Continue on this device').click();
+    const checkPin = async window => {
+      if (fromVersion === '2.0.0-beta.1') {
+        await expect(window.getByRole('button', {name:'Unpin Upgrade project', exact:true})).toBeVisible();
+      }
+    };
     if (mode === 'seed') {
       await page.getByLabel('Workspace name').fill('Upgrade project');
       await page.getByText('Create workspace').click();
@@ -36,6 +41,7 @@ async function verifyInstalled() {
       await message.press('Enter');
     } else {
       assert.ok(info.checkedFiles > 0);
+      await checkPin(page);
       await page.getByText('Upgrade project', { exact: true }).click();
     }
     async function checkProject(window, seed = false) {
@@ -54,6 +60,10 @@ async function verifyInstalled() {
     console.log('Verified installed version', info.version, 'with project, checkpoint and chat.');
     if (mode === 'upgrade') return;
     await page.getByTitle('All workspaces').click();
+    if (mode === 'seed' && fromVersion === '2.0.0-beta.1') {
+      await page.getByRole('button', { name:'Pin Upgrade project', exact:true }).click();
+      await checkPin(page);
+    }
     await page.getByText('Libraries', { exact: true }).click();
     if (mode === 'seed') {
       await app.evaluate(({ dialog }, filePath) => {
@@ -80,6 +90,7 @@ async function verifyInstalled() {
     assert.equal(imported.version, version);
     assert.equal(imported.root, info.root);
     assert.match(imported.current, /^Imported /);
+    await checkPin(restored);
     await restored.getByText('Upgrade project', { exact: true }).click();
     await checkProject(restored);
     console.log('Restored the pre-upgrade backup into a separate library after reinstall.');

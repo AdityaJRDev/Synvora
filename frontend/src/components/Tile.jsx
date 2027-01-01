@@ -17,7 +17,7 @@ const setup = { foldGutter: false, highlightActiveLine: true }
 export function Editor({ model, reportError, jump, showOutput }) {
   const { file, draft, save, change, conflict, discard, busy, runnable, ask } = model
   const [watch, setWatch] = useState(null)
-  const watching = model.streams.find(edit => edit.peer === watch && edit.fileId === file.id)
+  const watching = watch?.jump === jump && model.streams.find(edit => edit.peer === watch?.peer && edit.fileId === file.id)
   const stream = watching || model.streams.find(edit => edit.fileId === file.id) || model.streams[0]
   const path = model.entries.find(e => e.id === stream?.fileId)?.path
   const code = draft?.code ?? file.code
@@ -72,7 +72,7 @@ export function Editor({ model, reportError, jump, showOutput }) {
       <span>{stream.sender} · editing {path}</span>
       <button onClick={() => {
         if (!watching) model.open(stream.fileId)
-        setWatch(watching ? null : stream.peer)
+        setWatch(watching ? null : { peer: stream.peer, jump })
       }}>{watching ? 'Stop watching' : 'Watch live'}</button>
     </div>}
     <div className="code"><CodeMirror key={watching ? 'watch-' + file.id : file.id} height="100%" theme={oneDark} extensions={named}
@@ -92,8 +92,12 @@ export function Editor({ model, reportError, jump, showOutput }) {
       {conflict ? <><span>{file.missing ? 'File removed · draft kept' : draft.recovered ? 'Recovered draft' : 'New version saved'}</span>
         {!file.missing && <button className="coStart" onClick={model.reviewDraft}>Review changes</button>}
         <button onClick={() => ask('copy', file)}>Save a copy</button>
-        {!file.missing && <><button onClick={() => discard(file.id)}>Load theirs</button>
-          <button onClick={() => save(false, true)}>Replace with mine</button></>}</> :
+        {!file.missing && <><button disabled={busy} onClick={() => {
+          if (confirm('Discard your edits to ' + file.path + ' and load the shared version?')) discard(file.id)
+        }}>Load theirs</button>
+          <button disabled={busy} onClick={() => {
+            if (confirm('Replace the shared version of ' + file.path + ' with your draft for everyone?')) save(false, true)
+          }}>Replace with mine</button></>}</> :
         <><span>{draft ? 'Unsaved edits' : <><Check/> Saved</>}</span>
           <button onClick={() => save()} disabled={!draft || busy} title="Save (Ctrl+S)"><Save/> Save</button>
           {/\.html$/i.test(name) && <button className="primary" onClick={() => ask('export')} disabled={busy}>Export site</button>}

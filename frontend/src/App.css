@@ -22,6 +22,7 @@ dialog h2 { font-size: 24px }
 dialog::backdrop { background: #0009; backdrop-filter: blur(4px) }
 .toast,nav { position: fixed; z-index: 5; left: 50%; transform: translateX(-50%); display: flex; align-items: center; border-radius: 12px; background: #1b1d21; border: 1px solid #3a3d43; padding: 5px; box-shadow: 0 4px 18px #0003 }
 .toast { top: 75px; padding-left: 16px; gap: 10px }
+.toast.toolNotice { width: max-content; max-width: 94vw; z-index: 101; padding: 10px 14px; font-size: 14px }
 nav { bottom: 14px; gap: 2px }
 .workspace nav button,.terminal button { border: none; background: transparent; color: #c3c6ce }
 .surface { height: calc(100dvh - 64px); overflow: hidden; touch-action: none; cursor: grab }

@@ -8,6 +8,8 @@ const { sqliteStore } = require('../backend/config/db');
 
 async function run(binary) {
   const base = path.resolve(__dirname,'../desktop/.test-data');
+  const output = path.resolve(__dirname,'../release', 'v' + require('../package.json').version);
+  fs.mkdirSync(output, { recursive:true });
   fs.mkdirSync(base,{recursive:true});
   const profile = fs.mkdtempSync(path.join(base,'git-public-'));
   let app, page, hub;
@@ -45,7 +47,7 @@ async function run(binary) {
     await expect(button('Branches')).toBeEnabled({timeout:25000});
     await button('Branches').click();
     await expect(git).toContainText('Current');
-    await page.screenshot({path:path.join(__dirname,'../release/v20-github' + (binary ? '-desktop' : '') + '.png')});
+    await page.screenshot({path:path.join(output,'github' + (binary ? '-desktop' : '') + '.png')});
     const branch = git.locator('.gitBranch').filter({ hasText:'change-the-title' }).first();
     await branch.getByRole('button',{name:'Compare'}).click();
     await expect(git.getByText(/Branch differences ·/)).toBeVisible({timeout:20000});
@@ -61,7 +63,7 @@ async function run(binary) {
     await git.locator('.prRow').first().click();
     await expect(git.getByText(/Changed files ·/)).toBeVisible({timeout:65000});
     await expect(button('Submit review')).toHaveCount(0);
-    await page.screenshot({path:path.join(__dirname,'../release/v20-pulls' + (binary ? '-desktop' : '') + '.png')});
+    await page.screenshot({path:path.join(output,'pulls' + (binary ? '-desktop' : '') + '.png')});
     // The board lives only in this disposable workspace. All GitHub access stays anonymous.
     if (await button('Share patch with team').count()) {
       page.once('dialog',dialog=>dialog.accept());

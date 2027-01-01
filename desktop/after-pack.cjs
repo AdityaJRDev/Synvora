@@ -9,5 +9,5 @@ module.exports = async function afterPack({ appOutDir, packager }) {
     directory: path.join(resources, 'hub/backend/runtime/wheels'),
     source: path.resolve(__dirname, '../backend/runtime/wheels'),
   });
-  await record(resources, packager.appInfo.version);
+  await record(resources, packager.appInfo.version, path.resolve(__dirname, '..'));
 };

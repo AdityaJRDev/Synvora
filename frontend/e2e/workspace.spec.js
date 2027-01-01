@@ -54,6 +54,7 @@ test('collaborate, run, resolve a conflict, reload and log out', async ({ page, 
   await edit(peer, 'console.log(6 * 9)')
   await page.getByText('Run', { exact: true }).click()
   await expect(peer.getByText('42', { exact: true })).toBeVisible()
+  peer.once('dialog', dialog => dialog.accept())
   await peer.getByText('Load theirs').click()
   await expect(peer.locator('.cm-content')).toHaveText('console.log(40 + 2)')
   await peer.getByLabel('Console command').fill('11*11')

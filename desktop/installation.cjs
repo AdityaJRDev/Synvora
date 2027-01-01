@@ -1,9 +1,12 @@
 const fs = require('node:fs/promises');
+const { createReadStream } = require('node:fs');
 const path = require('node:path');
 const { createHash } = require('node:crypto');
 
 const filename = 'synvora-install.json';
 const required = [
+  'frontend/dist/favicon.svg', 'frontend/dist/icons.svg', 'frontend/dist/manrope-license.txt',
+  'frontend/dist/plex-mono-license.txt', 'frontend/dist/third-party-licenses.md',
   'desktop/service.cjs', 'backend/package.json', 'backend/config/db.js', 'backend/server.js',
   'backend/auth.js', 'backend/workspace.js', 'backend/history.js', 'backend/coedit.js',
   'backend/preview.js', 'backend/preview-runtime.js', 'backend/quickjs.js', 'backend/runner.js',
@@ -31,12 +34,24 @@ const required = [
 ];
 
 async function digest(root, file) {
-  const bytes = await fs.readFile(path.join(root, file));
-  return createHash('sha256').update(bytes).digest('hex');
+  const hash = createHash('sha256');
+  for await (const chunk of createReadStream(path.join(root, file))) hash.update(chunk);
+  return hash.digest('hex');
+}
+
+// Bound open handles and peak memory while verifying the bundled runtimes.
+async function hashFiles(root, files) {
+  const hashes = {};
+  const queue = files.values();
+  async function worker() {
+    for (const file of queue) hashes[file] = await digest(root, file);
+  }
+  await Promise.all(Array.from({ length: 8 }, worker));
+  return Object.fromEntries(files.map(file => [file, hashes[file]]));
 }
 
 // electron-builder runs this on the staged files before producing the installer.
-async function record(resources, version) {
+async function record(resources, version, buildRoot) {
   const root = path.join(resources, 'hub');
   const meta = JSON.parse(await fs.readFile(path.join(root, 'backend/package.json'), 'utf8'));
   if (meta.version !== version) throw new Error('Application and service versions differ.');
@@ -47,7 +62,15 @@ async function record(resources, version) {
   for (const match of html.matchAll(/(?:src|href)="\/assets\/([^"]+)"/g)) {
     if (!assets.includes(match[1])) throw new Error('Missing build asset ' + match[1]);
   }
-  const hashes = Object.fromEntries(await Promise.all(files.map(async file => [file, await digest(root, file)])));
+  const hashes = await hashFiles(root, files);
+  // index.html alone misses lazy imports, including Git, the editor and Sync Center.
+  const expected = await fs.readdir(path.join(buildRoot, 'frontend/dist/assets'));
+  if (expected.length !== assets.length || expected.some(name => !assets.includes(name)))
+    throw new Error('Packaged assets differ from the frontend build.');
+  const source = await hashFiles(buildRoot, files.filter(file => file.startsWith('frontend/dist/')));
+  for (const file of Object.keys(source)) {
+    if (source[file] !== hashes[file]) throw new Error('Stale packaged file: ' + file);
+  }
   await fs.writeFile(path.join(resources, filename), JSON.stringify({ version, hashes }));
   await verify(resources, version);
 }
@@ -62,11 +85,18 @@ async function verify(resources, expected) {
       throw new Error('The installation does not match Synvora ' + expected + '.');
     }
     const root = path.join(resources, 'hub');
-    await Promise.all(files.map(async file => {
+    const assets = await fs.readdir(path.join(root, 'frontend/dist/assets'));
+    for (const name of assets) {
+      if (!Object.hasOwn(hashes, 'frontend/dist/assets/' + name)) throw new Error('Unlisted asset: ' + name);
+    }
+    for (const file of files) {
       if (!required.includes(file) && !/^frontend\/dist\/assets\/[\w.-]+$/.test(file))
         throw new Error('Unexpected file in installation list.');
-      if (await digest(root, file) !== hashes[file]) throw new Error('File mismatch in ' + file);
-    }));
+    }
+    const actual = await hashFiles(root, files);
+    for (const file of files) {
+      if (actual[file] !== hashes[file]) throw new Error('File mismatch in ' + file);
+    }
     return files.length;
   } catch (error) {
     throw new Error('Installation check failed. Reinstall Synvora ' + expected +

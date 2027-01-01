@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { FileClock, Trash2, X } from 'lucide-react'
+import { Download, FileClock, Trash2, X } from 'lucide-react'
 import { readDrafts, removeDraft } from '../store/recovery'
 import { api } from '../store/api'
 import './History.css'
@@ -8,11 +8,35 @@ function Inbox({ items, close, remove, recover, dashboard }) {
   const ref = useRef(null)
   const [selected, select] = useState(null)
   const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
   const draft = items.find(item => item.slot === selected) || items[0]
   useEffect(() => { ref.current.showModal() }, [])
+  async function saveText() {
+    setBusy(true)
+    setError('')
+    setNotice('')
+    // The original path may come from a remote project. Always suggest a plain text file.
+    const name = 'Draft-' + draft.path.split('/').at(-1).replace(/[^\p{L}\p{N}_.-]/gu, '_').slice(0, 64) + '.txt'
+    try {
+      if (window.synvoraDesktop) {
+        const result = await window.synvoraDesktop.exportCode(draft.code, name)
+        if (result.error) throw new Error(result.error)
+        if (result.saved) setNotice('Text copy saved.')
+      } else {
+        const link = document.createElement('a')
+        link.href = URL.createObjectURL(new Blob([draft.code], { type: 'text/plain;charset=utf-8' }))
+        link.download = name
+        link.click()
+        setTimeout(() => URL.revokeObjectURL(link.href), 1000)
+        setNotice('Download requested. Check your downloads.')
+      }
+    } catch (err) { setError(err.message) }
+    finally { setBusy(false) }
+  }
   async function restore() {
     setBusy(true)
+    setNotice('')
     try { await recover(draft); close() }
     catch (err) { setError(err.message) }
     finally { setBusy(false) }
@@ -24,7 +48,7 @@ function Inbox({ items, close, remove, recover, dashboard }) {
       <div className="historyBody">
         <div className="versionList">
           {items.map(item => <button key={item.slot} aria-pressed={draft.slot === item.slot}
-            onClick={() => { select(item.slot); setError('') }}>
+            disabled={busy} onClick={() => { select(item.slot); setError(''); setNotice('') }}>
             <strong>{item.path}</strong><span>{item.name}</span><small>{new Date(item.time).toLocaleString()}</small>
           </button>)}
         </div>
@@ -33,11 +57,15 @@ function Inbox({ items, close, remove, recover, dashboard }) {
         </div>
       </div>
       {error && <p role="alert">{error}</p>}
-      <div className="row">
+      {notice && <p role="status">{notice}</p>}
+      <div className="row historyActions">
         <button disabled={busy} onClick={() => {
           if (!confirm('Delete this local recovery copy?')) return
+          setNotice('')
+          setError('')
           try { remove(draft.slot) } catch { setError('Could not delete draft.') }
         }}><Trash2/>Delete draft</button>
+        <button disabled={busy} onClick={saveText}><Download/>Save text copy</button>
         <button className="primary" disabled={busy} onClick={restore}>
           {dashboard ? 'Recover as new workspace' : 'Open as private draft'}</button>
       </div>

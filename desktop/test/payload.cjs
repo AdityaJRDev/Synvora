@@ -32,7 +32,8 @@ async function testPayload() {
       const paths = { '--upgrade': '0.9.0-beta.1', '--from-rc1': '1.0.0-rc.1', '--from-rc2': '1.0.0-rc.2',
         '--from-v11': '1.1.0-beta.1', '--from-v12': '1.2.0-beta.1', '--from-v13': '1.3.0-beta.1',
         '--from-v14': '1.4.0-beta.1', '--from-v15': '1.5.0-beta.2', '--from-v16': '1.6.0-beta.1',
-        '--from-v17': '1.7.0-beta.1', '--from-v18': '1.8.0-beta.1', '--from-v19': '1.9.0-beta.1', '--from-v110': '1.10.0-beta.1', '--from-v111': '1.11.0-beta.1', '--from-v112': '1.12.0-beta.1', '--from-v113': '1.13.0-beta.1', '--from-v114': '1.14.0-beta.1', '--from-v115': '1.15.0-beta.1', '--from-v116': '1.16.0-beta.1', '--from-v117': '1.17.0-beta.1', '--from-v118': '1.18.0-beta.1' };
+        '--from-v17': '1.7.0-beta.1', '--from-v18': '1.8.0-beta.1', '--from-v19': '1.9.0-beta.1', '--from-v110': '1.10.0-beta.1', '--from-v111': '1.11.0-beta.1', '--from-v112': '1.12.0-beta.1', '--from-v113': '1.13.0-beta.1', '--from-v114': '1.14.0-beta.1', '--from-v115': '1.15.0-beta.1', '--from-v116': '1.16.0-beta.1', '--from-v117': '1.17.0-beta.1', '--from-v118': '1.18.0-beta.1',
+        '--from-v2-beta': '2.0.0-beta.1' };
       assert.ok(flags.length === 1 && Object.hasOwn(paths, flags[0]),
         'Choose one upgrade path using ' + Object.keys(paths).join(', '));
       const from = paths[flags[0]];

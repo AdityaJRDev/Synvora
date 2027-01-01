@@ -9,6 +9,7 @@ import { DashboardDrafts } from './components/Drafts'
 import LanguageStart from './components/LanguageStart'
 import { extensions, languageName, sourceProject } from './languages'
 import Help from './components/Help'
+import ToolPanel from './components/ToolPanel'
 import WorkspaceList from './components/WorkspaceList'
 import './components/Home.css'
 import { GraduationCap } from 'lucide-react'
@@ -176,7 +177,7 @@ function Dashboard({ user, onOpen, logout, settings, notice }) {
     } catch (err) { setError(err.message); setBusy(false) }
   }
   return <div className="dashboard home">
-    <header><Brand/><ChevronRight/><span>Home</span><span className="betaBadge">2.0 BETA</span><div className="spacer"/><span className="email">{user.email}</span>
+    <header><Brand/><ChevronRight/><span>Home</span><span className="betaBadge">2.0 RC 1</span><div className="spacer"/><span className="email">{user.email}</span>
       {window.synvoraDesktop && <><NewWindow/><LibraryButton/></>}
       <Help {...settings} action={walkthrough} label="Start website walkthrough" disabled={busy}/>
       <button onClick={logout} title="Sign out"><LogOut/> Sign out</button></header>
@@ -188,7 +189,7 @@ function Dashboard({ user, onOpen, logout, settings, notice }) {
         <button className="primary" onClick={() => setJoining(true)}><MessageSquare/> Join team</button></div>
       {choosing && <LanguageStart close={() => setChoosing(false)} busy={busy} error={error}
         create={(title, project) => create({ name: starterName(title + ' project'), project })}/>}
-      {cloning && <Suspense fallback={<p>Opening GitHub…</p>}><Clone user={user} open={onOpen} close={() => setCloning(false)}/></Suspense>}
+      {cloning && <ToolPanel name="GitHub" close={() => setCloning(false)}><Clone user={user} open={onOpen} close={() => setCloning(false)}/></ToolPanel>}
       {joining && <JoinTeam close={() => setJoining(false)} open={onOpen}/>}
       <div className="homeLaunch">
       <section className="quickCreate">
@@ -220,9 +221,9 @@ function Dashboard({ user, onOpen, logout, settings, notice }) {
       </section>
       </div>
       {error && <p role="alert">{error}</p>}
-      {syncOpen && <Suspense fallback={<p role="status">Opening Sync Center…</p>}>
+      {syncOpen && <ToolPanel name="Sync Center" close={() => setSyncOpen(false)}>
         <SyncCenter rooms={rooms} onOpen={onOpen} close={() => { setSyncOpen(false); load() }}/>
-      </Suspense>}
+      </ToolPanel>}
       <div className="row workspaceListHeader"><h3>{rooms?.length === 0 ? 'No workspaces yet' : 'All workspaces' + (rooms ? ' · ' + rooms.length : '')}</h3><div className="spacer"/><button onClick={() => setSyncOpen(true)}>Sync Center</button><button onClick={load} title="Refresh workspaces"><RefreshCw/></button></div>
       {rooms?.length === 0 && <section className="firstSite">
         <GraduationCap/>

@@ -1,4 +1,5 @@
 .historyPanel { width: min(960px, 96vw); color: #f7f8fa; max-height: 94dvh; font-size: 14px }
+.historyPanel .historyActions { flex-wrap: wrap }
 .historyPanel.compact { width: min(545px,96vw) }
 .historyPanel p { margin: 8px 0; font-size: 13px }
 .historyPanel .checkpointForm { display: flex; gap: 10px; margin: 16px 0 }

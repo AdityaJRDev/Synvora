@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import { test, expect } from '@playwright/test'
 
 const button = (page, name) => page.getByRole('button', { name, exact: true })
@@ -49,6 +50,13 @@ test('compare, restore and undo a checkpoint across two windows without losing a
   await expect(text(page)).not.toContainText('Ravi')
   await expect(text(peer)).toHaveText('private work')
   await expect(button(peer, 'Save a copy')).toBeVisible()
+  for (const action of ['Load theirs', 'Replace with mine']) {
+    peer.once('dialog', dialog => dialog.dismiss())
+    await button(peer, action).click()
+    await expect(text(peer)).toHaveText('private work')
+    await expect(text(page)).toContainText('Ada')
+  }
+  peer.once('dialog', dialog => dialog.accept())
   await button(peer, 'Load theirs').click()
   await expect(text(peer)).not.toContainText('Ravi')
   await page.reload()
@@ -71,6 +79,7 @@ test('reopen private edits after a reload or recover them to an independent work
   await button(page, 'Open as private draft').click()
   await expect(text(page)).toHaveText('local work')
   await expect(page.getByText('Recovered draft')).toBeVisible()
+  page.once('dialog', dialog => dialog.accept())
   await button(page, 'Load theirs').click()
   await page.getByTitle('All workspaces').click()
   await button(page, 'Drafts · 1').click()
@@ -82,6 +91,29 @@ test('reopen private edits after a reload or recover them to an independent work
   page.once('dialog', dialog => dialog.accept())
   await button(page, 'Delete draft').click()
   await expect(page.getByText('No local drafts.')).toBeVisible()
+})
+
+test('a draft can be saved as plain text with the service offline and the original intact', async ({ page, context }) => {
+  await start(page, 'offline-copy')
+  const code = 'console.log("Salem · தமிழ்")\n// local only'
+  await edit(page, code)
+  page.once('dialog', dialog => dialog.accept())
+  await page.getByTitle('All workspaces').click()
+  await expect(button(page, 'Drafts · 1')).toBeVisible()
+  await context.setOffline(true)
+  await page.setViewportSize({width:390,height:844})
+  await button(page, 'Drafts · 1').click()
+  const dialog = page.getByRole('dialog', {name:'Local drafts'})
+  expect(await dialog.evaluate(el=>el.scrollWidth <= el.clientWidth+1)).toBeTruthy()
+  const download = page.waitForEvent('download')
+  await button(page, 'Save text copy').click()
+  const file = await download
+  expect(file.suggestedFilename()).toBe('Draft-main.js.txt')
+  expect(await readFile(await file.path(), 'utf8')).toBe(code)
+  await page.getByTitle('Close drafts').click()
+  await context.setOffline(false)
+  await button(page, 'Drafts · 1').click()
+  await expect(dialog.locator('pre')).toHaveText(code)
 })
 
 test('a manual save invalidates the sync log and opens a private review on a narrow screen', async ({ page, browser }) => {

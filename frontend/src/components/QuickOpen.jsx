@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowRight, Command, FileCode2, Search, X } from 'lucide-react'
 import './QuickOpen.css'
 
 const modes = ['Commands','Files','Code']
 
-function matches(model, mode, input, commands, jump) {
+function matches(entries, drafts, currentId, mode, input, commands) {
   const query = input.trim().toLowerCase()
   const terms = query.split(/\s+/)
   const results = []
@@ -20,16 +20,18 @@ function matches(model, mode, input, commands, jump) {
   if (mode === 'Code' && !input.trim()) return results
   // Literal matches only. Report one result per line, matching CodeMirror's line endings.
   const literal = mode === 'Code' && new RegExp(input.replace(/[.*+?^$()|[\]\\]/g,'\\$&'),'iu')
-  for (const file of model.entries) {
+  for (const file of entries) {
     if (file.archive || file.folder) continue
-    const draft = model.drafts[file.id]
-    const group = draft ? 'Draft' : file.id === model.file?.id ? 'Current' : 'File'
+    const draft = drafts[file.id]
+    const group = draft ? 'Draft' : file.id === currentId ? 'Current' : 'File'
     if (!literal) {
       if (terms.every(t=>file.path.toLowerCase().includes(t)))
-        results.push({label:file.path,group,icon:FileCode2,run:()=>jump({ id:file.id })})
+        results.push({label:file.path,group,icon:FileCode2,place:{ id:file.id }})
       continue
     }
-    const lines = (draft?.code ?? file.code).split(/\r\n?|\n/)
+    const code = draft?.code ?? file.code
+    if (!literal.test(code)) continue
+    const lines = code.split(/\r\n?|\n/)
     for (const [index,text] of lines.entries()) {
       const match = literal.exec(text)
       if (!match) continue
@@ -37,7 +39,7 @@ function matches(model, mode, input, commands, jump) {
       results.push({
         label:file.path + ':' + (index+1), group:draft ? 'Draft' : 'Saved', icon:FileCode2,
         snippet:<>{left > 42 && '…'}{text.slice(Math.max(0,left-42),left)}<mark>{match[0]}</mark>{text.slice(right,right+65)}{right+65 < text.length && '…'}</>,
-        run:()=>jump({ id:file.id,line:index+1,column:left,find:match[0] }),
+        place:{ id:file.id,line:index+1,column:left,find:match[0] },
       })
       if (results.length > 100) return results
     }
@@ -51,7 +53,12 @@ function Palette({ start, close, commands, model, jump }) {
   const [index,setIndex] = useState(0)
   const dialog = useRef(null)
   const input = useRef(null)
-  const results = matches(model,mode,query,commands,jump)
+  // Commands capture live workspace state. File hits only need the current text and selection.
+  const { entries, drafts } = model
+  const currentId = model.file?.id
+  const actions = mode === 'Commands' ? commands : null
+  const results = useMemo(() => matches(entries,drafts,currentId,mode,query,actions),
+    [entries,drafts,currentId,mode,query,actions])
   const items = results.slice(0,100)
   const active = Math.max(0,Math.min(index,items.length-1))
   useEffect(()=>{
@@ -66,7 +73,8 @@ function Palette({ start, close, commands, model, jump }) {
   function select(item) {
     dialog.current.close()
     close()
-    item.run()
+    if (item.place) jump(item.place)
+    else item.run()
   }
   function change(next) {
     setIndex(0)
