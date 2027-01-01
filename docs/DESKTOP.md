@@ -76,6 +76,9 @@ To test older libraries, place each published installer in `release/` with its o
 | v1.3.0-beta.1 | `npm run desktop:test:payload -- --from-v13` |
 | v1.5.0-beta.2 | `npm run desktop:test:payload -- --from-v15` |
 | v2.0.0-beta.1 | `npm run desktop:test:payload -- --from-v2-beta` |
+| [v2.0.0-rc.1](https://github.com/AdityaJRDev/Synvora/releases/tag/v2.0.0-rc.1) | `npm run desktop:test:payload -- --from-v2-rc1` on a newer build |
+
+The installer tests skip a baseline equal to the current version. The local payload command rejects that pairing. For repeatable keyboard, offline export and two-instance collaboration trials on one PC, see [2.0 validation](V2-VALIDATION.md#repeat-the-desktop-trials).
 
 Use `npm run desktop:test:payload -- --from-v17` with the local v1.7 installer in `release/v1.7.0-beta.1/`. The smoke test imports exported sales data and reads the new table from Python.
 

@@ -6,7 +6,7 @@ Use this checklist for every public source release. An item stays open until its
 
 ## 1. Preserve the current project
 
-- [ ] Inspect the working tree, including untracked source. A fresh clone must include the server modules, tests, lockfiles, workflow, license and guides. Confirm the version matches across all three packages and lockfiles.
+- [ ] Inspect the working tree, including untracked source. A fresh clone must include the server modules, tests, lockfiles, workflow, license and guides. Match the versions in the root, backend, frontend and relay packages and lockfiles.
 - [ ] Keep a private copy of the old installation. Stop the server before copying its full SQLite data directory, including associated files. If other storage is enabled, back it up separately. Test the restore on a separate installation. Never check these backups into Git.
 - [ ] Record an anonymized test fixture from the old schema using generated accounts and sample projects. Do not copy a user's actual database into fixtures.
 - [ ] Review the running version, pending changes and schema before an upgrade. A second successful start can point at an older running process. Verify the version on the responding server and show it in the UI before the first beta.
@@ -21,7 +21,7 @@ Use this checklist for every public source release. An item stays open until its
 
 ### Prepare local release files
 
-From the clean, reviewed Git checkout, run `npm run release:source`. It checks common private paths in the committed tree and writes a versioned ZIP and SHA-256 file in `release/`. Review the contents separately for secrets and permissions. Extract the ZIP into a fresh folder and run the [Windows build and tests](DESKTOP.md#build-and-test-on-windows) there. Include all three upgrade tests.
+From the clean, reviewed Git checkout, run `npm run release:source`. It checks common private paths in the committed tree and writes a versioned ZIP and SHA-256 file in `release/`. Review the contents separately for secrets and permissions. Extract the ZIP into a fresh folder and run the [Windows build and tests](DESKTOP.md#build-and-test-on-windows) there. Include each applicable [pinned upgrade baseline](../desktop/test/baselines.json).
 
 Copy the tested installer back to the original checkout's `release/` folder and run `npm run release:check` there. It compares the ZIP against a new archive from HEAD and checks the source checksum. It records the installer's SHA-256 on the first run and compares it on later runs. Repeat on the same machine with the same Git settings. A conflict stops preparation. Preserve earlier artifacts separately before rebuilding. A digest alone cannot verify the publisher or prove that an installer was compiled from a specific commit.
 
@@ -29,7 +29,7 @@ After a reviewed release is published, run **Verify published Windows installer*
 
 ## 3. Establish release evidence
 
-Use the browser checks below and the [Windows packaging and payload checks](DESKTOP.md#build-and-test-on-windows). Follow the [remaining field tests](STABLE-READINESS.md#remaining-release-gates) with a private copy of the [trial sheet](FIELD-TRIALS.md).
+Use the browser checks below and the [Windows packaging and payload checks](DESKTOP.md#build-and-test-on-windows). Follow the [2.0 validation record](V2-VALIDATION.md) with a private copy of the [trial sheet](FIELD-TRIALS.md).
 
 ```sh
 npm run setup
@@ -38,6 +38,7 @@ npm run e2e
 npm audit
 npm audit --prefix backend
 npm audit --prefix frontend
+npm audit --prefix relay
 ```
 
 See [browser prerequisites](../CONTRIBUTING.md). Run tests against disposable databases. Archive useful redacted results locally. A dependency audit does not establish application security.

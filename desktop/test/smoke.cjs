@@ -11,7 +11,7 @@ const { DatabaseSync } = require('node:sqlite');
 const executablePath = path.resolve(process.argv[2] || 'release/win-unpacked/Synvora.exe');
 const previous = process.argv[3];
 const previousVersion = process.argv[4];
-const hasHome = !previous || previousVersion === '2.0.0-beta.1';
+const hasHome = !previous || previousVersion?.startsWith('2.');
 const hasDatabase = hasHome || /^1\.(?:[89]|1[0-8])\./.test(previousVersion);
 const base = path.resolve(__dirname, '../.test-data');
 fs.mkdirSync(base, { recursive: true });

@@ -10,6 +10,7 @@ async function verifyInstalled() {
   assert.equal(process.env.SYNVORA_RUNNER_TYPE, 'github-hosted');
   const [, , executablePath, mode, fromVersion] = process.argv;
   assert.ok(Object.hasOwn(require('./baselines.json'), fromVersion));
+  const hasPins = fromVersion.startsWith('2.');
   assert.ok(['seed', 'upgrade', 'reinstall'].includes(mode));
   const profile = path.join(process.env.RUNNER_TEMP, 'Synvora upgrade profile ' + fromVersion);
   const backup = path.join(profile, 'pre-upgrade.sqlite');
@@ -24,7 +25,7 @@ async function verifyInstalled() {
     assert.equal(info.root, path.join(profile, 'Libraries'));
     await page.getByText('Continue on this device').click();
     const checkPin = async window => {
-      if (fromVersion === '2.0.0-beta.1') {
+      if (hasPins) {
         await expect(window.getByRole('button', {name:'Unpin Upgrade project', exact:true})).toBeVisible();
       }
     };
@@ -60,7 +61,7 @@ async function verifyInstalled() {
     console.log('Verified installed version', info.version, 'with project, checkpoint and chat.');
     if (mode === 'upgrade') return;
     await page.getByTitle('All workspaces').click();
-    if (mode === 'seed' && fromVersion === '2.0.0-beta.1') {
+    if (mode === 'seed' && hasPins) {
       await page.getByRole('button', { name:'Pin Upgrade project', exact:true }).click();
       await checkPin(page);
     }

@@ -13,7 +13,8 @@ jobs:
   published:
     if: github.event.repository.private == false
     runs-on: windows-latest
-    timeout-minutes: 20
+    # Keep the full upgrade matrix within the same budget as windows-desktop.
+    timeout-minutes: ${{ matrix.trial == 'upgrades' && 30 || 20 }}
     strategy:
       fail-fast: false
       matrix:

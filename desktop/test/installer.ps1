@@ -97,6 +97,7 @@ function Install-SynvoraFixture($installer, $mode, $fromVersion) {
 $baselines = Get-Content -Raw (Join-Path $PSScriptRoot 'baselines.json') | ConvertFrom-Json
 foreach ($baseline in $baselines.PSObject.Properties) {
     $fromVersion = $baseline.Name
+    if ($fromVersion -eq $version) { continue }
     $fileName = "Synvora-Setup-$fromVersion-x64.exe"
     $previous = Join-Path $env:RUNNER_TEMP $fileName
     Invoke-WebRequest -Uri "https://github.com/AdityaJRDev/Synvora/releases/download/v$fromVersion/$fileName" -OutFile $previous

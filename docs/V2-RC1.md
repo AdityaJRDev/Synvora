@@ -27,6 +27,8 @@ To rehearse an upgrade locally, put the verified Beta 1 installer in `release/v2
 
 ## Before Stable
 
+See the [2.0 validation record](V2-VALIDATION.md) for results, reproduction commands and open checks. Keep the public RC1 tag pinned to the tested revision.
+
 - Run all four verification jobs on the release commit. Check the setup wizard, a standard Windows account, upgrade from Beta 1, uninstall, reinstall, retained pins and backup restore.
 - Confirm the exact published installer matches the reviewed checksum and run the published installer workflow.
 - Test live collaboration on two computers over campus Wi-Fi and separate home networks. Include a dropped connection, simultaneous edits, draft recovery and access revocation.
