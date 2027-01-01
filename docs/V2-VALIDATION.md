@@ -1,6 +1,18 @@
 # Synvora 2.0 validation
 
-**Release decision: keep RC1 as a pre-release.** The one-PC trials below used synthetic workspaces, Windows x64, Chrome, Node 22.20.0, Ubuntu 24.04 under WSL and public GitHub-hosted runners on 1 January 2027. Additional spending was ₹0. The local 2.0.0 rehearsal has no release tag.
+The one-PC trials below used synthetic workspaces, Windows x64, Chrome, Node 22.20.0, Ubuntu 24.04 under WSL and public GitHub-hosted runners on 1 January 2027. Additional spending was ₹0.
+
+## Tagged 2.0.0 build
+
+The [v2.0.0 tag](https://github.com/AdityaJRDev/Synvora/tree/v2.0.0) resolves to `2214d703cdc38ec55f365619dba1662ddd53828a`. RC1 remains a separate pre-release. The tagged README still shows the RC1 heading. The four package versions, their lockfiles and the running desktop build all report 2.0.0.
+
+The maintainer build used a clean local clone at the tagged commit and the extracted 254-file source ZIP. All 120 backend and desktop tests and 55 Chrome tests passed. Frontend lint passed. The unsigned installer passed clean startup and upgrade tests from Beta 1 and RC1 using extracted payloads. All 117 application files passed the installation check. All 92 manifest files outside node_modules matched their corresponding files in the build directory.
+
+The keyboard and offline export trial passed. In the first zero-delay team trial, the test waited five seconds for the editor approval prompt and timed out. The same unmodified trial passed three consecutive reruns. The 80 ms round-trip case passed. The cause of the first timeout remains unconfirmed. A subsequent change to the test allows for the six-second connection timeout and checks for matching approval digits without logging them. Both delays passed with that change.
+
+Two copies of the tagged build passed live community relay editing, cached Python package execution and shared SQL results. MySQL, PostgreSQL and anonymous GitHub review checks passed. Five Windows and Ubuntu collaboration scenarios passed. Isolated Linux tests verified a blocked route, host pause and reapproval after session expiry. These trials used one physical computer.
+
+All four jobs passed on both [main](https://github.com/AdityaJRDev/Synvora/actions/runs/53151701806) and the [v2.0.0 tag](https://github.com/AdityaJRDev/Synvora/actions/runs/53164937578), including nine Windows upgrade baselines through RC1. These jobs build separate installers. Compare the intended download with its recorded SHA-256 and repeat the published installer workflow after uploading. The [offline checklist](FIELD-TRIALS.md#offline-checklist) helps testers record the remaining physical trials.
 
 ## Published release candidate
 
@@ -46,4 +58,4 @@ Other checks use `node --test backend/test/*.test.js desktop/test/*.test.cjs`, `
 
 1. Record the two physical [field trials](FIELD-TRIALS.md) on permitted campus Wi-Fi and from separate homes. Check simultaneous edits, a dropped connection, host sleep, draft recovery and removal. One PC cannot establish how campus client isolation, home routers or actual sleep and wake behave.
 2. Check Start search on a clean Windows computer without developer tools. Ask a first-time user to try the keyboard and export flow and record any help needed. Automated focus and accessibility checks cover only part of that experience.
-3. Follow the [release playbook](RELEASE.md). Review the final changes, build from a clean 2.0.0 commit, rerun all four CI jobs including the RC1 upgrade, and verify the exact source and installer checksums. Keep the RC1 release intact. After publication, run the published-installer workflow with the reviewed Stable checksum.
+3. Follow the [release playbook](RELEASE.md). Verify the exact source and installer checksums and all four jobs for both refs. Keep the RC1 release intact. After publication, run the published-installer workflow with the reviewed Stable checksum.

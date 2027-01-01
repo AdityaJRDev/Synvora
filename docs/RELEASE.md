@@ -27,6 +27,22 @@ Copy the tested installer back to the original checkout's `release/` folder and 
 
 After a reviewed release is published, run **Verify published Windows installer** manually in Actions on the release tag. Provide the independently verified local installer SHA-256, without the filename. Both download jobs compare the hosted installer and checksum file against that input. Keep this separate from the regular CI rebuild results.
 
+### Verify a tagged bundle before uploading
+
+Use the maintainer checkout with the local tag. Put the tested installer, source ZIP and their two original `.sha256` files in `release/v<version>/`. For 2.0.0 the names are `Synvora-Setup-2.0.0-x64.exe` and `Synvora-2.0.0-source.zip`. Keep earlier builds in separate folders.
+
+```powershell
+npm run release:verify
+npm run release:verify -- --github
+npm run release:field
+```
+
+The first command checks the tagged package and lock versions, scans tracked paths, regenerates the Git archive in memory and compares the local files with their checksums. Use the same Git settings and time zone as the original archive. The installer check detects changes relative to its checksum. Keep the digest from the independent payload tests for comparison.
+
+The second also uses read-only public GitHub requests. It checks the tag revision and the most recent push runs for both `main` and the version tag at that commit. All four named jobs must succeed on both. Pending, failed, skipped or missing checks stop verification. This is a point-in-time check. Run it again after pending jobs finish.
+
+The last command repeats the offline checks and creates a self-contained [field checklist](FIELD-TRIALS.md) next to the installer. It preserves existing files and stops on conflicting content. These tools neither publish files nor create tags. Keep the release verification report separate from personal trial notes.
+
 ## 3. Establish release evidence
 
 Use the browser checks below and the [Windows packaging and payload checks](DESKTOP.md#build-and-test-on-windows). Follow the [2.0 validation record](V2-VALIDATION.md) with a private copy of the [trial sheet](FIELD-TRIALS.md).

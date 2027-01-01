@@ -4,11 +4,11 @@
 
 A workspace for students and small teams. Co-edit code across computers, preview websites and run Python projects, SQL queries and standalone JavaScript and TypeScript files.
 
-**2.0.0-rc.1 · Windows and browser · ISC**
+**2.0.0 · Windows and browser · ISC** · [Validation status](docs/V2-VALIDATION.md)
 
-**[2.0 Release Candidate 1](docs/V2-RC1.md)** · Save a private draft to a text file from **Drafts → Save text copy**. Confirm before discarding your edits or replacing a shared version. If a Git or Sync Center panel fails to load, dismiss the warning and keep working.
+**[Draft recovery](docs/V2-RC1.md#try-the-recovery-flow)** · Save a private draft to a text file from **Drafts → Save text copy**. Confirm before discarding your edits or replacing a shared version. If a Git or Sync Center panel fails to load, dismiss the warning and keep working.
 
-**[New in 2.0 Beta](docs/V2-BETA.md)** · Find and pin workspaces, archive them for your profile and restore them later. In the editor, press **Ctrl+K** for Quick open, **Ctrl+Shift+O** for file paths or **Ctrl+Shift+F** to jump to a matching line across saved files and drafts. Try **Focus editor** for a larger writing area.
+**[Workspace navigation](docs/V2-BETA.md)** · Find and pin workspaces, archive them for your profile and restore them later. In the editor, press **Ctrl+K** for Quick open, **Ctrl+Shift+O** for file paths or **Ctrl+Shift+F** to jump to a matching line across saved files and drafts. Try **Focus editor** for a larger writing area.
 
 **[Pull requests and team reviews](docs/GIT.md#review-github-pull-requests)** · Share one reviewed GitHub patch with Synvora editors and read local feedback alongside the GitHub review. Inspect GitHub changes, request a reviewer, submit a review or merge from the personal Windows session. For a local project, share a file difference and let editors propose branches on a live board. Git runs on the host. Local reviews work without GitHub or a paid service.
 

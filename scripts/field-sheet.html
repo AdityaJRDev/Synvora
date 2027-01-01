@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Synvora {{tag}} · Field test</title>
+<style>
+:root{color-scheme:dark;--lime:#c0fc76;--muted:#b1b6c1;--line:#32353b;--panel:#191b20;font:16px/1.5 "Segoe UI",system-ui,sans-serif;background:#101114;color:#f4f5f7}
+*{box-sizing:border-box}
+body,h1,h2,p{margin:0}
+header,main{max-width:1110px;padding:0 32px;margin:auto}
+header,.flex,.brand,.status{display:flex;align-items:center;gap:12px}
+header,.flex{justify-content:space-between}
+header{height:84px;border-bottom:1px solid var(--line)}
+.brand{font-size:23px;font-weight:700;letter-spacing:-.8px}
+small,code,.number{font:13px/1.6 Consolas,monospace;color:var(--muted);letter-spacing:0;overflow-wrap:anywhere}
+small{font-size:12px;letter-spacing:1px;text-transform:uppercase}
+main{padding-block:36px 70px}
+h1{font-size:clamp(30px,4vw,46px);letter-spacing:-1.5px;line-height:1.15;margin-bottom:10px}
+h2{font-size:21px;line-height:1.25;letter-spacing:-.4px}
+p{color:var(--muted);font-size:15px;max-width:72ch}
+.grid{display:grid;grid-template-columns:265px minmax(0,1fr);gap:30px;margin-top:30px}
+aside{min-width:0}
+nav{display:grid;gap:6px;margin:10px 0 24px}
+button,.file{font:600 14px/1.4 "Segoe UI",system-ui,sans-serif;border-radius:8px;background:#24262c;border:1px solid #3c3f48;padding:10px 14px;color:inherit;cursor:pointer}
+button:hover,.file:hover{border-color:var(--lime)}
+:focus-visible,.file:focus-within{outline:3px solid #e1ffb9;outline-offset:3px}
+.primary{background:var(--lime);color:#18220f;border-color:var(--lime)}
+nav button{display:flex;align-items:center;justify-content:space-between;text-align:left;background:transparent;border-color:transparent;padding:12px}
+nav button[aria-pressed=true]{background:#24321f;border-color:#5e8040;color:var(--lime)}
+nav span{font:13px Consolas,monospace}
+.card{border:1px solid var(--line);border-radius:14px;background:var(--panel);padding:20px}
+.card p,.card code{display:block;font-size:14px;margin:8px 0}
+.card code{font-size:12px}
+.file{display:inline-block;position:relative;margin:6px 0}
+.file input{opacity:0;position:absolute;inset:0;width:100%;cursor:pointer}
+#check{font-weight:600}
+[data-result=fail]{color:#ffb6a0}
+[data-result=pass]{color:var(--lime)}
+.intro{padding-bottom:18px;border-bottom:1px solid var(--line)}
+.intro p{margin:8px 0 12px}
+progress{display:block;width:100%;height:7px;border:none;accent-color:var(--lime)}
+progress::-webkit-progress-bar{background:#30333a;border-radius:5px}
+progress::-webkit-progress-value{background:var(--lime);border-radius:5px}
+#count{font:14px Consolas,monospace;color:var(--lime)}
+#summary{margin:10px 0 0;font-size:14px}
+.row{display:grid;grid-template-columns:26px 1fr;gap:10px;padding:22px 0;border-bottom:1px solid var(--line)}
+.row strong{line-height:1.4}
+.row p{margin:5px 0 12px}
+.status{gap:6px;flex-wrap:wrap}
+.status button{padding:7px 15px;color:#d1d5dd}
+.status button[aria-pressed=true]{border-color:currentColor;color:var(--lime);background:#28351f}
+.status button.issue[aria-pressed=true]{color:#ffb8aa;background:#402621}
+.status button.blocked[aria-pressed=true]{color:#ffda8b;background:#3e3220}
+footer{margin-top:26px;display:flex;gap:15px;justify-content:space-between;align-items:center}
+footer p{font-size:14px}
+@media(max-width:780px){
+header,main{padding-inline:18px}header{height:70px}.brand{font-size:20px}
+main{padding-block:24px 48px}.grid{grid-template-columns:1fr;gap:22px}
+nav{grid-template-columns:1fr 1fr;margin-bottom:16px}nav button{gap:6px;padding:10px;background:var(--panel)}
+.card{padding:16px}.row{gap:6px}.status button{padding:9px 12px}footer{align-items:flex-start;flex-direction:column}
+}
+@media(forced-colors:active){button[aria-pressed=true]{outline:3px solid Highlight;outline-offset:-4px}}
+</style>
+</head>
+<body>
+<header><div class="brand"><svg aria-hidden="true" width="29" height="29" viewBox="0 0 36 36">
+<path fill="#c0fc76" d="M11 2H35L28 9H14L11 12L28 16L35 23L24 34H1L8 27H21L25 23L8 19L1 12Z"/>
+<path fill="#93d94b" d="M1 12H11L28 16L35 23H25L8 19Z"/></svg>Synvora</div><code>{{tag}} / Windows x64</code></header>
+<main>
+<h1>Field test</h1>
+<p>Choose a trial and use a sample project. Record what you observe. Results stay in this tab until you close or refresh it. Save a report before leaving.</p>
+<div class="grid">
+<aside>
+<small>Choose a trial</small>
+<nav aria-label="Trials"></nav>
+<div class="card">
+<strong>Check your installer</strong>
+<p>Select the downloaded setup file to compare it with the reviewed build. Your file stays on this device.</p>
+<label class="file">Choose installer<input type="file" accept=".exe" aria-label="Choose installer"></label>
+<p id="check" role="status">Unchecked</p>
+<details><summary>Expected SHA-256</summary><code id="digest">{{digest}}</code>
+<p>A match confirms identical bytes. The installer is unsigned. Verify its source separately.</p></details>
+</div>
+</aside>
+<section aria-labelledby="title">
+<div class="intro">
+<div class="flex"><h2 id="title"></h2><span id="count"></span></div>
+<p id="route"></p>
+<progress aria-label="Recorded results"></progress>
+<p id="summary" role="status"></p></div>
+<div id="steps"></div>
+<footer><p>Save this trial as a text file. Click a selected result again to clear it.</p><button class="primary" id="save">Save report</button></footer>
+</section>
+</div>
+</main>
+<script>
+const paired = [
+  ['Check the route', 'Use two physical computers on the selected networks. Confirm both apps show {{tag}}. Start a fresh Campus events workspace on the host.'],
+  ['Decline a viewer', 'Share a viewer invitation privately. Decline the request. The guest should see no files and the same invite should fail on reuse.'],
+  ['Approve a viewer', 'Create a fresh invite. Compare all six digits before approval. Confirm the viewer can follow a saved site and cannot edit or run code.'],
+  ['Edit together', 'Remove the viewer and invite an editor. Choose Co-edit on both computers. Type on the same line, then undo one author’s edit. The other change should remain.'],
+  ['Recover after a disconnect', 'Disconnect the guest briefly. Type HOST on the host and GUEST on the guest. Reconnect and check both edits appear exactly once on both screens.'],
+  ['Wake the host', 'Save first. Briefly put the host to sleep. Type on the guest. After wake, confirm that the edit syncs or is available as a recoverable draft.'],
+  ['End access', 'Remove the guest, then send a new message. The guest should not receive it. Stop sharing, reject reuse of the old invite and reopen the saved project.']
+]
+const trials = [
+  ['Campus Wi-Fi', 'Use an approved campus network. Choose Share → Wi-Fi / VPN → Start sharing. If the network blocks direct connections, record Blocked.', paired],
+  ['Separate homes', 'Use two separate home networks. Choose Share → Internet → Start sharing. Check the relay address together before joining.', paired],
+  ['Windows setup', 'Use a clean standard Windows account without developer tools. Only test removal in a disposable profile. Back up any work before you start.', [
+    ['Install without admin rights', 'Verify the installer first. Choose a writable folder in setup, complete installation and check that Finish launches Synvora.'],
+    ['Find the app', 'Close Synvora. Search Start for Synvora. Reopen it from both Start and the desktop shortcut, closing it between launches.'],
+    ['Save a sample', 'Save a script, pin the workspace, send a message and create a named checkpoint. Choose Libraries → Save backup and keep the file outside the install folder.'],
+    ['Reinstall and restore', 'On the disposable profile, uninstall and reinstall. Check the original work, then import the backup as a separate library. Verify the pin, script, chat and checkpoint in both.']
+  ]],
+  ['First website', 'Ask a first-time user to try the walkthrough. Observe without directing each click. Use a lower-resource device if available.', [
+    ['Find the walkthrough', 'Start the website walkthrough from the dashboard or Help. Check whether the user can find it without guidance.'],
+    ['Edit with a keyboard', 'Rename an event, save and preview. Check visible focus at 125% zoom. Try the editor and Help with the keyboard.'],
+    ['Check screen reader access', 'Use a screen reader to find the editor, hear its name and reach the preview and export controls. Record Blocked if unavailable.'],
+    ['Export and reopen', 'Export the website ZIP and extract it. Open index.html offline, check the renamed event and filter, then restart Synvora and reopen the saved project.']
+  ]]
+].map(([name, route, steps]) => ({name, route, steps, results:steps.map(() => '')}))
+const one = selector => document.querySelector(selector)
+const make = (type, text, cls) => {
+  const el = document.createElement(type)
+  if (text) el.textContent = text
+  if (cls) el.className = cls
+  return el
+}
+let current = trials[0]
+const controls = trials.map(trial => {
+  const btn = make('button',trial.name)
+  btn.append(make('span'))
+  btn.onclick = () => { current = trial; render() }
+  one('nav').append(btn)
+  return btn
+})
+function summary() {
+  const count = status => current.results.filter(result => result === status).length
+  return ['Pass', 'Issue', 'Blocked', ''].map(s => (s || 'Pending') + ' ' + count(s)).join(' · ')
+}
+function refresh() {
+  trials.forEach((trial, i) => {
+    const recorded = trial.results.filter(Boolean).length
+    controls[i].setAttribute('aria-pressed', trial === current)
+    controls[i].querySelector('span').textContent = recorded + '/' + trial.steps.length
+    if (trial === current) {
+      one('progress').max = trial.steps.length
+      one('progress').value = recorded
+      one('#count').textContent = recorded + '/' + trial.steps.length
+    }
+  })
+  one('#summary').textContent = summary()
+}
+function render() {
+  one('#title').textContent = current.name
+  one('#route').textContent = current.route
+  one('#steps').replaceChildren()
+  current.steps.forEach(([label, detail],i) => {
+    const row = make('div', '', 'row')
+    const body = make('div')
+    const group = make('div', '', 'status')
+    group.setAttribute('role','group')
+    group.setAttribute('aria-label', label)
+    for (const status of ['Pass','Issue','Blocked']) {
+      const btn = make('button', status, status.toLowerCase())
+      btn.setAttribute('aria-pressed', current.results[i] === status)
+      btn.onclick = () => {
+        current.results[i] = current.results[i] === status ? '' : status
+        for (const choice of group.children) choice.setAttribute('aria-pressed', current.results[i] === choice.textContent)
+        refresh()
+      }
+      group.append(btn)
+    }
+    body.append(make('strong',label), make('p',detail), group)
+    row.append(make('span',String(i+1).padStart(2,'0'),'number'),body)
+    one('#steps').append(row)
+  })
+  refresh()
+}
+const picker = one('input')
+function result(message, state) {
+  one('#check').textContent = message
+  one('#check').dataset.result = state
+}
+picker.onchange = async () => {
+  const file = picker.files[0]
+  if (!file) return
+  picker.value = ''
+  if (file.size !== Number('{{size}}')) return result('Size mismatch. Do not run this file.', 'fail')
+  result('Checking file…', '')
+  picker.disabled = one('#save').disabled = true
+  try {
+    const hash = await crypto.subtle.digest('SHA-256', await file.arrayBuffer())
+    const hex = Array.from(new Uint8Array(hash), x => x.toString(16).padStart(2,'0')).join('')
+    if (hex === one('#digest').textContent) result('SHA-256 matches the reviewed installer.', 'pass')
+    else result('Checksum mismatch. Do not run this file.', 'fail')
+  } catch {
+    result('Could not verify. Compare the SHA-256 manually.', 'fail')
+  } finally { picker.disabled = one('#save').disabled = false }
+}
+one('#save').onclick = () => {
+  const lines = ['Synvora {{tag}} / ' + current.name, 'Commit {{sha}}', new Date().toISOString(),
+    'Installer on this device: ' + one('#check').textContent, 'Expected SHA-256: {{digest}}',
+    'Self-reported observations', summary(), '',
+    ...current.steps.map(([label],i) => (current.results[i] || 'Pending') + ' - ' + label)]
+  const url = URL.createObjectURL(new Blob([lines.join('\n')+'\n'], {type:'text/plain;charset=utf-8'}))
+  const link = make('a')
+  link.href = url
+  link.download = 'Synvora-{{tag}}-' + current.name.toLowerCase().replaceAll(' ', '-') + '.txt'
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(url), 30000)
+}
+render()
+</script>
+</body>
+</html>

@@ -245,9 +245,16 @@ async function team() {
   async function pair(invite, approve) {
     await request(invite);
     const list = h.locator('.guestList');
-    await expect(list).toContainText(/\d{6}/);
+    // Allow the six-second LAN connection attempt to complete before checking
+    // the rendered prompt. Never log the invitation or either approval number.
+    await expect.poll(async () => {
+      if (await g.getByRole('alert').count()) return 'guest reported an error';
+      if (!(await list.count())) return 'waiting for host request';
+      return /\d{6}/.test(await list.innerText()) ? 'ready' : 'no pending guest';
+    }, { timeout: 10000, message: 'Waiting for a host approval prompt' }).toBe('ready');
     const check = (await list.innerText()).match(/\d{6}/)[0];
-    await expect(g.locator('header')).toContainText('Waiting for host approval · ' + check);
+    await expect.poll(async () => (await g.locator('header').innerText())
+      .includes('Waiting for host approval · ' + check), { message: 'Guest and host approval digits match' }).toBe(true);
     await expect(code(g)).toHaveCount(0);
     await click(h, approve ? 'Approve' : 'Decline');
     if (approve) await expect(g.locator('header')).toContainText('2 online');

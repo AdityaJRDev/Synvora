@@ -26,6 +26,8 @@
     "e2e": "npm run e2e --prefix frontend",
     "release:source": "node scripts/release.cjs source",
     "release:check": "node scripts/release.cjs check",
+    "release:verify": "node scripts/verify-release.cjs",
+    "release:field": "node scripts/field-sheet.cjs",
     "relay:start": "npm start --prefix relay",
     "relay:setup": "npm ci --prefix relay --no-fund --no-audit"
   },

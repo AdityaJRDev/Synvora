@@ -2,6 +2,12 @@
 
 Use one copy per session. Record the candidate version and commit below. Use a new sample project and a disposable profile. Keep this record local. Do not paste contact information, addresses, codes or user projects. Stop if a step requires payment, elevated access you do not have or an unapproved network change.
 
+## Offline checklist
+
+The maintainer can run [`npm run release:field`](RELEASE.md#verify-a-tagged-bundle-before-uploading) with a verified local bundle. Open the generated `Synvora-<version>-field-test.html` in Chrome or Edge. Select the setup file on each PC before running it. The page compares its size and SHA-256 locally. If either differs, stop. Check the publisher and source independently.
+
+Select a trial. Use **Pass** only for an observed result. Use **Issue** for a failed step and **Blocked** for a step you could not try. Selecting the same result again clears it. **Save report** downloads the current trial with pending items included. Save each trial separately before closing or refreshing. The page keeps no history and sends no files or reports. Keep reproduction steps and device details separately using the table below.
+
 | Record | Entry |
 | --- | --- |
 | Version and commit | |
